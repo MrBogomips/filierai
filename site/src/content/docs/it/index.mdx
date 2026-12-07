@@ -1,0 +1,25 @@
+---
+title: "FilierAI: l'harness di ingegneria del tuo progetto"
+description: "FilierAI è un plugin per Claude Code che progetta e mantiene l'harness di ingegneria di un progetto software, con i plugin di dominio della sua suite."
+---
+
+import Version from '../../../components/Version.astro';
+
+Gli agenti di programmazione lavorano bene su un progetto quando ne conoscono le decisioni, ne seguono le regole, copiano gli esempi giusti ed eseguono i controlli giusti prima di consegnare. Questa conoscenza è l'**harness di ingegneria** del progetto. Nella maggior parte dei progetti è sparsa, in parte scritta e in parte nella testa delle persone, e si allontana dal codice man mano che il codice cambia.
+
+FilierAI è un plugin per Claude Code che progetta l'harness insieme a te e lo tiene aggiornato. Intervista i responsabili di ogni area, registra le loro decisioni con le ragioni, lega ogni regola a un esempio canonico nel codice e a un controllo che la fa rispettare, e tiene tutto in una cartella del repository che gli agenti leggono.
+
+## <a id="suite" />FilierAI e i plugin di dominio
+
+FilierAI non ha un metodo di ingegneria proprio. Ogni metodo viene da un plugin di dominio della suite:
+
+- [eng-skills](https://mrbogomips.github.io/eng-skills/it/), obbligatorio: architettura, domain-driven design, clean architecture, architecture decision record e scrittura tecnica;
+- plugin per interfacce utente, sicurezza e operazioni, usati quando sono installati.
+
+Ogni plugin di dominio funziona da solo, senza FilierAI. FilierAI legge ciò che i plugin dichiarano, pone le domande che i loro metodi richiedono e registra le risposte nel progetto. Dove nessun plugin copre ancora un tema, FilierAI pone solo la domanda guida e dichiara che non c'è un metodo a sostenerla.
+
+## <a id="status" />Stato
+
+Questa documentazione descrive FilierAI <Version />, l'ultima versione. Il progetto è all'inizio dello sviluppo: questa versione contiene il manifest del plugin e la sua dipendenza da eng-skills, e ancora nessuno skill. Il setup di un progetto, l'intervista e i controlli arrivano nelle prossime versioni, e queste pagine crescono con loro.
+
+Il codice e la storia di ogni modifica sono nel [repository su GitHub](https://github.com/MrBogomips/filierai).

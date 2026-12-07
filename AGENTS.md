@@ -21,7 +21,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 |---|---|
 | `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
-| `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
+| `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand. Absent until the hub's first release |
 | `site/` | The documentation site, on the MrBogomips web platform (Astro and Starlight) |
 | `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
 
@@ -30,10 +30,12 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 Requirements: Node 24; pnpm 11 for the site.
 
 ```sh
-node --test scripts/                  # tests of the repository checks
+node --test scripts/*.test.mjs        # tests of the repository checks
 node scripts/check-manifest.mjs       # validates .claude-plugin/plugin.json
 claude plugin validate .              # Claude Code's own manifest validation
 ```
+
+The site has its own commands: see `site/README.md`.
 
 ## Plugin manifest
 
@@ -46,7 +48,8 @@ claude plugin validate .              # Claude Code's own manifest validation
 
 - The taxonomy belongs to `filierai-hub`. This repository holds a generated copy, so that the plugin works offline.
 - Regenerate it only with the hub's generator, at the hub tag pinned in CI, and commit the result as it is:
-  `filierai-hub generate taxonomy --out taxonomy`.
+  `filierai-hub generate taxonomy --out taxonomy`. The generator refuses an existing folder without its
+  `index.yml`: never put other files in `taxonomy/`.
 - CI checks the copy against the pinned hub tag; a copy that differs from its source fails the build. Change the
   taxonomy in the hub, never here.
 

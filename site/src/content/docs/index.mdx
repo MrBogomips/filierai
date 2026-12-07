@@ -1,0 +1,25 @@
+---
+title: "FilierAI: the engineering harness of your project"
+description: "FilierAI is a Claude Code plugin that designs and maintains the engineering harness of a software project, using the domain plugins of its suite."
+---
+
+import Version from '../../components/Version.astro';
+
+Coding agents do good work on a project when they know its decisions, follow its rules, copy the right examples and run the right checks before they hand work back. That knowledge is the project's **engineering harness**. Most projects keep it scattered, partly written down and partly in people's heads, and it drifts as the code changes.
+
+FilierAI is a Claude Code plugin that designs that harness with you and keeps it current. It interviews the people responsible for each area, records their decisions with the reasons behind them, ties every rule to a canonical example in the code and to a check that enforces it, and keeps all of it in one folder of your repository that agents read.
+
+## <a id="suite" />FilierAI and the domain plugins
+
+FilierAI holds no engineering method of its own. Each method comes from a domain plugin of the suite:
+
+- [eng-skills](https://mrbogomips.github.io/eng-skills/), required: architecture, domain-driven design, clean architecture, architecture decision records and technical writing;
+- plugins for user interfaces, security and operations, used when they are installed.
+
+Each domain plugin works on its own, without FilierAI. FilierAI reads what the plugins declare, asks the questions their methods need, and records the answers in the project. Where no plugin covers a topic yet, FilierAI asks only the guiding question and says that no method backs it.
+
+## <a id="status" />Status
+
+This documentation describes FilierAI <Version />, the latest release. The project is in early development: this release contains the plugin manifest and its dependency on eng-skills, and no skills yet. Setting up a project, the interview and the checks arrive in the next releases, and these pages grow with them.
+
+The source and the history of every change are in the [GitHub repository](https://github.com/MrBogomips/filierai).
