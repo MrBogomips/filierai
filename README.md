@@ -12,8 +12,8 @@ contract of the suite live in [filierai-hub](https://github.com/MrBogomips/filie
 
 ## Status
 
-Early development. This release is a skeleton: the plugin manifest, its dependency on eng-skills and the
-documentation site. It ships no skills yet.
+Early development. This release is a skeleton: the plugin manifest, its dependency on eng-skills, a copy of the
+suite taxonomy and the documentation site. It ships no skills yet.
 
 ## Requirements
 

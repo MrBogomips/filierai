@@ -1,0 +1,25 @@
+---
+id: integration.broker
+level: 2
+type: SBB
+scope: integration
+parent: integration
+question: 'Which broker: cloud-managed or self-hosted, and which product?'
+options: []
+recommended: null
+skip_if: []
+structural_category: null
+structural: false
+plugin: ops-skills
+skill: environments
+planned: true
+rules: []
+last_verified: '2026-12-07'
+order: 34
+---
+
+# `integration.broker`
+
+Which broker: cloud-managed or self-hosted, and which product?
+
+Options are not defined yet in this taxonomy version.

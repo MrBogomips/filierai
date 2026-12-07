@@ -22,7 +22,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 |---|---|
 | `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
-| `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand. Absent until the hub's first release |
+| `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
 | `site/` | The documentation site, on the MrBogomips site platform (Astro and Starlight) |
 | `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
 
@@ -48,11 +48,18 @@ The site has its own commands: see `site/README.md`.
 ## Taxonomy copy
 
 - The taxonomy belongs to `filierai-hub`. This repository holds a generated copy, so that the plugin works offline.
-- Regenerate it only with the hub's generator, at the hub tag pinned in CI, and commit the result as it is:
-  `filierai-hub generate taxonomy --out taxonomy`. The generator refuses an existing folder without its
-  `index.yml`: never put other files in `taxonomy/`.
-- CI checks the copy against the pinned hub tag with the hub's own action; a copy that differs from its source fails
-  the build. The check arrives in CI together with the first copy. Change the taxonomy in the hub, never here.
+- `taxonomy/index.yml` names the hub release and the taxonomy version the copy comes from.
+- Regenerate it only with the hub's generator, at the hub release pinned in `.github/workflows/ci.yml`, and commit
+  the result as it is. The generator refuses an existing folder without its `index.yml`: never put other files in
+  `taxonomy/`.
+
+  ```sh
+  uvx --from git+https://github.com/MrBogomips/filierai-hub@<tag> filierai-hub generate taxonomy --out taxonomy
+  uvx --from git+https://github.com/MrBogomips/filierai-hub@<tag> filierai-hub check taxonomy-copy --root . --path taxonomy
+  ```
+
+- CI checks the copy with the hub's own action, pinned to the same release; a copy that differs from its source fails
+  the build. Change the taxonomy in the hub, never here.
 
 ## Documentation site
 
