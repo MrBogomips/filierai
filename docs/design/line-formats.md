@@ -1,0 +1,643 @@
+# Line formats
+
+Status: **draft**. Names, values and examples are proposals until this document is approved.
+
+The *line* is the part of FilierAI that moves several tasks at once through a chain of phases: analysis,
+specification, implementation, review, review by a person, merge, deploy. This document defines the four formats
+the line reads and writes:
+
+1. the [line configuration](#1-line-configuration): risk thresholds and the treatment each one gets;
+2. the [task header](#2-task-header): the current state of one task;
+3. the [task events](#3-task-events): the history of one task;
+4. the [specification criteria](#4-specification-criteria): what "done" means for one task, and how each
+   criterion is proved.
+
+It defines no behaviour beyond what the formats need, and no code.
+
+## Terms
+
+The formats refer to parts of FilierAI that other documents will define. This is what each one means here.
+
+| Term | Meaning |
+|------|---------|
+| `filierai/` folder | The folder at the root of a project where FilierAI keeps everything it knows about the project. |
+| Decision register | `filierai/decisions/`: one file per decision about how the project is built, with an ID such as `dh-0027`, a status and the role that decided. A decision can be marked *structural*. |
+| Pattern | `filierai/patterns/<name>`: an entry that names the canonical file to imitate for one construct, and the test that verifies it. Referred to as `patterns/<name>`. |
+| Canonical file | A file a pattern names as its reference or its verification. |
+| Checks map | `filierai/checks.md`: which checks run when a diff touches which paths, and which paths belong to a *structural category*, such as data migrations. |
+| FilierAI check | The project's command that validates the `filierai/` folder and runs the checks the map selects. |
+| Supervisor | The agent that moves tasks along the line. It writes no product code. |
+| Station | A place on the line where work happens: `intake`, `analysis`, `specification`, `implementation`, `reviewer`. |
+| Tool | The line's command-line tool. |
+| Round | One pass through implementation and review. A task starts in round 1. |
+| Rework | A new round caused by a failed review or a rejection by a person. |
+| Divergence | Two sources that disagree about what to build, for example a decision and the specification. |
+| Friction | A case of an agent departing from a pattern or a decision. FilierAI records it elsewhere; its format is outside this document. |
+| Area | A part of the project with one owner, such as `orders`. Decisions and patterns name their area. |
+| View | A read-only board of the tasks on the line. |
+| Measurement add-on | An optional component that computes figures about the line from the events. |
+
+## Conventions
+
+- A file is Markdown with a YAML header. Scripts read the header; people and agents read the body. The event log
+  is plain YAML, as [section 3](#3-task-events) explains.
+- Field names and values are in English. The body is in the language the project writes its documents in.
+- IDs are lowercase with hyphens, stable, and never reused. A reference to an entry of the `filierai/` folder is
+  its path inside the folder, without the extension: `patterns/aggregate-access`.
+- A reader ignores a field it does not know, and a writer preserves it.
+- Timestamps are UTC, in ISO 8601 form: `2026-12-07T10:12:00Z`.
+- A person is named by role, as in the decision register (`orders-owner`), never by e-mail address.
+- A path is relative to the repository root unless the field says otherwise.
+- A validation script checks required fields, allowed values and references. A form error fails the FilierAI
+  check.
+
+### Where the files live, and who writes them
+
+```text
+filierai/
+  line.md                     line configuration
+  work/
+    t-0042-cancel-order/      one folder per task
+      spec.md                 specification, with the criteria
+      plan.md                 plan
+      status.md               task header
+      events.yml              task events
+      evidence/               proofs collected by the reviewer
+      closure.md              closing report
+```
+
+| File | Written by |
+|------|------------|
+| `line.md` | People, or an agent a person asks. Validated by the script. |
+| `spec.md`, `plan.md` | The intake station drafts the plan; the analysis and specification stations complete both. Validated by the script. |
+| `status.md`, `events.yml` | The tool only. It is deterministic: the supervisor and the other agents call it and never edit these files. |
+| `evidence/` | The tool, which stores what a reviewer hands it. |
+| `closure.md` | The tool, when the task closes. |
+
+A task ID is `t-` followed by four digits. The folder name is the ID plus a short slug. When a task closes, its
+folder moves to `work/archive/` unchanged.
+
+Everything under `filierai/work/` is written from the main checkout. A task's branch carries the task's code and
+never changes that folder: a diff that touches it does not pass the gate at the end of implementation.
+
+## 1. Line configuration
+
+File: `filierai/line.md`. One per project.
+
+The configuration answers two questions: which threshold a task gets at least, and what the line does with a task
+of a given threshold.
+
+```yaml
+---
+max_parallel: 1
+conflict_strategy:
+  mode: decision-locks
+  decision: dh-0033
+reassessment: false
+
+thresholds: [low, medium, high, structural]
+
+floor_rules:
+  - id: fr-structural
+    when: structural-category
+    floor: structural
+  - id: fr-canonical
+    when: canonical-file
+    floor: high
+  - id: fr-line-folder
+    when: line-folder
+    floor: high
+  - id: fr-migration
+    when: migration
+    floor: high
+  - id: fr-dependencies
+    when: dependency-manifest
+    floor: medium
+  - id: fr-size
+    when: size
+    over_lines: 400
+    floor: medium
+
+gates:
+  implementation-exit:
+    max_holds: 3
+
+treatments:
+  low:
+    chain: [specification, implementation, review, merge]
+    max_reworks: 2
+    reviewers: [checks, independent]
+    approvals: []
+    merge: pull-request
+  medium:
+    chain: [analysis, specification, implementation, review, merge]
+    max_reworks: 2
+    reviewers: [checks, independent, domain]
+    approvals: []
+    merge: pull-request
+  high:
+    chain: [analysis, specification, implementation, review, human-review, merge]
+    max_reworks: 3
+    reviewers: [checks, independent, domain]
+    approvals: [specification]
+    merge: pull-request
+  structural:
+    chain: [analysis, specification, implementation, review, human-review, merge]
+    max_reworks: 3
+    reviewers: [checks, independent, domain, area-owner]
+    approvals: [specification]
+    requires_decision: true
+    merge: pull-request-codeowners
+---
+```
+
+### Top-level fields
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `max_parallel` | integer ≥ 1 | Most tasks in implementation or review at the same time. Set it to what the people who review can absorb: a line faster than its reviewers only builds a queue. |
+| `conflict_strategy.mode` | enum | How the line avoids conflicts between tasks. `decision-locks`: two tasks that declare the same decision or canonical file never run at the same time, and a task that changes the `filierai/` folder holds the tasks that depend on what it changes. `optimistic`: tasks run in parallel regardless, and a conflict found in the merge queue sends the task back to implementation. |
+| `conflict_strategy.decision` | decision ID | The decision that records why the project chose that mode. |
+| `reassessment` | boolean | Whether the line may propose a higher threshold while a task is under way. Default `false`. |
+| `thresholds` | list | Threshold names, from lowest to highest risk. The order is what "raise" and "at least" mean everywhere else. |
+| `floor_rules` | list | Deterministic rules that set the lowest threshold a task may get. |
+| `gates` | map | Limits for the gates of the line. |
+| `treatments` | map | One entry per threshold. A threshold without a treatment is a form error. |
+
+### Floor rules
+
+| Field | Type | Required | Meaning |
+|-------|------|----------|---------|
+| `id` | `fr-` and a name | yes | The rule's ID. |
+| `when` | enum | yes | What the rule matches, from the table below. |
+| `floor` | threshold | yes | The lowest threshold a matching task may get. |
+| `over_lines` | integer | with `when: size` | The number of changed lines above which the rule matches. |
+
+| `when` | Matches when the task touches |
+|--------|-------------------------------|
+| `structural-category` | a path of a structural category in the checks map, or a decision marked structural |
+| `canonical-file` | a canonical file |
+| `line-folder` | the `filierai/` folder outside `work/`, or the agent configuration of the repository |
+| `migration` | a data migration |
+| `dependency-manifest` | a dependency manifest or lock file |
+| `size` | more changed lines than `over_lines` |
+
+The highest floor among the matching rules is the task's floor. The rules are matched at two kinds of moment.
+
+1. **Whenever the declarations are recorded**, at intake and after any later change, against what the plan
+   declares: the decisions, the patterns, the paths and the size. Each match is a `threshold-proposed` event, and
+   its result bounds the threshold a person confirms.
+2. **At the end of each implementation round**, against the diff. If the diff's floor is above the confirmed
+   threshold, the task does not go to review: the tool records an `undeclared-diff` event and proposes the higher
+   threshold to a person. This does not depend on the `reassessment` switch, which governs only the proposals that
+   come from an agent's judgment.
+
+The floor is a minimum. The intake station may propose a higher threshold and must give its reason; it may never
+propose a lower one. The validation script rejects a confirmed threshold below the floor.
+
+### Intake
+
+Every task goes through intake before its chain starts, whatever its threshold. The intake station drafts the
+plan with its declarations, the tool matches the floor rules, the station proposes a threshold, and a person
+confirms it. Intake is not a phase of the chain and its events carry no `phase`. The chain is set when the
+threshold is confirmed. A later phase may refine the plan; a change to the declarations is a new `declared`
+event and a new match of the floor rules.
+
+### Treatment fields
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `chain` | list of phases | The chain a task of this threshold starts with. Phases: `analysis`, `specification`, `implementation`, `review`, `human-review`, `merge`, `deploy`. |
+| `max_reworks` | integer ≥ 0 | How many reworks a task may have. The failure after the last one escalates the task to a person. |
+| `reviewers` | list | Who reviews. `checks`: the checks the map selects for the diff. `independent`: a read-only reviewer that has not seen the implementation. `domain`: the domain reviewers the diff selects. `area-owner`: the owner of the area. |
+| `approvals` | list of phases | Phases a person must approve before the task leaves them. |
+| `requires_decision` | boolean | Every decision in the task's `declares.decisions` must have the status `confirmed` in the decision register before implementation starts. Default `false`. |
+| `merge` | enum | `pull-request`: a pull request for a person. `pull-request-codeowners`: a pull request for a person and for the code owners of the files touched. `auto`: the merge queue merges without a person. |
+
+Rules:
+
+- A new configuration has no treatment with `merge: auto`. A person adds it, for the thresholds they choose.
+- `human-review` in a chain and `approvals` are different things: the first is a phase with its own events, the
+  second is a condition on leaving a phase.
+- `deploy` may close a chain. The line does not release anything itself: the phase hands the merged change to the
+  project's delivery pipeline and records the outcome.
+
+### Gates
+
+| Field | Meaning |
+|-------|---------|
+| `gates.implementation-exit.max_holds` | How many times, in one round, the gate at the end of implementation may hold an implementation session. The next time, the gate lets the session end, the phase ends `failed` and the tool escalates the task. |
+
+## 2. Task header
+
+File: `status.md` in the task's folder. The header holds the current state; the body is free text for notes that
+people add.
+
+The header is a projection of the event log: the tool rewrites it after every event it appends. When the two
+disagree, the event log is right and the header is rebuilt from it. `id` and `branch` come from the folder name;
+every other field comes from the events, as [Header from events](#header-from-events) says.
+
+```yaml
+---
+id: t-0042
+title: Cancel an order twice without an error
+source: github#128
+category: orders
+status: active
+threshold:
+  floor: high
+  rules: [fr-canonical, fr-dependencies]
+  proposed: high
+  reason: null
+  confirmed: high
+  confirmed_by: orders-owner
+  confirmed_at: 2026-12-07T10:12:00Z
+  reassessments: 0
+chain: [analysis, specification, implementation, review, human-review, merge]
+phase: implementation
+round: 2
+steps:
+  - {phase: analysis, state: passed}
+  - {phase: specification, state: passed}
+  - {phase: implementation, state: active, round: 2}
+  - {phase: review, state: pending, round: 2}
+  - {phase: human-review, state: pending}
+  - {phase: merge, state: pending}
+depends_on: [t-0040]
+blocked_by: []
+declares:
+  decisions: [dh-0027]
+  canonical: [patterns/aggregate-access]
+  paths: ["src/Orders/**", "Directory.Packages.props"]
+  size: 180
+  changes_line: false
+branch: task/t-0042-cancel-order
+suspended_for: []
+---
+```
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `id` | task ID | Same as the folder's prefix. |
+| `title` | string | One line. |
+| `source` | string | Where the task came from: `github#<number>` for an issue, `folder` for a task that started as a work folder. |
+| `category` | string | The area of the project, as the decision register names areas. |
+| `status` | enum | See [Status](#status). |
+| `threshold.floor` | threshold | The result of the floor rules. |
+| `threshold.rules` | list of rule IDs | The floor rules that matched. |
+| `threshold.proposed` | threshold | What the agent proposes; never below the floor. |
+| `threshold.reason` | string or null | The agent's reason for proposing above the floor. |
+| `threshold.confirmed` | threshold or null | What a person confirmed. While it is null the chain does not start. |
+| `threshold.confirmed_by`, `confirmed_at` | role, timestamp | Who gave the last confirmation and when. |
+| `threshold.reassessments` | integer | How many times the threshold was raised after the first confirmation. |
+| `chain` | list of phases | The chain as it stands now. It starts as the treatment's chain and may change. Empty until the first `chain-changed` event. |
+| `phase` | phase or null | The phase of the last `phase-started` event that no `phase-ended` has closed; null when there is none. |
+| `round` | integer ≥ 1 | The current round. |
+| `steps` | list | One entry per phase of the chain, in order. See [Steps](#steps). |
+| `depends_on` | list of task IDs | Tasks that must be merged before this one's chain starts. |
+| `blocked_by` | list of IDs | What holds the task now: task IDs or decision IDs. Empty when nothing does, or when the hold is the `max_parallel` limit. |
+| `declares.decisions` | list of decision IDs | The decisions the plan says the task touches. |
+| `declares.canonical` | list of entry references | The patterns whose canonical files the plan says the task touches. |
+| `declares.paths` | list of globs | The paths the plan says the task touches. |
+| `declares.size` | integer | The number of changed lines the plan expects. |
+| `declares.changes_line` | boolean | Whether the task changes the `filierai/` folder outside `work/`. The entries it changes are listed in `declares.paths`. |
+| `branch` | string | The task's branch: `task/` and the folder name. Each round continues on it. |
+| `suspended_for` | list of divergence IDs | The open divergences that suspend the task or a part of it. A divergence ID is `dv-` and a number, unique in the task. |
+
+### Status
+
+The status is computed from the log. The first row that applies, from the top, is the status.
+
+| `status` | Applies when |
+|----------|--------------|
+| `closed` | A `closed` event exists. Final. |
+| `abandoned` | An `abandoned` event exists. Final. It may follow any other status. |
+| `escalated` | An `escalated` event is not yet followed by a `phase-started` event. A person restarts the task, with `cause: person`, or abandons it. |
+| `waiting` | A request to a person is open: a `threshold-proposed` without the `threshold-confirmed` that follows it, a `reassessment-proposed` without its `threshold-reassessed`, or an `approval-requested` without its `approval`. |
+| `suspended` | A `suspended` event with `scope: task` has no `resumed` event for the same divergence. |
+| `blocked` | A `blocked` event has no `unblocked` event after it. |
+| `active` | A phase has started and not ended. |
+| `queued` | None of the above: the task is between phases, or its chain has not started. |
+
+A divergence with `scope: part` does not change the status: the task goes on with the criteria the divergence
+does not cover, and `suspended_for` lists it until it is resumed. A task whose change is merged stays `active`
+while a `deploy` phase runs, then closes.
+
+### Steps
+
+Each step has a `phase` and a `state`. `implementation` and `review` also carry the `round` the state refers to.
+
+| `state` | The phase |
+|---------|-----------|
+| `pending` | has not started, or will run again in the round shown |
+| `active` | is running |
+| `passed` | ended with the outcome `passed`, and with the approval where one is required |
+| `failed` | ended with the outcome `failed`, or a person rejected it, and no new round has started |
+| `skipped` | stays in the chain but will not run: a `phase-ended` event with the outcome `skipped` records why |
+
+When a rework starts, `implementation` becomes `active` and `review` becomes `pending`, both in the new round. A
+step therefore shows `failed` only while the task is escalated or abandoned at that phase. The outcome of every
+earlier round stays in the event log.
+
+Rules:
+
+- `declares` comes from the plan. Under `decision-locks`, two tasks that declare the same decision or the same
+  pattern do not run at the same time, and a task with `changes_line: true` holds every task that declares a
+  decision or a pattern it changes. Under `optimistic`, `declares` is still recorded and is used only by the
+  floor rules.
+- A reassessment only raises the threshold. It recomputes the chain from the new treatment. Phases already passed
+  stay passed; a phase the new chain has before the current one, and the old chain did not have, is recorded as
+  `skipped`.
+
+## 3. Task events
+
+File: `events.yml` in the task's folder. A plain YAML sequence, one item per event, in the order they happened.
+Each task has its own file, so two tasks never write the same one.
+
+- The file is append-only. The tool adds items at the end and never rewrites or removes one.
+- `seq` starts at 1 and grows by one. A gap or a repeated number is a form error.
+- A correction is a new event, never an edit.
+- Every `phase-started` is closed by the next `phase-ended` of the same phase. A `phase-ended` with the outcome
+  `skipped` stands alone: the phase never started.
+
+The example is an excerpt: `# ...` stands for events left out.
+
+```yaml
+- seq: 1
+  at: 2026-12-07T09:40:11Z
+  type: task-entered
+  actor: person:orders-owner
+  data:
+    title: Cancel an order twice without an error
+    source: github#128
+    category: orders
+    depends_on: [t-0040]
+
+- seq: 2
+  at: 2026-12-07T10:03:50Z
+  type: declared
+  actor: agent:intake
+  data:
+    decisions: [dh-0027]
+    canonical: [patterns/aggregate-access]
+    paths: ["src/Orders/**", "Directory.Packages.props"]
+    size: 180
+    changes_line: false
+
+- seq: 3
+  at: 2026-12-07T10:03:52Z
+  type: threshold-proposed
+  actor: agent:intake
+  data: {floor: high, rules: [fr-canonical, fr-dependencies], proposed: high}
+
+- seq: 4
+  at: 2026-12-07T10:12:00Z
+  type: threshold-confirmed
+  outcome: approved
+  actor: person:orders-owner
+  data: {threshold: high}
+
+- seq: 5
+  at: 2026-12-07T10:12:00Z
+  type: chain-changed
+  actor: tool
+  reason: "treatment of threshold high"
+  data: {chain: [analysis, specification, implementation, review, human-review, merge]}
+
+# ...
+
+- seq: 14
+  at: 2026-12-07T11:47:30Z
+  type: gate-checked
+  phase: implementation
+  round: 1
+  outcome: held
+  actor: hook
+  reason: "architecture tests fail"
+  data: {gate: implementation-exit, attempt: 1}
+
+# ...
+
+- seq: 22
+  at: 2026-12-07T12:20:05Z
+  type: review-verdict
+  phase: review
+  round: 1
+  outcome: failed
+  actor: agent:reviewer
+  reason: "criterion ac-2 has no passing proof"
+  data:
+    reviewer: independent
+    findings: 0
+    criteria:
+      - {id: ac-1, verdict: satisfied, evidence: evidence/r1-ac-1.txt}
+      - {id: ac-2, verdict: not-satisfied}
+      - {id: ac-3, verdict: satisfied, evidence: evidence/r1-ac-3.png}
+
+- seq: 23
+  at: 2026-12-07T12:20:06Z
+  type: phase-ended
+  phase: review
+  round: 1
+  outcome: failed
+  actor: tool
+  reason: "the independent reviewer's verdict failed"
+
+- seq: 24
+  at: 2026-12-07T12:20:07Z
+  type: phase-started
+  phase: implementation
+  round: 2
+  actor: supervisor
+  reason: "review failed in round 1"
+  data: {cause: rework}
+```
+
+### Common fields
+
+| Field | Required | Meaning |
+|-------|----------|---------|
+| `seq` | yes | Position in the log. |
+| `at` | yes | When the tool recorded the event. |
+| `type` | yes | One of the types below. |
+| `actor` | yes | Who caused it: `person:<role>`, `supervisor`, `agent:<station>`, `tool` for the tool acting on a rule, `hook` for a gate that ran as a hook. |
+| `phase` | when the event happens in a phase | The phase. |
+| `round` | once the chain has started | The task's round when the event was recorded. |
+| `outcome` | where the type has one | `passed`, `failed`, `held`, `approved`, `rejected` or `skipped`. |
+| `reason` | where the table says so | One sentence a person can read. |
+| `data` | per type | Fields specific to the type. |
+
+### Types
+
+In the `outcome` and `reason` columns, "–" means the field is not used; a `reason` may always be added.
+
+| Type | Records | `outcome` | `reason` | `data` |
+|------|---------|-----------|----------|--------|
+| `task-entered` | A person put the task on the line. | – | – | `title`, `source`, `category`, `depends_on` |
+| `declared` | The plan's declarations were recorded or changed. Always followed by a `threshold-proposed` event. | – | – | `decisions`, `canonical`, `paths`, `size`, `changes_line` |
+| `threshold-proposed` | The floor was computed from the declarations and the intake station proposed a threshold. | – | required when `proposed` is above `floor` | `floor`, `rules`, `proposed` |
+| `threshold-confirmed` | A person confirmed the proposal or chose another threshold, not below the floor. | `approved` | required when it differs from the proposal | `threshold` |
+| `reassessment-proposed` | The line proposed a higher threshold for a running task. | – | required | `from`, `to`, `trigger`: `escalation`, `friction` or `undeclared-diff` |
+| `threshold-reassessed` | A person answered the proposal. | `approved` or `rejected` | required when `rejected` | `threshold`: the one in force after the answer |
+| `chain-changed` | The chain was set or changed. | – | required | `chain` |
+| `phase-started` | A phase began. | – | required unless `cause` is `chain` | `cause`: `chain`, `rework`, `merge-conflict`, `rejected-approval`, `spec-change` or `person` |
+| `phase-ended` | A phase ended. | `passed`, `failed` or `skipped` | required unless `passed` | – |
+| `gate-checked` | A gate ran. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 in each round |
+| `review-verdict` | One reviewer gave its verdict. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
+| `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff |
+| `approval` | The person answered. | `approved` or `rejected` | required when `rejected` | `subject` |
+| `undeclared-diff` | The diff touched something the task did not declare, or its floor is above the confirmed threshold. | – | required | `decisions`, `canonical`, `paths`, `floor`, `rules` |
+| `blocked` | Something holds the task. | – | required | `cause`: `task-lock`, `depends-on`, `decision` for a decision `requires_decision` waits for, or `capacity` for the `max_parallel` limit; `by`: task or decision IDs, empty for `capacity` |
+| `unblocked` | The hold ended. | – | – | – |
+| `suspended` | A divergence suspended the task or some of its criteria. | – | required | `divergence`, `scope`: `task` or `part`; `criteria`: the criteria covered, with `part` |
+| `resumed` | A divergence was settled. | – | required | `divergence` |
+| `escalated` | The line handed the task to a person after a limit. | – | required | `limit`: `max-reworks`, `max-holds` or `conflict` |
+| `merge-queued` | The task entered the merge queue. | – | – | – |
+| `merge-conflict` | The merge found a conflict. | – | required | `with`: task IDs, when known |
+| `merged` | The task's change is on the base branch. | – | – | `commit` |
+| `deploy-reported` | The delivery pipeline reported an outcome. | `passed` or `failed` | required when `failed` | – |
+| `closed` | The task is done. | – | – | – |
+| `abandoned` | The task left the line unfinished. | – | required | – |
+
+### Rules on the path of a task
+
+- **Review.** Each reviewer of the treatment gives one `review-verdict` per round, and the `review` phase ends
+  when all have answered. `findings` is the number of problems that reviewer reports and that must be fixed; a
+  verdict with `findings` above zero is `failed`. The phase ends `passed` only when every verdict of the round is
+  `passed`.
+- **Rework.** A failed review, or a rejected `human-review`, starts a new round in `implementation` with
+  `cause: rework`. It counts against `max_reworks`.
+- **Rejected approval.** When a person rejects a phase listed in `approvals`, the phase ends `failed` and starts
+  again with `cause: rejected-approval`. The round does not change.
+- **Changed criterion.** When a criterion must change during implementation, the phase ends `failed` and
+  `specification` starts again with `cause: spec-change`. The chain continues from there in a new round, which
+  does not count against `max_reworks`.
+- **Human review and pull request.** In `human-review` a person judges the change against the specification and
+  the decisions, before the merge queue. The pull request is the hosting platform's permission to merge; with
+  `merge: pull-request` or `pull-request-codeowners`, the `merge` phase records it as an `approval-requested`
+  and `approval` pair with `subject: pull-request`.
+- **Merge conflict.** A conflict starts a new round in `implementation` with `cause: merge-conflict`. It does not
+  count against `max_reworks`; a second conflict for the same task escalates it with `limit: conflict`.
+- **Undeclared diff.** An `undeclared-diff` event whose floor is above the confirmed threshold is followed by a
+  `reassessment-proposed` event with `trigger: undeclared-diff`. If the person rejects it, the task goes back to
+  implementation, as a rework, to take out of the diff what it did not declare: such a diff never reaches review.
+  With a floor that is not above the threshold, the event is followed, under `decision-locks`, by an
+  `approval-requested` event with `subject: declarations`: an approval records the new declarations with a
+  `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
+- **Chain.** Every change of the chain is a `chain-changed` event with its reason: the first treatment, or a
+  reassessment that adds phases. A phase is never removed from the chain; a phase that will not run is recorded
+  as `skipped`.
+
+### Header from events
+
+| Header fields | Written by |
+|---------------|------------|
+| `title`, `source`, `category`, `depends_on` | `task-entered` |
+| `declares` | the last `declared` |
+| `threshold.floor`, `rules`, `proposed`, `reason` | the last `threshold-proposed` |
+| `threshold.confirmed`, `confirmed_by`, `confirmed_at` | the last `threshold-confirmed` or approved `threshold-reassessed` |
+| `threshold.reassessments` | the number of approved `threshold-reassessed` |
+| `chain` | the last `chain-changed` |
+| `phase`, `round`, `steps` | `phase-started` and `phase-ended` |
+| `blocked_by` | the `by` of a `blocked` with no `unblocked` after it |
+| `suspended_for` | `suspended` without a `resumed` for the same divergence |
+| `status` | the rules in [Status](#status) |
+
+### What reads the events
+
+The types and fields above are the smallest set that serves three readers.
+
+- **The tool** rebuilds the task header from the log and the folder name.
+- **The view** shows, for each task, the planned phases with the state of each, the outcome of every round, the
+  threshold, who confirmed it and the reassessments. It reads the header for the board and the log for the
+  detail, and writes nothing.
+- **The measurement add-on** counts reworks (`phase-started` with `cause: rework`), merge conflicts, escalations
+  and tasks merged in round 1. It computes the time of a phase from `phase-started` to `phase-ended`; the time a
+  task spent `waiting`, `blocked` or `suspended` inside a phase can be subtracted from the events that enter and
+  leave those statuses. It groups tasks by the threshold in force when they closed.
+
+## 4. Specification criteria
+
+File: `spec.md` in the task's folder. The criteria live in the header; the body describes what the task must
+achieve, with references to its material.
+
+```yaml
+---
+task: t-0042
+criteria:
+  - id: ac-1
+    text: Cancelling an order that is already cancelled returns the same result as the first time.
+    proof: test
+    ref: tests/Orders/CancelOrderTests.cs
+  - id: ac-2
+    text: The handler reaches the repository only through the aggregate root.
+    proof: architecture-test
+    ref: tests/Architecture/OrderHandlerRules.cs
+  - id: ac-3
+    text: The order page shows a cancelled order as cancelled, with no cancel button.
+    proof: screenshot
+---
+```
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `task` | task ID | The task this specification belongs to. |
+| `criteria[].id` | `ac-` and a number | Unique in the specification, never reused when a criterion is removed. |
+| `criteria[].text` | string | One observable statement. A criterion that needs "and" is two criteria. |
+| `criteria[].proof` | enum | How the criterion is proved. `test`: an automated test. `architecture-test`: a test of the code's structure, such as its dependencies. `story`: a component story, a file that renders one interface component in a fixed state. `screenshot`: an image of the running application, taken by the reviewer. |
+| `criteria[].ref` | path | Optional. Where the specification expects the proof: the test file, the story file. Not used for `screenshot`. |
+
+Rules:
+
+- Every criterion states its proof. A criterion without one is a form error: the specification phase cannot end.
+- The implementation writes the proofs of kind `test`, `architecture-test` and `story` on the task's branch. It
+  does not change the specification. A change to a criterion goes back through the specification phase, and
+  through its approval where the treatment asks for one.
+- The independent reviewer judges each criterion on a proof it runs or collects itself, never on the
+  implementation's report. It hands what it collects to the tool, which stores it under `evidence/` in a file
+  whose name starts with the round: `r1-ac-3.png`.
+- The verdict is not written in the specification. It goes in the `criteria` list of that reviewer's
+  `review-verdict` event, one item per criterion, each round:
+
+  | Field | Meaning |
+  |-------|---------|
+  | `id` | The criterion. |
+  | `verdict` | `satisfied`, `not-satisfied`, or `not-verifiable` when the reviewer could not run or collect the proof. |
+  | `evidence` | Path of the collected proof, relative to the task's folder. Required for `satisfied`. |
+
+- The verdict of the independent reviewer is `passed` only when every criterion is `satisfied`. `not-verifiable`
+  fails it like `not-satisfied`: a proof that did not run does not count.
+
+## Gates and hooks
+
+The line has two gates.
+
+- **`implementation-exit`** passes when the checks are green, all the work is committed, and the diff does not
+  touch `filierai/work/`.
+- **`merge-queue`** passes when the checks are green on the merged code.
+
+A gate can run as a hook of the agent runtime, where it gives the session its feedback at once. No gate depends on
+a hook, though: a hook may be missing, turned off by an organization's policy, or skipped. So every gate is also a
+check of the tool, and the tool's check is the one that counts. The `actor` of a `gate-checked` event says which
+of the two ran: `hook` or `tool`.
+
+- The `implementation` phase ends `passed` only after a `gate-checked` event of the same round with the gate
+  `implementation-exit`, the actor `tool` and the outcome `passed`, and only when the floor of the diff is not
+  above the confirmed threshold. The tool matches the floor rules against the diff right after the gate passes.
+- A `merged` event is valid only after a `gate-checked` event with the gate `merge-queue`, the actor `tool` and
+  the outcome `passed`, later than the last `merge-queued` event.
+
+## Open questions
+
+- **Number and names of the thresholds.** Four, as above, or fewer.
+- **Intake as a fixed step.** This draft puts the threshold proposal and its confirmation before the chain, so
+  that a chain without `analysis` still gets a confirmed threshold. The alternative is to require `analysis` in
+  every chain.
+- **Line state on the base branch.** Writing `filierai/work/` from the main checkout keeps one copy of the state,
+  but puts commits on the base branch that no pull request reviews. Whether that state is committed as the task
+  moves, or only when it closes, is not decided.
+- **Deploy.** Whether `deploy` is a phase of the line at all, or only an event the delivery pipeline reports.
+- **Identity of a person.** Role, as in the decision register, or the handle of the hosting platform, which code
+  owners use.
+- **Projects with a spec-driven framework.** Such a project keeps its own specification artifacts. Where the
+  criteria and their proofs go there is not decided.
