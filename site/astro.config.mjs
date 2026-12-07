@@ -1,5 +1,5 @@
-// The FilierAI documentation on the MrBogomips site harness. The URL, base path, languages, mark and inks come
-// from the site's entry ("filierai") in the governed-site registry of @mrbogomips/seo; the site adds its title,
+// The FilierAI documentation on the MrBogomips site platform. The URL, base path, languages, mark and inks come
+// from the site's entry ("filierai") in the registry of sites of @mrbogomips/seo; the site adds its title,
 // sidebar and edit link.
 import { defineSiteConfig } from "@mrbogomips/theme";
 

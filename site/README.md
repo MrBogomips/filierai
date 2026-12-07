@@ -3,10 +3,10 @@
 The source of <https://mrbogomips.github.io/filierai/>, the FilierAI documentation, in English (at the root) and
 Italian (under `it/`). It documents the latest release only.
 
-It is an Astro site on Starlight, themed and checked by the MrBogomips site harness: `@mrbogomips/theme` gives the
+It is an Astro site on Starlight, themed and checked by the MrBogomips site platform: `@mrbogomips/theme` gives the
 look, the header and footer, the language switch and the theme toggles; `@mrbogomips/seo` gives the metadata, the
 sitemap, `llms.txt`, the Markdown copies and the gates. The site's URL, base path, languages, mark and inks come from
-its entry, `filierai`, in the harness's registry. The site has its own `package.json` and lockfile, and uses Node
+its entry, `filierai`, in the platform's registry of sites. The site has its own `package.json` and lockfile, and uses Node
 and pnpm.
 
 ## Build and preview
@@ -17,16 +17,17 @@ Requirements: Node 24 and pnpm 11.
 cd site
 pnpm install
 pnpm test                   # tests of the build helpers
-pnpm build                  # astro build and the harness's build checks
+pnpm build                  # astro build and the platform's build checks
 pnpm preview                # http://localhost:4321/filierai/
 ```
 
-The harness packages are private on GitHub Packages: a developer reads them with a classic token that has only
+The platform's packages are private on GitHub Packages: a maintainer reads them with a classic token that has only
 `read:packages`, in the user-level `~/.npmrc`, never in the repository; the site's own `.npmrc` only names the
-registry of the `@mrbogomips` scope.
+registry of the `@mrbogomips` scope. Only maintainers with access to these packages can build the site locally;
+anyone can propose a page change through a pull request.
 
-The build needs the `filierai` entry in the harness's registry, in the `@mrbogomips/seo` version the site pins.
-Until that entry is released, `pnpm build` fails.
+The build needs the `filierai` entry in the platform's registry of sites, in the `@mrbogomips/seo` version the site
+pins. Until that entry is released, `pnpm build` fails with `site "filierai" is not in the registry`.
 
 ## Gates
 
@@ -44,7 +45,7 @@ the registry entry is released.
 
 ## Writing a page
 
-A page is an MDX file under `src/content/docs/` with a `title` and a `description` of 70 to 160 characters. The
+A page is an MDX or Markdown file under `src/content/docs/` with a `title` and a `description` of 70 to 160 characters. The
 title, with the " · FilierAI" suffix the site adds, is 30 to 60 characters: at most 49 for the title itself. The home
 page's title is built from the site's value proposition instead, so the limit does not apply to `index.mdx`. Every
 page has an Italian twin with the same file name under `it/`, except `404.md`: do not add `it/404.md`.

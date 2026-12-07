@@ -9,7 +9,8 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 
 ## Public repository
 
-- The repository is public. Everything in it is written in English.
+- The repository is public. Everything in it is written in English, except the Italian pages of the site under
+  `site/src/content/docs/it/`.
 - Read every change before pushing it. Published text never carries internal identifiers (requirement, decision or
   ticket IDs), local paths, client names or working notes.
 - No AI attribution of any kind in commits, pull requests, issues, comments, code or documents: no co-author lines,
@@ -22,7 +23,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 | `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
 | `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand. Absent until the hub's first release |
-| `site/` | The documentation site, on the MrBogomips web platform (Astro and Starlight) |
+| `site/` | The documentation site, on the MrBogomips site platform (Astro and Starlight) |
 | `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
 
 ## Commands
@@ -42,7 +43,7 @@ The site has its own commands: see `site/README.md`.
 - `version` is the plugin's version, in semver. The site reads it from here: never repeat it elsewhere by hand.
 - The eng-skills dependency always carries a version range. Widen it only after checking FilierAI against the new
   eng-skills release.
-- `scripts/check-manifest.mjs` enforces both in CI.
+- `scripts/check-manifest.mjs` enforces both in CI: the range must have a lower and an upper bound.
 
 ## Taxonomy copy
 
@@ -59,14 +60,15 @@ The site has its own commands: see `site/README.md`.
   documents.
 - Every page has an Italian twin with the same file name under `site/src/content/docs/it/`, except `404.md`.
 - Page titles, descriptions, headings, links and callouts follow `site/README.md`.
-- The site takes its look, URL, languages and checks from the platform packages: no colours, fonts or themes of its
-  own.
+- The site takes its look, URL, languages and checks from the site platform's packages: no colours, fonts or themes
+  of its own. In this repository "harness" means the engineering harness the plugin builds; the site tooling is
+  always "the site platform".
 
 ## Working documents
 
 | Location | Role | Git |
 |---|---|---|
-| `docs/` | Final documentation for the repository's readers | committed |
+| `docs/` | Final documentation for the repository's readers (created when first needed) | committed |
 | `site/src/content/docs/` | The published documentation pages | committed |
 
 Plans, drafts and other working material stay out of this repository.
@@ -77,7 +79,6 @@ Plans, drafts and other working material stay out of this repository.
 - Worktree location: integrated (`.claude/worktrees/<name>/`, excluded in `.git/info/exclude`)
 - Base branch: main
 - Recorded on: 2026-12-07
-
 - Branches are `feature/<slug>` or `fix/<slug>`; every change reaches `main` through a pull request.
 - Conventional commits: `<type>(<scope>): <description>`, with `feat`, `fix`, `refactor`, `docs`, `test`, `chore`,
   `perf` or `ci`.

@@ -7,16 +7,16 @@ import Version from '../../components/Version.astro';
 
 Coding agents do good work on a project when they know its decisions, follow its rules, copy the right examples and run the right checks before they hand work back. That knowledge is the project's **engineering harness**. Most projects keep it scattered, partly written down and partly in people's heads, and it drifts as the code changes.
 
-FilierAI is a Claude Code plugin that designs that harness with you and keeps it current. It interviews the people responsible for each area, records their decisions with the reasons behind them, ties every rule to a canonical example in the code and to a check that enforces it, and keeps all of it in one folder of your repository that agents read.
+FilierAI is a Claude Code plugin, in early development, for designing that harness with you and keeping it current. As it grows, it will interview the people responsible for each area, record their decisions with the reasons behind them, tie every rule to a canonical example in the code and to a check that enforces it, and keep all of it in one folder of your repository that agents read. The [status](#status) section says what the current release contains.
 
 ## <a id="suite" />FilierAI and the domain plugins
 
 FilierAI holds no engineering method of its own. Each method comes from a domain plugin of the suite:
 
-- [eng-skills](https://mrbogomips.github.io/eng-skills/), required: architecture, domain-driven design, clean architecture, architecture decision records and technical writing;
+- [eng-skills](https://mrbogomips.github.io/eng-skills/), required: domain-driven design, clean architecture, architecture decision records, CI/CD pipelines, technical writing and documentation impact;
 - plugins for user interfaces, security and operations, used when they are installed.
 
-Each domain plugin works on its own, without FilierAI. FilierAI reads what the plugins declare, asks the questions their methods need, and records the answers in the project. Where no plugin covers a topic yet, FilierAI asks only the guiding question and says that no method backs it.
+Each domain plugin works on its own, without FilierAI. FilierAI is designed to read what the plugins declare, ask the questions their methods need, and record the answers in the project. Where no plugin covers a topic yet, it will ask only the guiding question and say that no method backs it.
 
 ## <a id="status" />Status
 

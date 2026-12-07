@@ -1,14 +1,14 @@
 name: Pages
 
-# Builds the documentation in site/ (Astro and Starlight on the MrBogomips site harness), runs the harness's gates
+# Builds the documentation in site/ (Astro and Starlight on the MrBogomips site platform), runs the platform's gates
 # and deploys it to GitHub Pages at https://mrbogomips.github.io/filierai/.
 #
 # For now it runs only when started by hand (Actions → Pages → Run workflow): the build needs the site's entry in
-# the harness's registry, in the @mrbogomips/seo version that site/package.json pins. Once that version is
+# the platform's registry of sites, in the @mrbogomips/seo version that site/package.json pins. Once that version is
 # released and pinned, a push trigger on main, limited to the site's sources and this file, is added.
 #
 # Before the first run the owner sets the repository's Pages source to "GitHub Actions" and gives this repository
-# the Read role in each harness package's "Manage Actions access" (tokens, components, seo, theme): the workflow's
+# the Read role in each platform package's "Manage Actions access" (tokens, components, seo, theme): the workflow's
 # own token then installs them. No personal access token is stored as a secret.
 on:
   workflow_dispatch:
@@ -46,7 +46,7 @@ jobs:
       - name: Enable pnpm (the version pinned in site/package.json)
         run: corepack enable
 
-      - name: Install the site and the harness packages
+      - name: Install the site and the platform packages
         run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -54,7 +54,7 @@ jobs:
       - name: Tests of the build helpers
         run: pnpm test
 
-      - name: Build, with the harness's build checks
+      - name: Build, with the platform's build checks
         run: pnpm build
 
       - run: pnpm exec playwright install --with-deps chromium
