@@ -29,6 +29,7 @@ describe("pluginVersion", () => {
 
   it("fails when the manifest has no version", () => {
     assert.throws(() => pluginVersion(repoWith(JSON.stringify({ name: "filierai" }))), /no version/);
+    assert.throws(() => pluginVersion(repoWith("null")), /plugin\.json: no version/);
   });
 
   it("reads the repository's own manifest by default", () => {

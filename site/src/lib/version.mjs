@@ -18,6 +18,6 @@ export function pluginVersion(root = repoRoot()) {
   } catch (error) {
     throw new Error(`${path}: ${error.message}`);
   }
-  if (typeof manifest.version !== "string" || manifest.version === "") throw new Error(`${path}: no version`);
+  if (typeof manifest?.version !== "string" || manifest.version === "") throw new Error(`${path}: no version`);
   return manifest.version;
 }

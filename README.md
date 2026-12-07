@@ -20,6 +20,17 @@ documentation site. It ships no skills yet.
 - eng-skills 0.9.0 or a later 0.x release. Claude Code installs it with FilierAI and does not load FilierAI without
   it.
 
+## Installation
+
+FilierAI is listed in the `mrbogomips` marketplace, next to eng-skills. In Claude Code:
+
+```text
+/plugin marketplace add MrBogomips/claude-plugins
+/plugin install filierai@mrbogomips
+```
+
+Claude Code installs eng-skills from the same marketplace as a dependency.
+
 ## Documentation
 
 <https://mrbogomips.github.io/filierai/>, in English and Italian. The site documents the latest release only.

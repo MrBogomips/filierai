@@ -50,8 +50,8 @@ The site has its own commands: see `site/README.md`.
 - Regenerate it only with the hub's generator, at the hub tag pinned in CI, and commit the result as it is:
   `filierai-hub generate taxonomy --out taxonomy`. The generator refuses an existing folder without its
   `index.yml`: never put other files in `taxonomy/`.
-- CI checks the copy against the pinned hub tag; a copy that differs from its source fails the build. Change the
-  taxonomy in the hub, never here.
+- CI checks the copy against the pinned hub tag with the hub's own action; a copy that differs from its source fails
+  the build. The check arrives in CI together with the first copy. Change the taxonomy in the hub, never here.
 
 ## Documentation site
 
