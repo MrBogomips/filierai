@@ -68,10 +68,11 @@ The site has its own commands: see `site/README.md`.
 
 | Location | Role | Git |
 |---|---|---|
-| `docs/` | Final documentation for the repository's readers (created when first needed) | committed |
+| `docs/` | Documentation for the repository's readers (created when first needed) | committed |
+| `docs/design/` | Design documents for the plugin's formats and features; each states whether it is a draft or approved | committed |
 | `site/src/content/docs/` | The published documentation pages | committed |
 
-Plans, drafts and other working material stay out of this repository.
+Session plans, scratch files and other working material of a single session stay out of this repository.
 
 ## Git / PR Working Policy
 
