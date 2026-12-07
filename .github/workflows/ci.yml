@@ -48,7 +48,7 @@ jobs:
       # The hub release pinned here is the source of the copy: regenerate the copy at the same release when this
       # pin changes.
       - name: Taxonomy copy matches its hub release
-        uses: MrBogomips/filierai-hub@2d45c9fc642d13ea669444ba0956a8d9ca4755a1 # v0.1.0-rc.1
+        uses: MrBogomips/filierai-hub@a715e61c9731a56e72afecb715cb916ba5f0ea43 # v0.1.0
         with:
           mode: taxonomy-copy
           taxonomy-path: taxonomy
