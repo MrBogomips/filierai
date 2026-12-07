@@ -26,9 +26,6 @@ The platform's packages are private on GitHub Packages: a maintainer reads them 
 registry of the `@mrbogomips` scope. Only maintainers with access to these packages can build the site locally;
 anyone can propose a page change through a pull request.
 
-The build needs the `filierai` entry in the platform's registry of sites, in the `@mrbogomips/seo` version the site
-pins. Until that entry is released, `pnpm build` fails with `site "filierai" is not in the registry`.
-
 ## Gates
 
 ```sh
@@ -39,9 +36,8 @@ pnpm exec mrbogomips-seo check:previews dist --site filierai
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds the site, runs the gates and deploys `site/dist/` to GitHub Pages. For now it
-runs only when started by hand from the Actions tab; it will run on every push to `main` that touches the site once
-the registry entry is released.
+`.github/workflows/pages.yml` builds the site, runs the gates and deploys `site/dist/` to GitHub Pages on every push
+to `main` that touches the site or the plugin manifest. It can also be started by hand from the Actions tab.
 
 ## Writing a page
 

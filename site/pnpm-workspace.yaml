@@ -5,5 +5,5 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@astrojs/starlight@0.43.2'
   - '@mrbogomips/components@0.7.0'
-  - '@mrbogomips/seo@0.9.3'
-  - '@mrbogomips/theme@0.10.2'
+  - '@mrbogomips/seo@0.9.4'
+  - '@mrbogomips/theme@0.10.3'

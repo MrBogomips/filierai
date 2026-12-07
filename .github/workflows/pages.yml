@@ -3,14 +3,19 @@ name: Pages
 # Builds the documentation in site/ (Astro and Starlight on the MrBogomips site platform), runs the platform's gates
 # and deploys it to GitHub Pages at https://mrbogomips.github.io/filierai/.
 #
-# For now it runs only when started by hand (Actions → Pages → Run workflow): the build needs the site's entry in
-# the platform's registry of sites, in the @mrbogomips/seo version that site/package.json pins. Once that version is
-# released and pinned, a push trigger on main, limited to the site's sources and this file, is added.
+# It runs on every push to main that touches the site, the plugin manifest (the pages show its version) or this
+# file, and when started by hand (Actions → Pages → Run workflow).
 #
-# Before the first run the owner sets the repository's Pages source to "GitHub Actions" and gives this repository
-# the Read role in each platform package's "Manage Actions access" (tokens, components, seo, theme): the workflow's
-# own token then installs them. No personal access token is stored as a secret.
+# The repository's Pages source is "GitHub Actions", and this repository has the Read role in each platform
+# package's "Manage Actions access" (tokens, components, seo, theme): the workflow's own token installs them. No
+# personal access token is stored as a secret.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".claude-plugin/plugin.json"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 # Each job gets only what it needs: the build, which runs the site's dependencies, cannot write to Pages or mint
