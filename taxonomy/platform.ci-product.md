@@ -1,0 +1,25 @@
+---
+id: platform.ci-product
+level: 2
+type: SBB
+scope: platform
+parent: platform
+question: Which CI/CD product.
+options: []
+recommended: null
+skip_if: []
+structural_category: null
+structural: false
+plugin: ops-skills
+skill: delivery
+planned: true
+rules: []
+last_verified: '2026-12-07'
+order: 56
+---
+
+# `platform.ci-product`
+
+Which CI/CD product.
+
+Options are not defined yet in this taxonomy version.

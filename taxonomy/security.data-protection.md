@@ -1,0 +1,25 @@
+---
+id: security.data-protection
+level: 2
+type: ABB
+scope: security
+parent: security
+question: Personal data, encryption, retention.
+options: []
+recommended: null
+skip_if: []
+structural_category: null
+structural: true
+plugin: sec-skills
+skill: data-protection
+planned: true
+rules: []
+last_verified: '2026-12-07'
+order: 59
+---
+
+# `security.data-protection`
+
+Personal data, encryption, retention.
+
+Options are not defined yet in this taxonomy version.

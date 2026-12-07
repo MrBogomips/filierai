@@ -1,0 +1,13 @@
+{
+  "name": "filierai",
+  "version": "0.1.0",
+  "description": "Designs and maintains the engineering harness of a software project, on top of the domain plugins of the suite.",
+  "author": {
+    "name": "Giovanni Costagliola"
+  },
+  "repository": "https://github.com/MrBogomips/filierai",
+  "license": "MIT",
+  "dependencies": [
+    { "name": "eng-skills", "version": ">=0.9.0 <1.0.0" }
+  ]
+}

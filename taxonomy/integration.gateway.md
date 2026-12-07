@@ -1,0 +1,25 @@
+---
+id: integration.gateway
+level: 2
+type: SBB
+scope: integration
+parent: integration
+question: Is a gateway or a backend-for-frontend needed, and which one?
+options: []
+recommended: null
+skip_if: []
+structural_category: null
+structural: false
+plugin: ops-skills
+skill: environments
+planned: true
+rules: []
+last_verified: '2026-12-07'
+order: 35
+---
+
+# `integration.gateway`
+
+Is a gateway or a backend-for-frontend needed, and which one?
+
+Options are not defined yet in this taxonomy version.

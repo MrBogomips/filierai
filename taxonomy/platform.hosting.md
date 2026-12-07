@@ -1,0 +1,25 @@
+---
+id: platform.hosting
+level: 2
+type: SBB
+scope: platform
+parent: platform
+question: Cloud or on premises; which provider; containers, functions or machines.
+options: []
+recommended: null
+skip_if: []
+structural_category: null
+structural: false
+plugin: ops-skills
+skill: environments
+planned: true
+rules: []
+last_verified: '2026-12-07'
+order: 54
+---
+
+# `platform.hosting`
+
+Cloud or on premises; which provider; containers, functions or machines.
+
+Options are not defined yet in this taxonomy version.
