@@ -1,0 +1,80 @@
+# filierai
+
+FilierAI is a Claude Code plugin that designs and maintains the engineering harness of a software project. It builds
+on domain plugins: eng-skills is a required dependency; the others are used when installed. Domain plugins never
+depend on FilierAI.
+
+This file holds the rules for every agent working in this repository. `CLAUDE.md` is a symbolic link to it: edit
+`AGENTS.md`, never the link.
+
+## Public repository
+
+- The repository is public. Everything in it is written in English.
+- Read every change before pushing it. Published text never carries internal identifiers (requirement, decision or
+  ticket IDs), local paths, client names or working notes.
+- No AI attribution of any kind in commits, pull requests, issues, comments, code or documents: no co-author lines,
+  no "generated with" notes, no trailers, no session links.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
+| `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
+| `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
+| `site/` | The documentation site, on the MrBogomips web platform (Astro and Starlight) |
+| `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
+
+## Commands
+
+Requirements: Node 24; pnpm 11 for the site.
+
+```sh
+node --test scripts/                  # tests of the repository checks
+node scripts/check-manifest.mjs       # validates .claude-plugin/plugin.json
+claude plugin validate .              # Claude Code's own manifest validation
+```
+
+## Plugin manifest
+
+- `version` is the plugin's version, in semver. The site reads it from here: never repeat it elsewhere by hand.
+- The eng-skills dependency always carries a version range. Widen it only after checking FilierAI against the new
+  eng-skills release.
+- `scripts/check-manifest.mjs` enforces both in CI.
+
+## Taxonomy copy
+
+- The taxonomy belongs to `filierai-hub`. This repository holds a generated copy, so that the plugin works offline.
+- Regenerate it only with the hub's generator, at the hub tag pinned in CI, and commit the result as it is:
+  `filierai-hub generate taxonomy --out taxonomy`.
+- CI checks the copy against the pinned hub tag; a copy that differs from its source fails the build. Change the
+  taxonomy in the hub, never here.
+
+## Documentation site
+
+- The site documents only the latest release. Every page that shows reference content says which version it
+  documents.
+- Every page has an Italian twin with the same file name under `site/src/content/docs/it/`, except `404.md`.
+- Page titles, descriptions, headings, links and callouts follow `site/README.md`.
+- The site takes its look, URL, languages and checks from the platform packages: no colours, fonts or themes of its
+  own.
+
+## Working documents
+
+| Location | Role | Git |
+|---|---|---|
+| `docs/` | Final documentation for the repository's readers | committed |
+| `site/src/content/docs/` | The published documentation pages | committed |
+
+Plans, drafts and other working material stay out of this repository.
+
+## Git / PR Working Policy
+
+- Worktree usage: enabled
+- Worktree location: integrated (`.claude/worktrees/<name>/`, excluded in `.git/info/exclude`)
+- Base branch: main
+- Recorded on: 2026-12-07
+
+- Branches are `feature/<slug>` or `fix/<slug>`; every change reaches `main` through a pull request.
+- Conventional commits: `<type>(<scope>): <description>`, with `feat`, `fix`, `refactor`, `docs`, `test`, `chore`,
+  `perf` or `ci`.
