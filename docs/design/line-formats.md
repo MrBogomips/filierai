@@ -7,7 +7,7 @@ specification, implementation, review, review by a person, merge. This document 
 reads and writes:
 
 1. the [line configuration](#1-line-configuration): risk thresholds and the treatment each one gets;
-2. the [task header](#2-task-header): the current state of one task;
+2. the [task header](#2-task-header): the current state of one task, with the declarations of its plan;
 3. the [task events](#3-task-events): the history of one task;
 4. the [specification criteria](#4-specification-criteria): what "done" means for one task, and how each
    criterion is proved;
@@ -189,10 +189,13 @@ treatments:
 
 ### Top-level fields
 
+A field is required unless its row gives a default. The same holds for the fields of the floor rules, the gates
+and the treatments.
+
 | Field | Type | Meaning |
 |-------|------|---------|
 | `max_parallel` | integer ≥ 1 | Most tasks in implementation or review at the same time. Set it to what the people who review can absorb: a line faster than its reviewers only builds a queue. |
-| `state_branch` | branch name | The state branch. Default `filierai-line`. |
+| `state_branch` | branch name | The state branch, which is never the integration branch. Default `filierai-line`. |
 | `integration.branch` | branch name | The integration branch: where a task's branch starts from, and where the `merge` phase merges it. Required. |
 | `integration.method` | enum | How the task's branch is merged: `squash`, `merge` or `rebase`. Default `squash`. |
 | `conflict_strategy.mode` | enum | How the line avoids conflicts between tasks. `decision-locks`: two tasks that declare the same decision or canonical file never run at the same time, and a task that changes the `filierai/` folder holds the tasks that depend on what it changes. `optimistic`: tasks run in parallel regardless, and a conflict found in the merge queue sends the task back to implementation. |
@@ -258,7 +261,7 @@ chain has started, from a reassessment, an undeclared diff or changed declaratio
 | Field | Type | Meaning |
 |-------|------|---------|
 | `confirm` | enum | Who confirms a threshold proposed at intake. `person`: a person. `auto`: the tool, without waiting. Default `person`. |
-| `chain` | list of phases | The chain a task of this threshold starts with. Phases: `analysis`, `specification`, `implementation`, `review`, `human-review`, `merge`. Every chain ends with `merge`. |
+| `chain` | list of phases | The chain a task of this threshold starts with. Phases, always in this order and each at most once: `analysis`, `specification`, `implementation`, `review`, `human-review`, `merge`. Every chain has `implementation` and ends with `merge`. |
 | `max_reworks` | integer ≥ 0 | How many reworks a task may have. The failure after the last one escalates the task to a person. |
 | `reviewers` | list | Who reviews. `checks`: the checks the map selects for the diff. `independent`: a read-only reviewer that has not seen the implementation. `domain`: the domain reviewers the diff selects. `area-owner`: the owner of the area. |
 | `approvals` | list of phases | Phases a person must approve before the task leaves them. |
@@ -401,6 +404,32 @@ Rules:
   stay passed; a phase the new chain has before the current one, and the old chain did not have, is recorded as
   `skipped`.
 
+### Declarations in the plan
+
+File: `plan.md` in the task's folder. The header holds what the task declares it will touch; the body is the plan.
+The tool copies the declarations into a `declared` event each time a station hands it the plan.
+
+```yaml
+---
+task: t-0042
+declares:
+  decisions: [dh-0027]
+  canonical: [patterns/aggregate-access]
+  paths: ["src/Orders/**", "Directory.Packages.props"]
+  size: 180
+  changes_line: false
+---
+```
+
+| Field | Type | Required | Meaning |
+|-------|------|----------|---------|
+| `task` | task ID | yes | The task this plan belongs to. |
+| `declares.decisions` | list of decision IDs | yes, may be empty | As in the task header. |
+| `declares.canonical` | list of entry references | yes, may be empty | As in the task header. |
+| `declares.paths` | list of globs | yes, at least one | As in the task header. |
+| `declares.size` | integer ≥ 0 | yes | As in the task header. |
+| `declares.changes_line` | boolean | no | As in the task header. Default `false`. |
+
 ## 3. Task events
 
 File: `events.yml` in the task's folder. A plain YAML sequence, one item per event, in the order they happened.
@@ -535,21 +564,21 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | `chain-changed` | The chain was set or changed. | – | required | `chain` |
 | `phase-started` | A phase began. | – | required unless `cause` is `chain` | `cause`: `chain`, `rework`, `merge-conflict`, `rejected-approval`, `spec-change` or `person` |
 | `phase-ended` | A phase ended. | `passed`, `failed` or `skipped` | required unless `passed` | – |
-| `gate-checked` | A gate ran. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 in each round |
-| `review-verdict` | One reviewer gave its verdict. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
+| `gate-checked` | A gate ran. The actor is `tool` or `hook`. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 in each round |
+| `review-verdict` | One reviewer gave its verdict, in the `review` phase. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
 | `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff |
 | `approval` | The person answered. | `approved` or `rejected` | required when `rejected` | `subject` |
-| `undeclared-diff` | The diff touched something the task did not declare, or its floor is above the confirmed threshold. | – | required | `decisions`, `canonical`, `paths`, `floor`, `rules` |
-| `blocked` | Something holds the task. | – | required | `cause`: `task-lock`, `depends-on`, `decision` for a decision `requires_decision` waits for, or `capacity` for the `max_parallel` limit; `by`: task or decision IDs, empty for `capacity` |
+| `undeclared-diff` | The diff touched something the task did not declare, or its floor is above the confirmed threshold. | – | required | What the diff touched beyond the declarations: `decisions`, `canonical`, `paths`, each possibly empty; `floor` and `rules`, the floor of the diff |
+| `blocked` | Something holds the task. | – | required | `cause`: `task-lock`, `depends-on`, `decision` for a decision `requires_decision` waits for, or `capacity` for the `max_parallel` limit; `by`: the task or decision IDs that hold the task, at least one; empty for `capacity` |
 | `unblocked` | The hold ended. | – | – | – |
 | `suspended` | A divergence suspended the task or some of its criteria. | – | required | `divergence`, `scope`: `task` or `part`; `criteria`: the criteria covered, with `part` |
 | `resumed` | A divergence was settled. | – | required | `divergence` |
 | `escalated` | The line handed the task to a person after a limit. | – | required | `limit`: `max-reworks`, `max-holds` or `conflict` |
 | `merge-queued` | The task entered the merge queue. | – | – | – |
 | `merge-conflict` | The merge found a conflict. | – | required | `with`: task IDs, when known |
-| `merged` | The task's change is on the integration branch. | – | – | `commit`: the commit on the integration branch |
+| `merged` | The task's change is on the integration branch. | – | – | `commit`: the hash of the commit on the integration branch |
 | `closed` | The task is done. It follows `merged` and the end of the `merge` phase, with nothing else in between. | – | – | – |
-| `abandoned` | The task left the line unfinished. | – | required | – |
+| `abandoned` | A person took the task off the line unfinished. | – | required | – |
 
 ### Rules on the path of a task
 
