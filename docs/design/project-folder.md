@@ -1,0 +1,202 @@
+# The project's `filierai/` folder
+
+Status: **draft**. The formats below are the ones the first release of the setup, close and friction skills reads
+and writes; names and values may still change until this document is approved.
+
+The `filierai/` folder, at the root of a project, holds everything FilierAI knows about how the project is built:
+its decisions, the canonical references of the patterns it adopted, the answers of the setup interview, which checks
+run on a change, and who holds each role. This document defines those formats. The line's own files (`line.md`,
+`roles.md` and the state branch) are in [Line formats](line-formats.md); the role map is defined there and shared.
+
+## Conventions
+
+The conventions of the [line formats](line-formats.md#conventions) apply: Markdown with a YAML header, English field
+names and values, stable lowercase IDs, unknown fields ignored by readers and kept by writers, people named by role.
+In addition:
+
+- Every file has a **budget**, a maximum number of lines for its body. A body over budget is a signal, not an error:
+  what does not fit belongs in a skill or an ADR.
+- FilierAI's check (`filierai project check`) enforces these formats. A form error fails it.
+
+## Layout
+
+```text
+filierai/
+  README.md                            index: what FilierAI covers here, phases, plugins read
+  roles.md                             role map (see the line formats)
+  decisions/dh-NNNN.md                 FilierAI's decisions: checks, markings, owners, tools, minimum model
+  patterns/<pattern>.md                canonical references, one per pattern the project adopted
+  interviews/<date>-<slug>/<node>.md   one answer per taxonomy node
+  checks.md                            which checks run when a change touches which paths
+```
+
+Outside the folder FilierAI writes only its section of `AGENTS.md`, the code owners lines, the CI configuration and
+the `pattern_refs` key of the domain plugins' tailoring files (see [Patterns](#patterns)). Product decisions are not
+in the folder: they are ADRs, in the project's decision register.
+
+## References
+
+| Form | Points to |
+|---|---|
+| `dh-0007` | a decision |
+| `patterns/<name>` | a pattern |
+| `interviews/<session>/<node>` | an interview answer |
+| `<path>` or `<path>:<line>` | a file of the project, from its root; the line must exist |
+
+## Index, `README.md`
+
+```yaml
+---
+format: "0.1"
+taxonomy: "0.5"
+plugins:
+  - {name: eng-skills, version: 0.10.0, contract: "0.3", status: declared}
+  - {name: sec-skills, version: null, contract: null, status: not-installed}
+phases:
+  - {id: start, status: approved, approved_by: tech-lead, date: 2026-12-08}
+  - {id: backend-reference, status: open}
+---
+```
+
+- `plugins` copies what `filierai project plugins` reported when the folder was last written.
+- `phases`: `start` (the start of the repository) and `backend-reference` (the reference feature of the backend).
+  Each is `open`, `in-review` or `approved`; an approval names the role and the date.
+- Body: what FilierAI covers in the project and what it does not, then a table of the artifacts it wrote and the
+  decisions or answers each one realizes. Budget: 80 lines.
+
+## Decisions, `decisions/dh-NNNN.md`
+
+FilierAI's own decisions about the harness: which checks run, which paths are marked, who owns what, which tools and
+which minimum model. They are not the project's architecture decisions.
+
+```yaml
+---
+id: dh-0002
+title: Clean architecture review on every change to the code
+type: check              # check | marking | routing | owner | tool | minimum-model | other
+area: backend
+status: confirmed        # proposed | confirmed | open | retired
+decided_by: tech-lead
+date: 2026-12-08
+structural: false
+structural_category: null
+sources: [interviews/2026-12-08-start/code.layering]
+realized_by: [filierai/checks.md]
+---
+```
+
+- **Structural mark.** `structural: true` marks a decision whose change reshapes the project. It names one of the
+  five structural categories of the suite's interface contract in `structural_category`:
+  `transaction-boundaries`, `consistency-ordering`, `public-contracts`, `data-schema`, `security-authorization`.
+  With `structural: false`, `structural_category` is `null`.
+- `status`: `proposed` is a choice made by someone who does not own the area, applied but flagged until the owner
+  confirms; `open` is a node not reached, or a decision in conflict with another.
+- `sources` is required. `realized_by` is required once the decision is confirmed.
+- A `minimum-model` decision names the model in a `model` field.
+- Body: the decision in two or three sentences, and its reason. Budget: 15 lines.
+
+## Patterns, `patterns/<pattern>.md`
+
+One file per pattern the project adopted. It names the canonical file to imitate and the test that verifies it.
+
+```yaml
+---
+pattern: endpoint
+rules: [CA-A1]
+reference: src/Api/Instruments/InstrumentsEndpoints.cs:14
+commit: 4f2a9c1
+area: backend
+status: confirmed        # proposed | confirmed | retired
+adr: [docs/adr/0002-minimal-api-endpoints.md]
+verification: [tests/Architecture/LayerTests.cs:9]
+owner: tech-lead
+applies_to: HTTP endpoints of the API
+not_applies_to: health checks
+last_reviewed: 2026-12-08
+---
+```
+
+- **The same file as the domain plugin's.** The first fields, `pattern`, `rules`, `reference`, `commit` and
+  `variant`, are the code reference of the suite's interface contract (contract 0.3, C3). The file name is the
+  pattern's ID, the ID of the domain plugin's pattern card. `variant` is the tailoring value of the rule's variant
+  and is left out when the rule has none. The domain plugins read only those fields and keep the others, so one file
+  serves both: setup sets the `pattern_refs` key of each domain plugin's tailoring to `filierai/patterns`.
+- **Canonical files.** `reference` (`path:line`, from the project root, read at `commit`) and every entry of
+  `verification` are the pattern's canonical files. The code owners lines that protect them are generated from the
+  pattern and the role map.
+- `verification` is required once the pattern is confirmed. A `proposed` pattern whose code does not exist yet
+  leaves out `reference` and `commit`; it never points them at unrelated code.
+- When the file at `reference` changed after `commit`, the check reports that the line may have moved.
+- Body: three sections, `## When`, `## When not`, `## Notes`. Budget: 20 lines.
+
+## Interview answers, `interviews/<date>-<slug>/<node>.md`
+
+One file per node of the suite taxonomy that the setup interview reached.
+
+```yaml
+---
+node: tactical
+outcome: skipped         # decided | delegated | open | skipped
+answer: null             # the option, or the open answer; required when decided
+reason: CRUD records with no invariants to protect
+author: tech-lead
+area: backend
+method: none             # <plugin>:<skill> that carries the node's method, or none
+delegated_to: null       # the role, when delegated
+decision: null           # the dh- decision this answer produced
+adr: null                # the ADR that records it, when it is a product decision
+date: 2026-12-08
+---
+```
+
+- `reason` is required for `skipped` and `open`.
+- A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
+  other nodes. A first-level node that applies needs no file of its own.
+- A later session replaces an earlier answer to the same node.
+- Body: the recommendation with its pros and cons, and the person's comment. Budget: 25 lines.
+
+## Checks map, `checks.md`
+
+Which checks run when a change touches which paths, and which paths belong to a structural category.
+
+```yaml
+---
+checks:
+  - id: c-build-test
+    when_touching: ["src/**", "tests/**"]
+    runs: "./check.sh"
+    type: computational
+    decisions: [dh-0001]
+  - id: c-review-architecture
+    when_touching: ["src/**"]
+    runs: "reviewer: eng-skills:clean-architecture-reviewer"
+    type: inferential
+    decisions: [dh-0002]
+structural:
+  - category: data-schema
+    when_touching: ["src/**/Migrations/**"]
+---
+```
+
+- `runs` is one command run from the project root, or `reviewer: <agent>` for an inferential check.
+- `structural` lists, for each structural category the project has, the paths that belong to it. A change to those
+  paths with no confirmed structural decision of that category gets a candidate decision when the change is closed.
+- An agent may add checks to a change, never remove them.
+
+## Friction trailers
+
+A friction is an agent's departure from a pattern or a decision. It is recorded in the commit that corrects it:
+
+```text
+Filierai-Divergence: patterns/endpoint
+Filierai-Cause: reference-not-followed
+```
+
+`Filierai-Divergence` is a reference to a pattern or a decision. `Filierai-Cause` is one of `reference-not-followed`,
+`ambiguous-rule`, `missing-rule`, `supervisor-expectation`, `other`.
+
+## Where the formats are kept
+
+This document is the design. The setup skill carries the same formats in `skills/setup/references/formats.md`, for
+the agents that write the folder, and `project/formats.mjs` holds the values the check enforces. A change to a
+format changes all three in the same pull request.
