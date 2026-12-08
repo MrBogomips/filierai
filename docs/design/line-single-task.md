@@ -200,19 +200,31 @@ Provisional:
 
 ## The state branch
 
-- **Creation.** `init` creates the state branch as a branch with no parent, with an empty `filierai/work/`, and a
-  worktree for it at `.filierai/line/` in the main checkout. It adds that path to the checkout's local exclude
-  file, so that it never shows up in a diff or a commit of the project.
+- **Creation.** `init` creates the state branch as a branch with no parent, with an empty `filierai/work/` (git
+  keeps the folder through a `.gitkeep` file), and a worktree for it at `.filierai/line/` in the main checkout. It
+  adds that path to the checkout's local exclude file, so that it never shows up in a diff or a commit of the
+  project. Where the remote already has a state branch, `init` takes that one. It refuses a missing or invalid
+  `line.md` or `roles.md` before it creates anything, and running it again changes nothing.
+- **Remote.** The state goes to the remote the integration branch tracks, or to `origin`. The tool reads `line.md`
+  and `roles.md` from the remote's copy of the integration branch as the checkout last fetched it, and from the
+  local branch where there is no remote copy.
 - **Writing.** For each change of state the tool takes a lock, brings the state worktree up to date, writes,
-  commits and pushes. The commit message names the task and the event:
-  `t-0042 phase-started implementation round 2 (seq 24)`.
+  commits and pushes. The commit message names the task and the events:
+  `t-0042 phase-started implementation round 2 (seq 24)`, or
+  `t-0042 threshold-confirmed, chain-changed (seq 4-5)` when one call records several.
+- **Lock.** The lock is a file in the repository's git folder that names the process that holds it. A second
+  command that finds it fails and asks to be run again; the lock of a process that is gone is taken over.
 - **One writer.** The line has one writer at a time. If the remote state branch has commits the local one lacks,
   the tool fast-forwards before writing. If the two have diverged, it stops and says so: it never merges or
   forces the state.
 - **Push.** A push that fails does not undo the event: the commit stays, the tool warns, and the next command
-  pushes again. A project with no remote works locally.
+  pushes again. A remote that cannot be reached when the tool brings the state up to date is a warning too. A
+  project with no remote works locally.
 - **Interrupted write.** A state worktree with uncommitted changes means a write was interrupted before its
-  commit. The tool discards the changes, says so, and the command is run again: an event exists only as a commit.
+  commit. The tool discards the changes, says so, and goes on with the command: an event exists only as a commit.
+  A command that is refused halfway leaves nothing behind either.
+- **Archive.** The call that records `closed` or `abandoned` moves the task's folder to `work/archive/` in the
+  same commit.
 - **Reading.** Stations and people read task files from the state worktree. `show --path <task>` prints the
   folder.
 
