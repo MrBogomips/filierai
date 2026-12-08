@@ -55,7 +55,7 @@ Body: the decision and its reason, in at most 15 lines.
 
 ## <a id="patterns" />Patterns
 
-`patterns/<pattern>.md` names the canonical code to imitate for one construct. Its first five fields are the suite's code reference format, so the domain plugin that owns the pattern reads the same file.
+`patterns/<pattern>.md` names the canonical code to imitate for one construct. Its first five fields are the suite's code reference format, so the domain plugin that owns the pattern reads the same file: setup sets the plugin's `pattern_refs` key to `filierai/patterns`. `variant` is left out when the rule has none.
 
 | Field | Values |
 |---|---|
