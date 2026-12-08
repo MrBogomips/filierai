@@ -1,0 +1,97 @@
+// Reads the plugin's copy of the suite taxonomy, and says which nodes an interview still has to reach. The copy is
+// generated from a hub release and never edited here; this module only reads it.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
+import { readFrontMatter } from "../line/front-matter.mjs";
+
+export const TAXONOMY_DIR = fileURLToPath(new URL("../taxonomy/", import.meta.url));
+
+/**
+ * @typedef {{
+ *   id: string, level: number, parent: string | null, question: string | null, options: string[],
+ *   skip_if: string[], structural_category: string | null, plugin: string | null, order: number,
+ * }} TaxonomyNode
+ */
+
+/**
+ * Reads a taxonomy copy.
+ *
+ * @param {string} [dir] - The copy's folder; the plugin's own copy by default.
+ * @returns {{ version: string, nodes: Map<string, TaxonomyNode> }} The taxonomy version and the nodes, by ID.
+ */
+export function readTaxonomy(dir = TAXONOMY_DIR) {
+  const index = parse(readFileSync(join(dir, "index.yml"), "utf8"));
+  const nodes = new Map();
+  for (const name of readdirSync(dir).filter((file) => file.endsWith(".md")).sort()) {
+    const { header } = readFrontMatter(readFileSync(join(dir, name), "utf8"), name);
+    nodes.set(header.id, header);
+  }
+  return { version: String(index.generated_from.taxonomy), nodes };
+}
+
+/**
+ * Parses a `skip_if` condition, written `<node> == <value>` or `<node> != <value>`.
+ *
+ * @param {string} condition - The condition.
+ * @returns {{ node: string, op: "==" | "!=", value: string } | null} The parts, or null when malformed.
+ */
+export function parseCondition(condition) {
+  const match = /^\s*([a-z0-9.-]+)\s*(==|!=)\s*([a-z0-9-]+)\s*$/.exec(String(condition));
+  return match ? { node: match[1], op: /** @type {"==" | "!="} */ (match[2]), value: match[3] } : null;
+}
+
+/**
+ * Says how far an interview has reached every node of the taxonomy.
+ *
+ * A node is covered by its own answer, by a skipped ancestor, or by a `skip_if` condition that the answers make
+ * true. A condition on a node that has no answer yet is undecided, and does not skip.
+ *
+ * @param {Map<string, TaxonomyNode>} nodes - The taxonomy.
+ * @param {{ node: string, outcome: string, answer?: string | null }[]} answers - The interview's answers.
+ * @returns {{ node: string, state: string, by: string | null }[]} One row per node, in taxonomy order. `state` is
+ *   an answer's outcome, `skipped` for a node covered by an ancestor or a condition, or `unanswered`.
+ */
+export function coverage(nodes, answers) {
+  const byNode = new Map(answers.map((answer) => [answer.node, answer]));
+  const ordered = [...nodes.values()].sort(byTaxonomyOrder(nodes));
+  return ordered.map((node) => {
+    const own = byNode.get(node.id);
+    if (own) return { node: node.id, state: own.outcome, by: null };
+    const ancestor = skippedAncestor(nodes, byNode, node);
+    if (ancestor) return { node: node.id, state: "skipped", by: ancestor };
+    const condition = (node.skip_if ?? []).find((text) => conditionHolds(byNode, text));
+    if (condition) return { node: node.id, state: "skipped", by: condition };
+    return { node: node.id, state: "unanswered", by: null };
+  });
+}
+
+function skippedAncestor(nodes, byNode, node) {
+  for (let parent = node.parent; parent; parent = nodes.get(parent)?.parent ?? null) {
+    if (byNode.get(parent)?.outcome === "skipped") return parent;
+  }
+  return null;
+}
+
+function conditionHolds(byNode, text) {
+  const condition = parseCondition(text);
+  if (!condition) return false;
+  const answer = byNode.get(condition.node);
+  if (!answer || answer.outcome !== "decided" || answer.answer == null) return false;
+  const equal = String(answer.answer) === condition.value;
+  return condition.op === "==" ? equal : !equal;
+}
+
+// First-level branches in their order, each followed by its own nodes in theirs.
+function byTaxonomyOrder(nodes) {
+  const key = (node) => {
+    const branch = node.level === 1 ? node : nodes.get(node.parent) ?? node;
+    return [branch.order ?? 0, node.level === 1 ? -1 : node.order ?? 0];
+  };
+  return (a, b) => {
+    const [ka, kb] = [key(a), key(b)];
+    return ka[0] - kb[0] || ka[1] - kb[1] || a.id.localeCompare(b.id);
+  };
+}

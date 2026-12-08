@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { readFolder } from "./folder.mjs";
+import { FILES, makeProject } from "./fixture.test-helper.mjs";
+import { readTaxonomy } from "./taxonomy.mjs";
+import { validateFolder } from "./validate.mjs";
+
+const taxonomy = readTaxonomy();
+
+function findingsFor(changes, git) {
+  const project = makeProject(changes);
+  try {
+    return validateFolder(readFolder(project.root), taxonomy, git);
+  } finally {
+    project.cleanup();
+  }
+}
+
+const errors = (findings) => findings.filter((f) => f.level === "error").map((f) => `${f.file}: ${f.message}`);
+const signals = (findings) => findings.filter((f) => f.level === "signal").map((f) => `${f.file}: ${f.message}`);
+
+function replaceIn(path, from, to) {
+  assert.ok(FILES[path].includes(from), `fixture ${path} contains ${from}`);
+  return { [path]: FILES[path].replace(from, to) };
+}
+
+describe("a valid folder", () => {
+  it("has no errors and no signals", () => {
+    const findings = findingsFor();
+    assert.deepEqual(errors(findings), []);
+    assert.deepEqual(signals(findings), []);
+  });
+});
+
+describe("the folder itself", () => {
+  it("is an error when missing", () => {
+    const changes = Object.fromEntries(Object.keys(FILES).filter((p) => p.startsWith("filierai/")).map((p) => [p, null]));
+    assert.match(errors(findingsFor(changes)).join("\n"), /no filierai\/ folder/);
+  });
+
+  it("needs its index", () => {
+    assert.match(errors(findingsFor({ "filierai/README.md": null })).join("\n"), /no README.md index/);
+  });
+
+  it("reports a header that is not YAML, and keeps checking the other files", () => {
+    const findings = findingsFor({ "filierai/decisions/dh-0002.md": "---\nid: [\n---\n" });
+    assert.match(errors(findings).join("\n"), /dh-0002\.md: line \d+: /);
+  });
+
+  it("signals that roles are not checked without a role map", () => {
+    assert.match(signals(findingsFor({ "filierai/roles.md": null })).join("\n"), /no role map/);
+  });
+});
+
+describe("the index", () => {
+  it("rejects a format this tool does not read", () => {
+    assert.match(errors(findingsFor(replaceIn("filierai/README.md", 'format: "0.1"', 'format: "9.9"'))).join(), /format/);
+  });
+
+  it("needs who approved a phase and when", () => {
+    const changes = replaceIn("filierai/README.md", "approved_by: tech-lead, date: 2026-12-08", "approved_by: tech-lead");
+    assert.match(errors(findingsFor(changes)).join(), /needs its date/);
+  });
+
+  it("rejects an unknown phase", () => {
+    const changes = replaceIn("filierai/README.md", "id: backend-reference", "id: frontend");
+    assert.match(errors(findingsFor(changes)).join(), /phase "frontend"/);
+  });
+});
+
+describe("decisions", () => {
+  const path = "filierai/decisions/dh-0001.md";
+
+  it("need an ID that matches the file name", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "id: dh-0001", "id: dh-0009"))).join(), /match the file name/);
+  });
+
+  it("reject a type outside the list", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "type: check", "type: wish"))).join(), /type must be one of/);
+  });
+
+  it("reject a role the role map does not know", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "decided_by: tech-lead", "decided_by: ceo"))).join(), /"ceo"/);
+  });
+
+  it("need a category when structural", () => {
+    const changes = replaceIn(path, "structural: false", "structural: true");
+    assert.match(errors(findingsFor(changes)).join(), /names its category/);
+  });
+
+  it("accept a structural decision with a category of the contract", () => {
+    const changes = replaceIn(path, "structural: false", "structural: true\nstructural_category: data-schema");
+    assert.deepEqual(errors(findingsFor(changes)), []);
+  });
+
+  it("report a source that does not resolve", () => {
+    const changes = replaceIn(path, "interviews/2026-12-08-start/testing.unit", "interviews/2026-12-08-start/nope");
+    assert.match(errors(findingsFor(changes)).join(), /no such interview/);
+  });
+
+  it("need what realizes them once confirmed", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "[filierai/checks.md]", "[]"))).join(), /realized_by must list/);
+  });
+
+  it("signal a body over the budget", () => {
+    const changes = replaceIn(path, "Every change runs the build and the tests.", "line\n".repeat(16));
+    assert.match(signals(findingsFor(changes)).join(), /over the budget of 15/);
+  });
+});
+
+describe("patterns", () => {
+  const path = "filierai/patterns/endpoint.md";
+
+  it("need a reference to an existing line", () => {
+    const changes = replaceIn(path, "InstrumentsEndpoints.cs:3", "InstrumentsEndpoints.cs:300");
+    assert.match(errors(findingsFor(changes)).join(), /has 6 lines/);
+  });
+
+  it("reject a reference outside the project", () => {
+    const changes = replaceIn(path, "src/Api/InstrumentsEndpoints.cs:3", "../outside.cs:1");
+    assert.match(errors(findingsFor(changes)).join(), /inside the project/);
+  });
+
+  it("need a name that matches the file name", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "pattern: endpoint", "pattern: handler"))).join(), /file name/);
+  });
+
+  it("signal a reference whose file changed since its commit", () => {
+    const findings = findingsFor({}, { changedSince: () => true });
+    assert.match(signals(findings).join(), /changed since abc1234/);
+  });
+
+  it("signal a commit the repository does not have", () => {
+    const findings = findingsFor({}, { changedSince: () => null });
+    assert.match(signals(findings).join(), /not in the repository/);
+  });
+});
+
+describe("interview answers", () => {
+  const path = "filierai/interviews/2026-12-08-start/tactical.md";
+
+  it("need the reason of a skip", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "reason: CRUD with no invariants to protect\n", ""))).join(), /reason/);
+  });
+
+  it("name a node of the taxonomy", () => {
+    const changes = { "filierai/interviews/2026-12-08-start/made.up.md": FILES[path].replace("node: tactical", "node: made.up") };
+    assert.match(errors(findingsFor(changes)).join(), /"made.up" is not in the taxonomy/);
+  });
+
+  it("signal an answer outside the node's options", () => {
+    const changes = replaceIn("filierai/interviews/2026-12-08-start/architecture.style.md", "answer: monolith", "answer: blob");
+    assert.match(signals(findingsFor(changes)).join(), /outside the node's options/);
+  });
+
+  it("need the role a node is delegated to", () => {
+    const changes = replaceIn(path, "outcome: skipped", "outcome: delegated");
+    assert.match(errors(findingsFor(changes)).join(), /delegated_to/);
+  });
+
+  it("live in a session folder named by date", () => {
+    const changes = { "filierai/interviews/start/tactical.md": FILES[path] };
+    assert.match(errors(findingsFor(changes)).join(), /session folder "start"/);
+  });
+});
+
+describe("the checks map", () => {
+  const path = "filierai/checks.md";
+
+  it("rejects a reviewer written as a computational check", () => {
+    const changes = replaceIn(path, 'runs: "exit 0"', 'runs: "reviewer: someone"');
+    assert.match(errors(findingsFor(changes)).join(), /a reviewer is an inferential check/);
+  });
+
+  it("rejects a structural category outside the contract's list", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "category: data-schema", "category: money"))).join(), /"money"/);
+  });
+
+  it("rejects a decision that does not exist", () => {
+    assert.match(errors(findingsFor(replaceIn(path, "decisions: [dh-0001]", "decisions: [dh-0042]"))).join(), /dh-0042/);
+  });
+
+  it("rejects the same check twice", () => {
+    const changes = replaceIn(path, "id: c-review-architecture", "id: c-build-test");
+    assert.match(errors(findingsFor(changes)).join(), /listed twice/);
+  });
+});
