@@ -23,7 +23,7 @@ Open Claude Code in the project, on a branch, and ask for it in your words, for 
 
 The questions follow the suite's taxonomy: ten branches, such as architecture, domain, code, frontend and security, each with second-level topics. A full interview would be long, so it goes branch first:
 
-- **Branches.** For each branch you say once whether it applies. A branch that does not apply, such as the frontend of a project with no user interface, is recorded as skipped with your reason, and none of its topics is asked.
+- **Branches.** For each branch you say once whether it applies. A branch that does not apply, such as the frontend of a project with no user interface, is recorded as skipped with your reason, and none of its topics is asked. The skill shows each branch's topics first: when only some of them do not apply, such as the domain-driven design topics of a CRUD backend, whose database and persistence topics still matter, it skips only those.
 - **Topics, by the cost of a wrong answer.** Topics that fall in a structural category, such as transactional boundaries or data schema, come first. Each question gives the topic's options, a recommendation with its pros and cons, and the domain plugin whose method backs it. Where no plugin covers the topic yet, the question says so.
 - **Your answer.** You decide, delegate the topic to someone else, leave it open, or skip it. Every answer is recorded with its author; open and skipped topics carry their reason. An answer from someone who does not own the area stays proposed until the owner confirms it.
 
