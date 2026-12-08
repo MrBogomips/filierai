@@ -1,0 +1,47 @@
+---
+title: "Reference of the filierai command"
+description: "Reference of the filierai project commands: validate the filierai/ folder, show the interview coverage, select and run checks, read plugins, frictions."
+---
+
+import Version from '../../components/Version.astro';
+
+The skills call a command-line tool, `filierai`, through its `project` group, for everything that must come out the same on every run. Claude Code puts it on the command path while the plugin is enabled. This page describes FilierAI <Version />.
+
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
+:::
+
+Every command accepts `--json`, which prints the same result as JSON, and `--root <dir>`, the project's root, by default the current folder. The exit status is 0 when the command succeeded, 1 when it failed or refused, 2 when the call was malformed.
+
+## <a id="check" />`filierai project check`
+
+Validates the `filierai/` folder: required fields, allowed values, IDs that match their file names, references that resolve, roles that the role map knows. It fails on a form error. It also reports signals that do not fail it: a body over its budget, a pattern whose canonical file changed since its commit, an answer outside the topic's options.
+
+```text
+ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map
+SIGNAL  filierai/patterns/endpoint.md: src/Api/InstrumentsEndpoints.cs changed since 4f2a9c1: check that the reference still points at the canonical code
+FilierAI check: failed (1 errors, 1 signals)
+```
+
+## <a id="coverage" />`filierai project coverage`
+
+Lists every topic of the taxonomy with its state: decided, delegated, open, skipped, or unanswered. A first-level topic that is not skipped shows as `applies`. A topic is skipped by its own answer, by a skipped branch, or by a condition on another answer, such as the frontend topics when the project has no frontend.
+
+## <a id="checks" />`filierai project checks`
+
+Selects, from the checks map, the checks for the paths changed since `--base <rev>` (by default `HEAD`), uncommitted and untracked files included. With `--run`, it runs the computational ones from the project root and fails if any failed or did not run. It lists the reviewers to start and the structural categories touched, with the decisions that cover them. It reads the checks map at the base of the change: a check the change rewrote or removed runs in the base's version and fails the command, and a check the change added does not run until a person has read it.
+
+```text
+3 paths changed since main.
+PASSED   c-build-test: ./check.sh
+REVIEWER c-review-architecture: eng-skills:clean-architecture-reviewer
+STRUCTURAL data-schema: 1 paths, no decision covers it
+```
+
+## <a id="plugins" />`filierai project plugins`
+
+Reads the declaration of each domain plugin of the suite that is installed, and shows its version and the versions of the suite's contract, principles and taxonomy it follows. A plugin that is missing, disabled, without a declaration or on a contract version FilierAI does not read gets a warning; the command never fails for it. `--from <file>` reads the plugin list from a file instead of asking Claude Code.
+
+## <a id="frictions" />`filierai project frictions`
+
+Gathers the frictions recorded in the commits of `--range <range>` (by default the whole history), counted by entry and cause, and lists the malformed trailers. With `--message-file <file>` it checks one commit message instead, and fails on a malformed friction.

@@ -1,0 +1,43 @@
+---
+title: "Record frictions in commits"
+description: "How FilierAI records a friction, an agent departing from a pattern or a decision, as commit trailers and a pull request section, and shows the signals."
+---
+
+import Version from '../../components/Version.astro';
+
+An agent that does not follow a pattern, or reads a decision the wrong way, costs a correction. When the same entry keeps causing corrections, the entry is probably unclear or missing something. The friction skill records each case where the correction is made, and later shows you which entries cause the most. This page describes FilierAI <Version />.
+
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
+:::
+
+## <a id="record" />Record a friction
+
+The commit that corrects the code ends with two trailers:
+
+```text
+Filierai-Divergence: patterns/endpoint
+Filierai-Cause: reference-not-followed
+```
+
+| Cause | When |
+|---|---|
+| `reference-not-followed` | the entry was clear and the code did not follow it |
+| `ambiguous-rule` | the entry can be read two ways |
+| `missing-rule` | no entry covered the case |
+| `supervisor-expectation` | the person expected something no entry says |
+| `other` | anything else, explained in the commit body |
+
+`filierai project frictions --message-file <file>` checks a message before the commit. The pull request repeats the same facts in a fixed section, so they survive a squash merge:
+
+```markdown
+## Divergences from FilierAI
+
+| Entry | Cause | Commit | Note |
+|---|---|---|---|
+| patterns/endpoint | reference-not-followed | 4f2a9c1 | built the response by hand |
+```
+
+## <a id="signals" />See the signals
+
+Ask for the frictions of a period. The skill runs `filierai project frictions --range <range>`, reads the same sections in the merged pull requests, and shows each entry with its count and causes. It suggests which entries to review first and stops there: a friction never changes a pattern or a decision by itself.

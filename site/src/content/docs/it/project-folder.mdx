@@ -1,0 +1,121 @@
+---
+title: "La cartella filierai/"
+description: "Riferimento dei file che FilierAI tiene in un progetto: indice, mappa dei ruoli, decisioni, pattern, risposte dell'intervista e mappa dei controlli."
+---
+
+import Version from '../../../components/Version.astro';
+
+Tutto ciò che FilierAI sa di un progetto sta in una cartella alla sua radice, `filierai/`, in file semplici che le persone rivedono nelle pull request e che gli agenti leggono prima di scrivere codice. Questa pagina descrive i formati di FilierAI <Version />.
+
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
+:::
+
+```text
+filierai/
+  README.md                            indice: copertura, fasi, plugin letti
+  roles.md                             mappa dei ruoli: quali account hanno ogni ruolo
+  decisions/dh-0001.md                 le decisioni di FilierAI
+  patterns/<pattern>.md                riferimenti canonici, uno per pattern
+  interviews/<data>-<slug>/<nodo>.md   una risposta per tema della tassonomia
+  checks.md                            quali controlli girano per quali percorsi
+```
+
+Fuori dalla cartella FilierAI scrive solo una sezione di `AGENTS.md`, le righe dei code owner, la configurazione della CI e la chiave `pattern_refs` dei file di tailoring dei plugin di dominio.
+
+## <a id="rules" />Regole per ogni file
+
+- Markdown con un'intestazione YAML. Gli script leggono l'intestazione; persone e agenti leggono il corpo.
+- Nomi dei campi e valori in inglese; il corpo nella lingua del progetto.
+- Identificativi in minuscolo con trattini, stabili, mai riusati. Il nome di un file è il suo identificativo.
+- Chi legge ignora un campo che non conosce, e chi scrive lo conserva.
+- Ogni tipo di voce ha un budget di righe per il corpo. Superarlo è un segnale per la revisione, non un errore.
+- `filierai project check` valida tutto: un errore di forma fa fallire il controllo.
+
+## <a id="index" />Indice
+
+`README.md` è l'indice della cartella. La sua intestazione contiene la versione del formato (`format`), la versione della tassonomia (`taxonomy`), i plugin di dominio come li ha riportati `filierai project plugins` (`plugins`) e le fasi del setup con il loro stato e la loro approvazione (`phases`). Il corpo dice che cosa FilierAI copre nel progetto ed elenca ogni artefatto con le decisioni o le risposte che realizza, in al più 80 righe.
+
+## <a id="references" />Rimandi
+
+| Scritto come | Punta a |
+|---|---|
+| `dh-0007` | una decisione |
+| `patterns/<nome>` | un pattern |
+| `interviews/<sessione>/<nodo>` | una risposta dell'intervista |
+| `<percorso>` o `<percorso>:<riga>` | un file del progetto, dalla radice; la riga deve esistere |
+
+## <a id="decisions" />Decisioni
+
+`decisions/dh-NNNN.md` contiene le decisioni proprie di FilierAI: controlli, marcature, responsabili, strumenti, il modello minimo per l'implementazione. Le decisioni sul prodotto sono architecture decision record, tenuti dal plugin che tiene il registro del progetto.
+
+| Campo | Valori |
+|---|---|
+| `id`, `title` | `dh-` e quattro cifre; un titolo breve |
+| `type` | `check`, `marking`, `routing`, `owner`, `tool`, `minimum-model`, `other` |
+| `area`, `decided_by`, `date` | l'area, il ruolo che ha deciso, la data |
+| `status` | `proposed` (da chi non è responsabile dell'area), `confirmed`, `open`, `retired` |
+| `structural`, `structural_category` | se la decisione cade in una categoria strutturale, e quale: `transaction-boundaries`, `consistency-ordering`, `public-contracts`, `data-schema`, `security-authorization` |
+| `sources`, `realized_by` | rimandi; da che cosa viene la decisione, e che cosa la realizza una volta confermata |
+| `model` | per una decisione `minimum-model`, il modello meno capace ammesso a scrivere codice |
+
+Corpo: la decisione e la sua ragione, in al più 15 righe.
+
+## <a id="patterns" />Pattern
+
+`patterns/<pattern>.md` indica il codice canonico da imitare per un costrutto. I primi cinque campi sono il formato dei rimandi al codice della suite, così il plugin di dominio a cui appartiene il pattern legge lo stesso file: il setup imposta la sua chiave `pattern_refs` a `filierai/patterns`. `variant` si omette quando la regola non ne ha.
+
+| Campo | Valori |
+|---|---|
+| `pattern`, `rules`, `variant` | l'identificativo del pattern, le regole del plugin di dominio che applica, la variante scelta |
+| `reference`, `commit` | il codice canonico come `percorso:riga`, e il commit a cui è stato letto |
+| `area`, `owner`, `status` | l'area, il ruolo responsabile, `proposed`, `confirmed` o `retired` |
+| `adr`, `verification` | i registri delle decisioni dietro il pattern; i test che lo verificano, obbligatori una volta confermato |
+| `applies_to`, `not_applies_to`, `last_reviewed` | dove si applica e dove no; la data dell'ultima revisione |
+
+Corpo: tre sezioni, `When`, `When not` e `Notes`, in al più 20 righe. Un pattern proposto il cui codice non esiste ancora non ha `reference` né `commit`. `filierai project check` segnala un pattern il cui file canonico è cambiato dopo il suo commit.
+
+## <a id="interviews" />Risposte dell'intervista
+
+`interviews/<data>-<slug>/<nodo>.md`, un file per tema della tassonomia.
+
+| Campo | Valori |
+|---|---|
+| `node` | l'identificativo del tema nella tassonomia |
+| `outcome` | `decided`, `delegated`, `open`, `skipped` |
+| `answer` | una delle opzioni del tema, o una risposta propria; obbligatoria se deciso |
+| `reason` | obbligatoria se aperto o saltato |
+| `author`, `area`, `date` | chi ha risposto, per quale area, quando |
+| `method` | il plugin e lo skill il cui metodo sostiene il tema, o `none` |
+| `delegated_to`, `decision`, `adr` | il ruolo a cui il tema è delegato; la decisione o il registro della decisione prodotti dalla risposta |
+
+Un tema di primo livello saltato salta tutto il suo ramo, e vale come risposta `none` per i temi la cui condizione lo legge. Un tema di primo livello che si applica non ha bisogno di una risposta propria. Una sessione successiva sostituisce la risposta precedente allo stesso tema.
+
+## <a id="checks" />Mappa dei controlli
+
+`checks.md` dice quali controlli girano quando una modifica tocca quali percorsi, e quali percorsi appartengono a una categoria strutturale.
+
+```yaml
+---
+checks:
+  - id: c-build-test
+    when_touching: ["src/**", "tests/**"]
+    runs: "./check.sh"
+    type: computational
+    decisions: [dh-0001]
+  - id: c-review-architecture
+    when_touching: ["src/**"]
+    runs: "reviewer: eng-skills:clean-architecture-reviewer"
+    type: inferential
+    decisions: [dh-0002]
+structural:
+  - category: data-schema
+    when_touching: ["src/**/Migrations/**"]
+---
+```
+
+Un controllo computazionale è un comando, eseguito dalla radice del progetto, il cui codice di uscita è l'esito. Un controllo inferenziale indica un agente revisore. Un agente può aggiungere controlli a una modifica, mai toglierli.
+
+## <a id="roles" />Mappa dei ruoli
+
+`roles.md` elenca ogni ruolo con gli account della piattaforma che lo hanno e le aree di cui è responsabile. È l'unico file che contiene nomi di account: ogni altro file nomina le persone per ruolo.

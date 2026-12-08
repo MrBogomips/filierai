@@ -1,0 +1,47 @@
+---
+title: "Riferimento dei comandi"
+description: "Riferimento dei comandi filierai project: validare la cartella filierai/, copertura dell'intervista, controlli da eseguire, plugin e frizioni."
+---
+
+import Version from '../../../components/Version.astro';
+
+Gli skill chiamano uno strumento a riga di comando, `filierai`, con il suo gruppo `project`, per tutto ciò che deve uscire uguale a ogni esecuzione. Claude Code lo mette nel percorso dei comandi mentre il plugin è attivo. Questa pagina descrive FilierAI <Version />.
+
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
+:::
+
+Ogni comando accetta `--json`, che stampa lo stesso risultato in JSON, e `--root <cartella>`, la radice del progetto, per default la cartella corrente. Il codice di uscita è 0 quando il comando è riuscito, 1 quando è fallito o ha rifiutato, 2 quando la chiamata era malformata.
+
+## <a id="check" />`filierai project check`
+
+Valida la cartella `filierai/`: campi obbligatori, valori ammessi, identificativi uguali al nome del file, rimandi che si risolvono, ruoli che la mappa dei ruoli conosce. Fallisce su un errore di forma. Riporta anche segnali che non lo fanno fallire: un corpo oltre il budget, un pattern il cui file canonico è cambiato dopo il suo commit, una risposta fuori dalle opzioni del tema.
+
+```text
+ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map
+SIGNAL  filierai/patterns/endpoint.md: src/Api/InstrumentsEndpoints.cs changed since 4f2a9c1: check that the reference still points at the canonical code
+FilierAI check: failed (1 errors, 1 signals)
+```
+
+## <a id="coverage" />`filierai project coverage`
+
+Elenca ogni tema della tassonomia con il suo stato: deciso, delegato, aperto, saltato o senza risposta. Un tema di primo livello non saltato compare come `applies`. Un tema è saltato dalla propria risposta, da un ramo saltato, o da una condizione su un'altra risposta, come i temi del frontend quando il progetto non ha frontend.
+
+## <a id="checks" />`filierai project checks`
+
+Sceglie, dalla mappa dei controlli, i controlli per i percorsi cambiati rispetto a `--base <revisione>` (per default `HEAD`), compresi i file non committati e non tracciati. Con `--run` esegue quelli computazionali dalla radice del progetto, e fallisce se uno è fallito o non è stato eseguito. Elenca i revisori da avviare e le categorie strutturali toccate, con le decisioni che le coprono. Legge la mappa dei controlli alla base della modifica: un controllo che la modifica riscrive o toglie viene eseguito nella versione della base e fa fallire il comando, e un controllo che la modifica aggiunge non viene eseguito finché una persona non lo ha letto.
+
+```text
+3 paths changed since main.
+PASSED   c-build-test: ./check.sh
+REVIEWER c-review-architecture: eng-skills:clean-architecture-reviewer
+STRUCTURAL data-schema: 1 paths, no decision covers it
+```
+
+## <a id="plugins" />`filierai project plugins`
+
+Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostra la sua versione e le versioni del contratto, dei principi e della tassonomia della suite che segue. Un plugin assente, disattivato, senza dichiarazione o su una versione del contratto che FilierAI non legge riceve un avviso; il comando non fallisce mai per questo. `--from <file>` legge l'elenco dei plugin da un file invece di chiederlo a Claude Code.
+
+## <a id="frictions" />`filierai project frictions`
+
+Raccoglie le frizioni registrate nei commit di `--range <intervallo>` (per default tutta la storia), contate per voce e per causa, ed elenca i trailer malformati. Con `--message-file <file>` controlla invece un solo messaggio di commit, e fallisce su una frizione malformata.

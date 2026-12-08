@@ -14,6 +14,31 @@ export default defineSiteConfig("filierai", {
     title: "FilierAI",
     social: [{ icon: "github", label: "GitHub", href: REPO_URL }],
     editLink: { baseUrl: `${REPO_URL}/edit/main/site/` },
-    sidebar: [{ label: "Overview", translations: { it: "Panoramica" }, slug: "" }],
+    sidebar: [
+      { label: "Overview", translations: { it: "Panoramica" }, slug: "" },
+      { label: "Install", translations: { it: "Installazione" }, slug: "install" },
+      {
+        label: "Guides",
+        translations: { it: "Guide" },
+        items: [
+          { label: "Set up a project", translations: { it: "Configurare un progetto" }, slug: "setup" },
+          { label: "Close a change", translations: { it: "Chiudere una modifica" }, slug: "close" },
+          { label: "Record frictions", translations: { it: "Registrare le frizioni" }, slug: "frictions" },
+        ],
+      },
+      {
+        label: "Reference",
+        translations: { it: "Riferimento" },
+        items: [
+          { label: "The filierai/ folder", translations: { it: "La cartella filierai/" }, slug: "project-folder" },
+          { label: "Commands", translations: { it: "Comandi" }, slug: "commands" },
+        ],
+      },
+      {
+        label: "Reference cases",
+        translations: { it: "Casi di riferimento" },
+        items: [{ label: "V1 · Equipment register", translations: { it: "V1 · Registro strumenti" }, slug: "cases/v1" }],
+      },
+    ],
   },
 });

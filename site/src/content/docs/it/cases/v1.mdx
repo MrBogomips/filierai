@@ -1,0 +1,43 @@
+---
+title: "V1: il registro degli strumenti di laboratorio"
+description: "Il caso di riferimento più semplice della suite FilierAI: un backend CRUD a strati, dove il setup salta i rami che non gli servono e dice perché."
+---
+
+import Version from '../../../../components/Version.astro';
+
+Non ogni progetto ha bisogno di domain-driven design, di moduli o di messaggistica. V1 è il caso di riferimento che lo dimostra: un piccolo backend dove la risposta giusta alla maggior parte delle domande è «non qui», e il setup deve registrarlo, con la ragione, invece di riempire il progetto di pattern che non gli servono. Questa pagina descrive FilierAI <Version />.
+
+## <a id="case" />Il caso
+
+Un laboratorio tiene l'elenco dei suoi strumenti, delle sedi dove si trovano e della loro manutenzione programmata. Gli utenti creano, correggono, cercano ed esportano i dati. Non ci sono regole oltre alla validazione dei campi e ai vincoli fra tabelle. Un solo team lo costruisce, poche persone lo usano, e non ha un'interfaccia utente propria: lo chiamano altri sistemi.
+
+## <a id="choice" />La scelta
+
+Un backend CRUD a strati, con un'API REST e accesso diretto ai dati.
+
+| Tema della tassonomia | Risposta |
+|---|---|
+| Stile architetturale | monolite |
+| Approccio al dominio | CRUD |
+| Divisione in strati | a strati |
+| Pattern tattici | saltati: dati senza invarianti da proteggere |
+| Messaggistica | nessuna |
+| Frontend | nessuno: altri sistemi chiamano l'API |
+
+Il domain-driven design aggiungerebbe aggregati senza invarianti da proteggere, e i moduli separerebbero parti che non hanno confini fra loro. Se la manutenzione acquista regole, come scadenze che bloccano l'uso di uno strumento, quella parte passa a un transaction script o a un modello del dominio.
+
+## <a id="proves" />Che cosa dimostra
+
+- Rami della tassonomia saltati, ciascuno con la sua ragione registrata.
+- Il setup minimo di un progetto.
+- Che la suite non impone il domain-driven design.
+- Le regole di clean architecture applicate senza un modello del dominio.
+
+:::note
+Il setup di V1 lo fa una persona con FilierAI, e la sua cartella `filierai/` diventa poi parte del progetto. Fino ad allora questa pagina mostra le scelte del caso, non il setup registrato.
+:::
+
+## <a id="sources" />Fonti
+
+- La scheda del caso nell'hub della suite: [`v1-lab-equipment-register`](https://github.com/MrBogomips/filierai-hub/blob/main/spec/scenarios/v1-lab-equipment-register.md).
+- Il progetto: [filierai-ref-crud](https://github.com/MrBogomips/filierai-ref-crud).
