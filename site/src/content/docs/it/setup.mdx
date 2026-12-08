@@ -1,0 +1,45 @@
+---
+title: "Configurare un progetto"
+description: "Come lo skill di setup intervista i responsabili di un progetto, registra ogni scelta con l'autore o la ragione del salto, e scrive la cartella filierai/."
+---
+
+import Version from '../../../components/Version.astro';
+
+Vuoi che gli agenti che lavorano sul tuo progetto ne conoscano le decisioni, copino il codice giusto ed eseguano i controlli giusti. Lo skill di setup raccoglie quelle decisioni dalle persone responsabili del progetto e le scrive in una cartella del repository, `filierai/`. Questa pagina descrive FilierAI <Version />.
+
+## <a id="start" />Avviare il setup
+
+Apri Claude Code nel progetto, su un ramo, e chiedilo con parole tue, per esempio «configura FilierAI su questo progetto». Lo skill allora:
+
+1. legge le dichiarazioni dei plugin di dominio installati e ti mostra le loro versioni e ogni avviso;
+2. ti chiede il tuo ruolo nel progetto e le aree di cui sei responsabile, e scrive la mappa dei ruoli;
+3. legge ciò che il repository dice già (README, file di istruzioni, registri delle decisioni, script di build, CI), così da proporti quelle risposte invece di chiedertele.
+
+## <a id="interview" />L'intervista
+
+Le domande seguono la tassonomia della suite: dieci rami, come architettura, dominio, codice, frontend e sicurezza, ciascuno con i suoi temi di secondo livello. Un'intervista completa sarebbe lunga, quindi si parte dai rami:
+
+- **Rami.** Per ogni ramo dici una volta se si applica. Un ramo che non si applica, come il frontend di un progetto senza interfaccia utente, si registra come saltato con la tua ragione, e nessuno dei suoi temi viene chiesto.
+- **Temi, per costo di una risposta sbagliata.** Prima i temi che cadono in una categoria strutturale, come i confini transazionali o lo schema dei dati. Ogni domanda dà le opzioni del tema, una raccomandazione con pro e contro, e il plugin di dominio il cui metodo la sostiene. Dove nessun plugin copre ancora il tema, la domanda lo dice.
+- **La tua risposta.** Decidi, deleghi il tema a qualcun altro, lo lasci aperto o lo salti. Ogni risposta si registra con il suo autore; i temi aperti e saltati portano la loro ragione. La risposta di chi non è responsabile dell'area resta proposta finché il responsabile non la conferma.
+
+Le decisioni sul prodotto, come lo stile architetturale o la divisione in strati, si registrano come architecture decision record con eng-skills, se sei d'accordo. FilierAI tiene a parte le proprie decisioni: quali controlli girano, quali revisori, chi è responsabile di che cosa, il modello meno capace ammesso a scrivere codice.
+
+`filierai project coverage` mostra in ogni momento quali temi sono decisi, delegati, aperti, saltati o non ancora raggiunti.
+
+## <a id="phases" />Fasi e approvazione
+
+Il setup lavora in due fasi. Ognuna lascia qualcosa di utilizzabile e si chiude con la tua approvazione, registrata con il tuo ruolo e la data.
+
+| Fase | Che cosa scrive |
+|---|---|
+| Avvio del repository | le decisioni, la mappa dei controlli, l'indice della cartella e una breve sezione di `AGENTS.md` |
+| Riferimento backend | un pattern per ogni costrutto della feature di riferimento del backend, che punta al codice canonico e al test che lo verifica |
+
+Prima di chiederti l'approvazione, lo skill esegue `filierai project check` e ti mostra ogni artefatto con la decisione che realizza. Puoi fermarti dopo una fase, o anticipare la successiva.
+
+## <a id="next" />Poi
+
+- [La cartella filierai/](/filierai/it/project-folder/): il formato di ogni file.
+- [Chiudere una modifica](/filierai/it/close/): come si usa la mappa dei controlli.
+- [V1, il registro degli strumenti di laboratorio](/filierai/it/cases/v1/): un setup che salta la maggior parte dei rami.

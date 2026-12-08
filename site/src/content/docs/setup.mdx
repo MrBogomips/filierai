@@ -1,0 +1,45 @@
+---
+title: "Set up a project with FilierAI"
+description: "How the setup skill interviews the people who own a project, records each choice with its author or the reason it was skipped, and writes the filierai/ folder."
+---
+
+import Version from '../../components/Version.astro';
+
+You want the agents that work on your project to know its decisions, copy the right code and run the right checks. The setup skill collects those decisions from the people who own the project, and writes them into one folder of the repository, `filierai/`. This page describes FilierAI <Version />.
+
+## <a id="start" />Start the setup
+
+Open Claude Code in the project, on a branch, and ask for it in your words, for example "set up FilierAI on this project". The skill then:
+
+1. reads the declarations of the installed domain plugins and shows you their versions and any warning;
+2. asks for your role in the project and the areas you own, and writes the role map;
+3. reads what the repository already says (README, instruction files, decision records, build script, CI), so that it proposes those answers instead of asking for them.
+
+## <a id="interview" />The interview
+
+The questions follow the suite's taxonomy: ten branches, such as architecture, domain, code, frontend and security, each with second-level topics. A full interview would be long, so it goes branch first:
+
+- **Branches.** For each branch you say once whether it applies. A branch that does not apply, such as the frontend of a project with no user interface, is recorded as skipped with your reason, and none of its topics is asked.
+- **Topics, by the cost of a wrong answer.** Topics that fall in a structural category, such as transactional boundaries or data schema, come first. Each question gives the topic's options, a recommendation with its pros and cons, and the domain plugin whose method backs it. Where no plugin covers the topic yet, the question says so.
+- **Your answer.** You decide, delegate the topic to someone else, leave it open, or skip it. Every answer is recorded with its author; open and skipped topics carry their reason. An answer from someone who does not own the area stays proposed until the owner confirms it.
+
+Product decisions, such as the architecture style or the layering, are recorded as architecture decision records by eng-skills when you agree. FilierAI keeps its own decisions apart: which checks run, which reviewers, who owns what, the least capable model allowed to write code.
+
+`filierai project coverage` shows, at any moment, which topics are decided, delegated, open, skipped or not reached yet.
+
+## <a id="phases" />Phases and approval
+
+The setup works in two phases. Each leaves something usable and ends with your approval, recorded with your role and the date.
+
+| Phase | What it writes |
+|---|---|
+| Repository start | the decisions, the checks map, the folder's index and a short section of `AGENTS.md` |
+| Backend reference | one pattern per construct of the backend's reference feature, pointing at the canonical code and the test that verifies it |
+
+Before asking for an approval, the skill runs `filierai project check` and shows you each artifact with the decision it realizes. You can stop after a phase, or start the next one early.
+
+## <a id="next" />Next
+
+- [The filierai/ folder](/filierai/project-folder/): the format of each file.
+- [Close a change](/filierai/close/): how the checks map is used.
+- [V1, the laboratory equipment register](/filierai/cases/v1/): a setup that skips most branches.

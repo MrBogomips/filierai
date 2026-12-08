@@ -1,0 +1,39 @@
+---
+title: "Registrare le frizioni"
+description: "Come FilierAI registra una frizione, un agente che si scosta da un pattern o da una decisione, con i trailer del commit e una sezione della pull request."
+---
+
+import Version from '../../../components/Version.astro';
+
+Un agente che non segue un pattern, o legge male una decisione, costa una correzione. Quando la stessa voce continua a causare correzioni, probabilmente è poco chiara o le manca qualcosa. Lo skill friction registra ogni caso dove si fa la correzione, e più avanti ti mostra quali voci ne causano di più. Questa pagina descrive FilierAI <Version />.
+
+## <a id="record" />Registrare una frizione
+
+Il commit che corregge il codice termina con due trailer:
+
+```text
+Filierai-Divergence: patterns/endpoint
+Filierai-Cause: reference-not-followed
+```
+
+| Causa | Quando |
+|---|---|
+| `reference-not-followed` | la voce era chiara e il codice non l'ha seguita |
+| `ambiguous-rule` | la voce si può leggere in due modi |
+| `missing-rule` | nessuna voce copriva il caso |
+| `supervisor-expectation` | la persona si aspettava qualcosa che nessuna voce dice |
+| `other` | altro, spiegato nel corpo del commit |
+
+`filierai project frictions --message-file <file>` controlla un messaggio prima del commit. La pull request ripete gli stessi fatti in una sezione fissa, così sopravvivono a un merge squash:
+
+```markdown
+## Divergences from FilierAI
+
+| Entry | Cause | Commit | Note |
+|---|---|---|---|
+| patterns/endpoint | reference-not-followed | 4f2a9c1 | built the response by hand |
+```
+
+## <a id="signals" />Vedere i segnali
+
+Chiedi le frizioni di un periodo. Lo skill esegue `filierai project frictions --range <intervallo>`, legge le stesse sezioni nelle pull request unite, e mostra ogni voce con il conteggio e le cause. Suggerisce quali voci rivedere per prime e si ferma lì: una frizione non cambia mai da sola un pattern o una decisione.

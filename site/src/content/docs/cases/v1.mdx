@@ -1,0 +1,43 @@
+---
+title: "V1: the laboratory equipment register"
+description: "The simplest reference case of the FilierAI suite: a layered CRUD backend, where the setup skips most branches of the taxonomy and records why."
+---
+
+import Version from '../../../components/Version.astro';
+
+Not every project needs domain-driven design, modules or messaging. V1 is the reference case that proves it: a small backend where the right answer to most questions is "not here", and the setup has to record that, with the reason, instead of filling the project with patterns it does not need. This page describes FilierAI <Version />.
+
+## <a id="case" />The case
+
+A laboratory keeps the list of its instruments, of the sites where they are, and of their scheduled maintenance. Users create, correct, search and export records. There are no rules beyond field validation and the constraints between tables. One team builds it, few people use it, and it has no user interface of its own: other systems call it.
+
+## <a id="choice" />The choice
+
+A layered CRUD backend with a REST API and direct data access.
+
+| Taxonomy topic | Answer |
+|---|---|
+| Architecture style | monolith |
+| Domain approach | CRUD |
+| Code layering | layered |
+| Tactical patterns | skipped: records with no invariants to protect |
+| Messaging | none |
+| Frontend | none: other systems call the API |
+
+Domain-driven design would add aggregates with no invariants to protect, and modules would separate parts that have no boundaries between them. If maintenance gains rules, such as deadlines that block the use of an instrument, that part moves to a transaction script or to a domain model.
+
+## <a id="proves" />What it proves
+
+- Branches of the taxonomy that are skipped, each with its reason recorded.
+- The minimal setup of a project: a checks map with the build and the tests, and the clean architecture reviewer on the code.
+- That the suite does not impose domain-driven design.
+- The clean architecture rules applied without a domain model.
+
+:::note
+The setup of V1 is done by a person with FilierAI, and its `filierai/` folder is then part of the project. Until then this page shows the choices of the case, not the recorded setup.
+:::
+
+## <a id="sources" />Sources
+
+- The case's card in the suite hub: [`v1-lab-equipment-register`](https://github.com/MrBogomips/filierai-hub/blob/main/spec/scenarios/v1-lab-equipment-register.md).
+- The project: [filierai-ref-crud](https://github.com/MrBogomips/filierai-ref-crud).

@@ -1,0 +1,28 @@
+---
+title: "Close a change with FilierAI"
+description: "How the close skill checks a finished change against the project's decisions: the checks the map selects, independent reviewers, and a closure report."
+---
+
+import Version from '../../components/Version.astro';
+
+You have finished a change and want to know, before it is merged, whether it respects the project's decisions. The close skill runs what the checks map asks for the paths you touched and reports every deviation to you, without fixing anything on its own. This page describes FilierAI <Version />.
+
+## <a id="steps" />What it does
+
+Ask for it in your words, such as "close this change", on the change's branch.
+
+1. It runs `filierai project check`, so a broken reference in the `filierai/` folder is a deviation of the change.
+2. It runs `filierai project checks --base <integration branch> --run`, which selects the checks for the changed paths and runs the computational ones. Each comes back passed, failed or not run; a check that did not run never counts as passed.
+3. It starts each selected reviewer, such as eng-skills' clean architecture reviewer, read-only and in its own context, with the changed paths and the decisions the check names, and without the author's opinion of the change.
+4. When the change touches a structural category, such as the data schema, and no confirmed decision covers it, it writes a candidate decision, left open for the owner of the area.
+5. It writes the closure report into the pull request's description: the checks with their outcome, the reviewers' findings, the candidate decisions and what did not run.
+6. It asks you, deviation by deviation, whether to fix it or record why it stays.
+
+## <a id="verdict" />The verdict
+
+The report's verdict is passed only when every check passed and no high-severity finding is left without your decision. An agent may add checks to a change; it never removes one that the map selects.
+
+## <a id="next" />Next
+
+- [Record frictions](/filierai/frictions/), when a fix corrects an agent that departed from a pattern or a decision.
+- [Command reference](/filierai/commands/).

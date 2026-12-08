@@ -1,0 +1,46 @@
+---
+title: "Install FilierAI in Claude Code"
+description: "Install the FilierAI plugin and eng-skills in Claude Code from the mrbogomips marketplace, and check that the filierai command answers."
+---
+
+import Version from '../../components/Version.astro';
+
+You want FilierAI in Claude Code, ready to set up a project. These steps install FilierAI <Version /> and its required domain plugin, eng-skills.
+
+## <a id="requirements" />Requirements
+
+- Claude Code with plugin dependency support.
+- Node.js 24 or later: FilierAI's `filierai` command runs on it.
+- Git, and a project in a Git repository.
+
+## <a id="steps" />Install the plugin
+
+1. Add the marketplace and install FilierAI:
+
+   ```text
+   /plugin marketplace add MrBogomips/claude-plugins
+   /plugin install filierai@mrbogomips
+   ```
+
+   Claude Code installs eng-skills from the same marketplace, because FilierAI declares it as a dependency, and does not load FilierAI without it.
+
+2. Restart the session, then ask Claude to run `filierai project plugins`. It lists the domain plugins of the suite with their versions:
+
+   ```text
+   eng-skills 0.9.0    no-declaration
+   ui-skills  -        not-installed
+   sec-skills -        not-installed
+   ops-skills -        not-installed
+   WARNING eng-skills 0.9.0 has no filierai.yml: which nodes it covers is unknown
+   WARNING ui-skills is not installed: its nodes keep only their guiding question
+   ```
+
+   Warnings never stop FilierAI. A missing plugin, or one that does not declare what it covers, only means that its topics get the guiding question and no method.
+
+## <a id="local" />Install from a local folder
+
+When you load FilierAI from a clone with `claude --plugin-dir <folder>`, install its one dependency first: run `npm ci --ignore-scripts` in that folder. A marketplace install does this for you.
+
+## <a id="next" />Next
+
+[Set up a project](/filierai/setup/).
