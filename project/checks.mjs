@@ -48,6 +48,20 @@ export function selectChecks(map, paths, decisions) {
 }
 
 /**
+ * Says what keeps a checks map from being read: `checks` must be a list, `structural` a list when present.
+ *
+ * @param {Record<string, any>} map - The checks map's header.
+ * @returns {string | null} The problem, or null when the map can be read.
+ */
+export function mapShapeProblem(map) {
+  if (!Array.isArray(map?.checks)) return "checks must be a list";
+  if (map.structural != null && !Array.isArray(map.structural)) {
+    return "structural must be a list of categories with their paths";
+  }
+  return null;
+}
+
+/**
  * Compares the checks map of a change with the one at its base. A change may add checks, never remove or rewrite
  * them, and a command it wrote is not run unread: the effective map keeps the base's version of every check, adds
  * the new ones, and names the checks the change added, rewrote or removed.

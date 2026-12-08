@@ -155,6 +155,22 @@ describe("checks against the base", () => {
   }));
 });
 
+describe("checks on a malformed map", () => {
+  it("refuses a checks map whose structural is not a list", withProject(
+    { "filierai/checks.md": FILES["filierai/checks.md"].replace(
+      '  - category: data-schema\n    when_touching: ["src/**/Migrations/**"]',
+      '  data-schema:\n    when_touching: ["src/**/Migrations/**"]') },
+    async ({ root }) => {
+      git(root, "init", "-q");
+      git(root, "add", ".");
+      git(root, "commit", "-q", "-m", "start");
+      const result = await runIn(["project", "checks", "--root", root]);
+      assert.equal(result.status, EXIT.failed);
+      assert.match(result.err, /structural must be a list/);
+    },
+  ));
+});
+
 describe("plugins", () => {
   it("reads a plugin list from a file and warns on what is missing", withProject({}, async ({ root }) => {
     const list = join(root, "plugins.json");
