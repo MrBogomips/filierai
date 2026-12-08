@@ -21,8 +21,10 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 | Path | What it holds |
 |---|---|
 | `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
-| `bin/` | The plugin's executables. `filierai` is the line's command-line tool; Claude Code puts the folder on the command path |
+| `bin/` | The plugin's executables. `filierai` is the plugin's command-line tool, with a `line` and a `project` group; Claude Code puts the folder on the command path |
 | `line/` | The modules of the line's tool, in Node, each with a `node --test` suite. Its one dependency is pinned in `package.json` |
+| `project/` | The modules of the tool's `project` group, which read a project's `filierai/` folder, in Node, each with a `node --test` suite |
+| `skills/` | The plugin's skills: `setup`, `close`, `friction`. The formats of the `filierai/` folder are designed in `docs/design/project-folder.md`; `skills/setup/references/formats.md` is the setup skill's copy |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
 | `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
 | `PRINCIPLES.md` | The suite's common principles, a copy generated from the same hub release; never edited by hand |
@@ -38,6 +40,7 @@ node --test scripts/*.test.mjs        # tests of the repository checks
 node scripts/check-manifest.mjs       # validates .claude-plugin/plugin.json
 npm ci --ignore-scripts               # installs the dependency of the line's tool
 node --test line/*.test.mjs           # tests of the line's tool
+node --test project/*.test.mjs        # tests of the project commands
 claude plugin validate .              # Claude Code's own manifest validation
 ```
 

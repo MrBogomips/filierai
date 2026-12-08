@@ -1,12 +1,26 @@
 #!/usr/bin/env node
-// The line's command-line tool. Claude Code puts this folder on the command path while the plugin is enabled.
+// FilierAI's command-line tool. Claude Code puts this folder on the command path while the plugin is enabled.
+// The first argument names the group: `line` for the line, `project` for the commands that read the filierai/ folder.
 
 const io = {
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
 };
 
-import("../line/cli.mjs")
+const GROUPS = { line: "../line/cli.mjs", project: "../project/cli.mjs" };
+
+if (process.argv[2] === "--help") {
+  io.stdout(
+    "usage: filierai <group> <command> [--json] [options]\n\n" +
+      "Groups:\n  line     the line: tasks through their phases\n" +
+      "  project  the project's filierai/ folder: check, coverage, checks, plugins, frictions\n\n" +
+      'Run "filierai <group> --help" for the commands of a group.\n',
+  );
+  process.exit(0);
+}
+
+// An unknown group goes to the line's entry, which reports the usage error.
+import(Object.hasOwn(GROUPS, process.argv[2]) ? GROUPS[process.argv[2]] : GROUPS.line)
   .then(({ run }) => run(process.argv.slice(2), io))
   .then((status) => {
     process.exitCode = status;

@@ -1,0 +1,262 @@
+// Entry of the commands that read a project's `filierai/` folder: `filierai project <command>`. Each command returns
+// a text for a person, the same result as data for `--json`, and whether it failed.
+
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { readFrontMatter } from "../line/front-matter.mjs";
+import { compareMaps, runChecks, selectChecks } from "./checks.mjs";
+import { FOLDER, readFolder } from "./folder.mjs";
+import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
+import { listInstalled, readDeclarations } from "./plugins.mjs";
+import { coverage, readTaxonomy } from "./taxonomy.mjs";
+import { validateFolder } from "./validate.mjs";
+
+export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
+
+const GROUP = "project";
+const USAGE = `usage: filierai ${GROUP} <command> [--json] [options]`;
+
+/** An error the person can fix, reported as a refusal and not as a crash. */
+function refuse(message) {
+  const error = new Error(message);
+  error.expected = true;
+  return error;
+}
+
+export const COMMANDS = Object.freeze({
+  check: {
+    summary: "validate the filierai/ folder: fields, values, references, roles, budgets [--root <dir>]",
+    run: commandCheck,
+  },
+  coverage: {
+    summary: "show how far the interview reached each node of the taxonomy [--root <dir>]",
+    run: commandCoverage,
+  },
+  checks: {
+    summary: "select the checks a change needs, and run the computational ones with --run [--base <rev>]",
+    run: commandChecks,
+  },
+  plugins: {
+    summary: "read the declarations of the suite's installed domain plugins [--from <plugin list JSON>]",
+    run: commandPlugins,
+  },
+  frictions: {
+    summary: "gather the frictions recorded in commits [--range <range>], or check one --message-file <file>",
+    run: commandFrictions,
+  },
+});
+
+/**
+ * Runs a command.
+ *
+ * @param {string[]} argv - The arguments after the executable's name, starting with the group.
+ * @param {{ stdout: (text: string) => void, stderr: (text: string) => void }} io - Where the output goes.
+ * @returns {Promise<number>} The exit status: 0 done, 1 the command failed or refused, 2 the call was malformed.
+ */
+export async function run(argv, io) {
+  const [group, name, ...rest] = argv;
+  if (group !== GROUP) return usageError(io, group === undefined ? null : `unknown group "${group}"`);
+  if (name === undefined) return usageError(io, null);
+  if (name === "--help") {
+    io.stdout(`${USAGE}\n\n${listCommands()}`);
+    return EXIT.ok;
+  }
+  if (!Object.hasOwn(COMMANDS, name)) return usageError(io, `unknown command "${name}"`);
+
+  let options;
+  try {
+    options = parseOptions(rest);
+  } catch (error) {
+    return usageError(io, error.message);
+  }
+  try {
+    const result = await COMMANDS[name].run(options);
+    io.stdout(options.json ? `${JSON.stringify(result.data)}\n` : `${result.text}\n`);
+    return result.failed ? EXIT.failed : EXIT.ok;
+  } catch (error) {
+    if (!error?.expected) throw error;
+    if (options.json) io.stdout(`${JSON.stringify({ error: error.message })}\n`);
+    else io.stderr(`filierai ${GROUP} ${name}: ${error.message}\n`);
+    return EXIT.failed;
+  }
+}
+
+const VALUED = new Set(["--root", "--base", "--range", "--message-file", "--from"]);
+const FLAGS = new Set(["--json", "--run"]);
+
+function parseOptions(args) {
+  const options = { json: false, run: false, root: process.cwd() };
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (FLAGS.has(arg)) options[arg.slice(2)] = true;
+    else if (VALUED.has(arg)) {
+      const value = args[i + 1];
+      if (value === undefined || value.startsWith("--")) throw new Error(`${arg} needs a value`);
+      options[camel(arg.slice(2))] = value;
+      i += 1;
+    } else throw new Error(`unknown option "${arg}"`);
+  }
+  options.root = resolve(options.root);
+  return options;
+}
+
+async function commandCheck({ root }) {
+  const findings = validateFolder(readFolder(root), readTaxonomy(), { changedSince: (c, p) => changedSince(root, c, p) });
+  const errors = findings.filter((finding) => finding.level === "error");
+  const signals = findings.filter((finding) => finding.level === "signal");
+  const lines = [
+    ...errors.map((finding) => `ERROR   ${finding.file}: ${finding.message}`),
+    ...signals.map((finding) => `SIGNAL  ${finding.file}: ${finding.message}`),
+    `FilierAI check: ${errors.length === 0 ? "passed" : "failed"} (${errors.length} errors, ${signals.length} signals)`,
+  ];
+  return { text: lines.join("\n"), data: { passed: errors.length === 0, findings }, failed: errors.length > 0 };
+}
+
+async function commandCoverage({ root }) {
+  const folder = readFolder(root);
+  if (!folder.present) throw refuse("the project has no filierai/ folder");
+  const taxonomy = readTaxonomy();
+  // Sessions are read in date order, so a later answer to the same node replaces an earlier one.
+  const answers = folder.interviews.map((entry) => entry.header);
+  const rows = coverage(taxonomy.nodes, answers);
+  const counts = {};
+  for (const row of rows) counts[row.state] = (counts[row.state] ?? 0) + 1;
+  const width = Math.max(...rows.map((row) => row.node.length));
+  const lines = rows.map((row) => `${row.node.padEnd(width)}  ${row.state}${row.by ? ` (by ${row.by})` : ""}`);
+  const summary = Object.entries(counts).map(([state, count]) => `${count} ${state}`).join(", ");
+  lines.push(`Taxonomy ${taxonomy.version}: ${summary}`);
+  return { text: lines.join("\n"), data: { taxonomy: taxonomy.version, counts, nodes: rows }, failed: false };
+}
+
+async function commandChecks({ root, base, run: execute }) {
+  const folder = readFolder(root);
+  if (!folder.checks) throw refuse("the project has no filierai/checks.md");
+  const since = base ?? "HEAD";
+  const paths = changedPaths(root, since);
+  const compared = compareMaps(baseChecksMap(root, since), folder.checks.header);
+  const selection = selectChecks(compared.map, paths, folder.decisions.map((entry) => entry.header));
+  const trusted = selection.computational.filter((check) => compared.trusted.includes(check.id));
+  const ran = execute ? runChecks(trusted, root) : [];
+  const unread = execute
+    ? selection.computational
+        .filter((check) => !compared.trusted.includes(check.id))
+        .map((check) => ({ id: check.id, runs: check.runs, outcome: "not-run", status: null,
+          output: "added by the change: run it after a person has read it" }))
+    : [];
+  const results = [...ran, ...unread];
+  const deviation = compared.changed.length + compared.removed.length > 0;
+  const failed = deviation || results.some((result) => result.outcome !== "passed");
+  const lines = [`${paths.length} paths changed since ${since}.`];
+  for (const check of selection.computational) {
+    const result = results.find((item) => item.id === check.id);
+    lines.push(`${(result?.outcome ?? "selected").toUpperCase().padEnd(8)} ${check.id}: ${check.runs}`);
+  }
+  for (const reviewer of selection.reviewers) lines.push(`REVIEWER ${reviewer.id}: ${reviewer.agent}`);
+  for (const area of selection.structural) {
+    const covered = area.decisions.length ? `covered by ${area.decisions.join(", ")}` : "no decision covers it";
+    lines.push(`STRUCTURAL ${area.category}: ${area.paths.length} paths, ${covered}`);
+  }
+  for (const id of compared.added) lines.push(`ADDED ${id}: the change adds this check`);
+  for (const id of compared.changed) lines.push(`CHANGED ${id}: the change rewrites this check; the base's version ran`);
+  for (const id of compared.removed) lines.push(`REMOVED ${id}: the change removes this check; the base's version ran`);
+  if (selection.computational.length + selection.reviewers.length === 0) lines.push("No check selected.");
+  const { added, changed, removed } = compared;
+  const data = { base: since, paths, ...selection, results, added, changed, removed };
+  return { text: lines.join("\n"), data, failed };
+}
+
+// The checks map at the merge base of the change, or null when the base has none.
+function baseChecksMap(root, base) {
+  const rev = git(root, ["merge-base", base, "HEAD"]).trim();
+  const shown = spawnSync("git", ["show", `${rev}:./${FOLDER}/checks.md`], { cwd: root, encoding: "utf8" });
+  if (shown.status !== 0) return null;
+  try {
+    return readFrontMatter(shown.stdout).header;
+  } catch (error) {
+    if (!error?.expected) throw error;
+    return null;
+  }
+}
+
+async function commandPlugins({ from }) {
+  let plugins;
+  let listError = null;
+  if (from) {
+    try {
+      plugins = JSON.parse(readFileSync(from, "utf8"));
+    } catch (error) {
+      throw refuse(`cannot read the plugin list ${from}: ${error.message}`);
+    }
+  } else {
+    ({ plugins, error: listError } = listInstalled());
+  }
+  const declarations = readDeclarations(plugins);
+  const lines = declarations.map((d) => {
+    const versions = d.contract ? ` contract ${d.contract}, principles ${d.principles}, taxonomy ${d.taxonomy}` : "";
+    return `${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`;
+  });
+  const warnings = [listError, ...declarations.map((d) => d.warning)].filter(Boolean);
+  lines.push(...warnings.map((warning) => `WARNING ${warning}`));
+  return { text: lines.join("\n"), data: { plugins: declarations, warnings }, failed: false };
+}
+
+async function commandFrictions({ root, range, messageFile }) {
+  if (messageFile) {
+    const { divergence, cause, problems } = readTrailers(readFileSync(messageFile, "utf8"));
+    const text = problems.length
+      ? problems.map((problem) => `ERROR   ${problem}`).join("\n")
+      : divergence ? `Friction: ${divergence} (${cause})` : "No friction in this message.";
+    return { text, data: { divergence, cause, problems }, failed: problems.length > 0 };
+  }
+  const result = gatherFrictions(readCommits(root, range ?? "HEAD"));
+  const lines = result.byEntry.map((entry) => {
+    const causes = Object.entries(entry.causes).map(([cause, n]) => `${cause} ${n}`).join(", ");
+    return `${String(entry.count).padStart(3)}  ${entry.entry}  (${causes})`;
+  });
+  for (const bad of result.malformed) lines.push(`MALFORMED ${bad.hash.slice(0, 7)}: ${bad.problems.join("; ")}`);
+  if (lines.length === 0) lines.push("No frictions recorded in this range.");
+  return { text: lines.join("\n"), data: result, failed: false };
+}
+
+// The paths a change touches, from the project root: committed since the merge base with `base`, uncommitted, and
+// untracked.
+function changedPaths(root, base) {
+  const diff = git(root, ["diff", "--name-only", "--relative", "--merge-base", base]);
+  const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]);
+  return [...new Set([...lines(diff), ...lines(untracked)])].sort();
+}
+
+function changedSince(root, commit, path) {
+  const known = spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { cwd: root });
+  if (known.status !== 0) return null;
+  const diff = spawnSync("git", ["diff", "--quiet", commit, "--", path], { cwd: root });
+  if (diff.status === 0) return false;
+  return diff.status === 1 ? true : null;
+}
+
+function git(root, args) {
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) throw refuse(`git ${args.join(" ")}: ${result.stderr.trim() || "failed"}`);
+  return result.stdout;
+}
+
+function lines(text) {
+  return text.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+function camel(name) {
+  return name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+function usageError(io, problem) {
+  const head = problem ? [`filierai: ${problem}`, USAGE] : [USAGE];
+  io.stderr(`${head.join("\n")}\n\n${listCommands()}`);
+  return EXIT.usage;
+}
+
+function listCommands() {
+  const names = Object.keys(COMMANDS).sort();
+  const width = Math.max(...names.map((name) => name.length));
+  return `Commands:\n${names.map((name) => `  ${name.padEnd(width)}  ${COMMANDS[name].summary}\n`).join("")}`;
+}

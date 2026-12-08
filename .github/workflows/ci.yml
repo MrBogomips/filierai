@@ -80,3 +80,6 @@ jobs:
 
       - name: Tests of the line's tool
         run: node --test line/*.test.mjs
+
+      - name: Tests of the project commands
+        run: node --test project/*.test.mjs

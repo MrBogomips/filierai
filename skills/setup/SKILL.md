@@ -1,0 +1,71 @@
+---
+name: setup
+description: Sets up FilierAI on a project - an interview over the suite's taxonomy that records each choice, its author and the branches skipped with their reason, then writes the project's filierai/ folder (decisions, patterns, checks map, roles) and wires it into AGENTS.md, phase by phase with the person's approval. Use when the person asks to set up FilierAI or the engineering harness on a project, to continue or revise its setup, or to answer the interview again. Not for closing a change (close) or recording a friction (friction).
+---
+
+# Setup
+
+The person decides; you recommend, record and write. Every file you write follows
+[formats.md](references/formats.md), and `filierai project check` must pass before you ask for an approval.
+
+## Before the interview
+
+1. Work on a branch of the project, never on its integration branch.
+2. Run `filierai project plugins`. Show the person the table and every warning as it is; a missing plugin or an
+   unknown contract does not stop the setup. Its nodes keep only their guiding question, recorded with
+   `method: none`.
+3. Ask who the person is in the project: their role (lowercase, with dashes) and the areas they own. Write
+   `filierai/roles.md` with their handle on the hosting platform. An answer from someone who does not own the area
+   becomes a `proposed` decision.
+4. Read what the project already has (README, instruction files, ADRs, build script, CI) so you do not ask what the
+   files answer. Propose those answers instead, as answers to confirm.
+
+## The interview
+
+Run `filierai project coverage` to see what is left, at the start and after each round.
+
+1. **Branches first.** For each first-level branch, ask once whether it applies. A branch that does not apply is one
+   answer file on the first-level node, `outcome: skipped`, with the reason in the person's words. Do not ask its
+   nodes one by one. A branch that applies needs no file of its own.
+2. **Then the nodes, in order of the cost of a wrong answer**: nodes with a structural category first, then the
+   rest. Up to four questions per round, each with the node's guiding question and options.
+3. **Each question carries a recommendation** with pros, cons and, where it helps, a short snippet. When a skill of
+   an installed plugin carries the node's method (the `nodes` of its declaration), follow that skill for the
+   recommendation and record it as `method`. When none does, say that the suite has no method for the node yet.
+4. **Record every answer** as it comes, one file per node, with the author. Record only what the person said or
+   confirmed: a node with no answer stays unanswered, never filled with a guess. The person may delegate a node, leave it
+   open or skip it: each needs its reason. A choice outside the node's options is allowed: record it as said.
+5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
+   keeps the project's decision register, and link the ADR from the answer. Without it, the answer is the record.
+6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
+   as `open` on the part they share and name the two owners.
+
+## Phase `start`: repository start
+
+Write, from the answers:
+
+- `decisions/`: the checks to run, the reviewers to use, the minimum model allowed for implementation
+  (`type: minimum-model`), the third-party tools proposed with their reason, and the owners;
+- `checks.md`: the project's own build and test command, and the reviewers of the installed plugins for the paths
+  they cover; the paths of each structural category the project has;
+- `README.md`: the plugins as reported, the phases, what FilierAI covers and what it does not, and the index of
+  artifacts, each with the decision, ADR or interview answer it realizes. An artifact that realizes none has no
+  reason to exist;
+- a short `## FilierAI` section in `AGENTS.md`: the folder, `filierai project check`, and that an agent reads the
+  decisions and patterns that concern its change before writing code.
+
+Set the `pattern_refs` key of each installed domain plugin's tailoring file to `filierai/patterns`, so that the plugin
+and FilierAI read the same pattern files.
+
+## Phase `backend-reference`: the reference feature
+
+For each construct of the backend's reference feature (endpoint, data access, validation, test), write a pattern
+that points at the canonical code with the commit it was read at, and the test that verifies it. Code that does not
+exist yet leaves its pattern `proposed`, without `reference`, `commit` and `verification`, and the phase open. Do not write product code here.
+
+## Closing a phase
+
+1. Run `filierai project check` and fix every error. Report the signals.
+2. Show the person the index: each artifact, the decision it realizes, what is still open and why.
+3. Ask for the approval. Record it in `README.md` with the role and the date, then commit. The person may stop
+   after a phase, or start the next one early.
