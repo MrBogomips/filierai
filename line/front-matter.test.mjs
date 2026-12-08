@@ -37,12 +37,27 @@ describe("readFrontMatter", () => {
     assert.throws(() => readFrontMatter("---\ntask: t-0042\n"), { message: /header is not closed/ });
   });
 
-  it("rejects invalid YAML and says where", () => {
-    assert.throws(() => readFrontMatter("---\ntask: [t-0042\n---\n"), { name: "FormatError", message: /line 2/ });
+  it("rejects invalid YAML and says where, once, counting from the top of the file", () => {
+    assert.throws(() => readFrontMatter("---\nok: 1\ntask: a: b\nlast: 2\n---\n"), (error) => {
+      assert.equal(error.name, "FormatError");
+      assert.match(error.message, /^line 3: /);
+      assert.equal(error.message.match(/line \d+/g).length, 1);
+      return true;
+    });
   });
 
   it("rejects a repeated key", () => {
-    assert.throws(() => readFrontMatter("---\ntask: a\ntask: b\n---\n"), { message: /line 3/ });
+    assert.throws(() => readFrontMatter("---\ntask: a\ntask: b\n---\n"), {
+      message: "line 3: Map keys must be unique",
+    });
+  });
+
+  it("rejects what the parser only warns about, such as an unknown tag", () => {
+    assert.throws(() => readFrontMatter("---\nsize: !!foo 1\n---\n"), { name: "FormatError", message: /^line 2: / });
+  });
+
+  it("ignores a byte order mark before the header", () => {
+    assert.deepEqual(readFrontMatter("\uFEFF---\ntask: t-0042\n---\n").header, { task: "t-0042" });
   });
 
   it("rejects a header that is not a mapping", () => {

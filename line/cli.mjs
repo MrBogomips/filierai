@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
 
 const GROUP = "line";
-const USAGE = `usage: filierai ${GROUP} <command> [arguments] [--json]`;
+const USAGE = `usage: filierai ${GROUP} <command> [--json] [arguments] [-- arguments]`;
 
 /**
  * The commands of the tool, by name. Each has a one-line `summary` and an async `run({ args, json })` that returns
@@ -28,8 +28,12 @@ export async function run(argv, io, commands = COMMANDS) {
   if (group === undefined) return usageError(io, commands);
   if (group !== GROUP) return usageError(io, commands, `unknown group "${group}"`);
 
-  const json = rest.includes("--json");
-  const [name, ...args] = rest.filter((argument) => argument !== "--json");
+  // Everything after a lone -- is an argument of the command, whatever it looks like.
+  const separator = rest.indexOf("--");
+  const before = separator === -1 ? rest : rest.slice(0, separator);
+  const after = separator === -1 ? [] : rest.slice(separator + 1);
+  const json = before.includes("--json");
+  const [name, ...args] = [...before.filter((argument) => argument !== "--json"), ...after];
 
   if (name === undefined) return usageError(io, commands);
   if (name === "--help") {

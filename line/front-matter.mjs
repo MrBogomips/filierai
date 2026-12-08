@@ -29,18 +29,23 @@ export function readFrontMatter(text, file) {
     throw new FormatError(file ? `${file}: ${message}` : message);
   };
 
+  // Some editors put a byte order mark at the top of the file.
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
+
   const opening = OPENING.exec(text);
   if (!opening) fail("the file does not start with a YAML header (a line with only ---)");
   const rest = text.slice(opening[0].length);
   const closing = CLOSING.exec(rest);
   if (!closing) fail("the YAML header is not closed (no second line with only ---)");
 
-  const document = parseDocument(rest.slice(0, closing.index), { uniqueKeys: true, prettyErrors: true });
-  const [error] = document.errors;
-  if (error) {
+  const yaml = rest.slice(0, closing.index);
+  const document = parseDocument(yaml, { uniqueKeys: true, prettyErrors: false });
+  // A warning, such as an unknown tag, means the value may not be what the writer meant: it is an error here.
+  const [problem] = [...document.errors, ...document.warnings];
+  if (problem) {
     // The header starts on the second line of the file.
-    const line = (error.linePos?.[0].line ?? 1) + 1;
-    fail(`line ${line}: ${error.message.split("\n")[0]}`);
+    const line = yaml.slice(0, problem.pos[0]).split("\n").length + 1;
+    fail(`line ${line}: ${problem.message}`);
   }
 
   const header = document.toJS();

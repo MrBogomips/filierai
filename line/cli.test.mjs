@@ -93,6 +93,12 @@ describe("commands", () => {
     assert.deepEqual(JSON.parse(result.out), { args: ["t-0042"], json: true });
   });
 
+  it("takes everything after -- as arguments, --json included", async () => {
+    const result = await runWith(["line", "echo", "t-0042", "--", "--json", "--help"], commands);
+    assert.equal(result.status, EXIT.ok);
+    assert.equal(result.out, "got t-0042 --json --help\n");
+  });
+
   it("reports a refusal on stderr and exits 1", async () => {
     const result = await runWith(["line", "refuse"], commands);
     assert.equal(result.status, EXIT.failed);
