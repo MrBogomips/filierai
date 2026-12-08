@@ -2,7 +2,8 @@
 // plan (plan.md). Their formats are sections 5, 4 and 2 of docs/design/line-formats.md.
 
 import { readFrontMatter } from "./front-matter.mjs";
-import { ID, Problems, TASK_ID, isObject, isText, matches, reader } from "./validate.mjs";
+import { isProjectPath } from "./globs.mjs";
+import { ID, Problems, TASK_ID, isObject, matches, reader } from "./validate.mjs";
 import { PROOFS } from "./vocabulary.mjs";
 
 const HANDLE = /^@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\/[A-Za-z0-9._-]+)?$/;
@@ -136,7 +137,7 @@ export function readDeclarations(problems, source, path) {
   return {
     decisions: fields.list("decisions", matches(ID), "a decision ID"),
     canonical: fields.list("canonical", matches(PATTERN_REFERENCE), "a pattern reference such as patterns/aggregate-access"),
-    paths: fields.list("paths", isText, "a non-empty glob", { min: 1 }),
+    paths: fields.list("paths", isProjectPath, "a path or a glob from the project's root, such as src/Orders/**", { min: 1 }),
     size: fields.integer("size", 0),
     changes_line: fields.boolean("changes_line", false),
   };

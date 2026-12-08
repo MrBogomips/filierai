@@ -55,6 +55,27 @@ describe("the sources of the floor rules", () => {
     assert.deepEqual(readRuleSources(lineOf(t, files)).canonicalFiles, []);
   });
 
+  const malformed = (title, path, change, pattern) =>
+    it(`refuse ${title}`, (t) => {
+      const files = projectFiles();
+      files[path] = change(files[path]);
+      assert.throws(() => readRuleSources(lineOf(t, files)), refuses(pattern));
+    });
+
+  malformed("a decision whose structural mark is not true or false", "filierai/decisions/dh-0009.md", (text) => text.replace("structural: true", 'structural: "true"'), /dh-0009\.md: structural must be true or false/);
+  malformed("a decision filed under another ID", "filierai/decisions/dh-0027.md", (text) => text.replace("id: dh-0027", "id: dh-0009"), /dh-0027\.md: id must be dh-0027/);
+  malformed("a pattern filed under another name", "filierai/patterns/aggregate-access.md", (text) => text.replace("pattern: aggregate-access", "pattern: endpoint"), /pattern must be aggregate-access/);
+  malformed("a pattern whose verification is not a list", "filierai/patterns/aggregate-access.md", (text) => text.replace("[tests/Architecture/LayerTests.cs:1]", "tests/Architecture/LayerTests.cs:1"), /verification must be a list/);
+  malformed("a pattern whose reference leaves the project", "filierai/patterns/aggregate-access.md", (text) => text.replace("src/Orders/Order.cs:1", "../Order.cs:1"), /must be a path from the project's root/);
+  malformed("a checks map whose structural categories are not a list", "filierai/checks.md", (text) => text.replace(/structural:\n.*\n?/, "structural: {category: data-schema}\n"), /checks\.md: structural must be a list/);
+  malformed("a structural category without its paths", "filierai/checks.md", (text) => text.replace("when_touching: [\"src/**/Migrations/**\"]", "paths: [\"src/**\"]"), /structural\[0\]\.when_touching must be a list of globs/);
+
+  it("read a reference written with a leading ./ as the same file", (t) => {
+    const files = projectFiles();
+    files["filierai/patterns/aggregate-access.md"] = files["filierai/patterns/aggregate-access.md"].replace("src/Orders/Order.cs:1", "./src/Orders/Order.cs:1");
+    assert.deepEqual(readRuleSources(lineOf(t, files)).canonicalFiles, ["src/Orders/Order.cs", "tests/Architecture/LayerTests.cs"]);
+  });
+
   it("refuse a project without a checks map", (t) => {
     assert.throws(() => readRuleSources(lineOf(t, lineFiles())), refuses(/has no filierai\/checks\.md/));
   });
@@ -243,6 +264,22 @@ describe("confirm", () => {
     assert.deepEqual(result.header.chain, line.config.treatments.high.chain);
   });
 
+  it("is the last word: no proposal follows while the declarations stand, and the tool confirms none after", (t) => {
+    const { line, id } = declared(t);
+    propose(line, id, "medium", { reason: "touches the checkout flow" });
+    confirm(line, owner, id, { role: OWNER.role, threshold: "high", reason: "the release is near" });
+
+    assert.throws(() => propose(line, id, "low"), refuses(/proposes again a threshold that is confirmed/));
+    declare(line, id, plan(id));
+    assert.throws(() => propose(line, id, "low"), refuses(/proposes again a threshold that is confirmed/));
+
+    declare(line, id, plan(id, { size: 11 }));
+    const again = propose(line, id, "low");
+    assert.equal(again.confirmed, false);
+    assert.equal(again.header.status, "waiting");
+    assert.equal(again.header.threshold.confirmed, "high");
+  });
+
   it("is refused from who does not hold the role, and when nothing is proposed", (t) => {
     const { line, id } = declared(t);
     assert.throws(() => confirm(line, standIn("someone-else"), id, { role: OWNER.role }), refuses(/does not hold the role/));
@@ -271,9 +308,24 @@ describe("declarations that change", () => {
     assert.deepEqual(same.events.map((event) => [event.type, event.actor]), [["declared", "agent:specification"]]);
 
     const raised = declare(line, id, plan(id, { paths: ["Directory.Packages.props"] }));
-    assert.deepEqual(raised.events.map((event) => event.type), ["declared", "reassessment-proposed"]);
+    assert.deepEqual(raised.events.map((event) => [event.type, event.phase, event.round]), [
+      ["declared", "specification", 1],
+      ["reassessment-proposed", "specification", 1],
+    ]);
     assert.deepEqual(raised.events[1].data, { from: "low", to: "medium", trigger: "declarations" });
     assert.equal(raised.header.status, "waiting");
+
+    // While the raise waits, declarations within it are recorded, and those above it wait for the answer.
+    const within = declare(line, id, plan(id, { paths: ["Directory.Packages.props"], size: 12 }));
+    assert.deepEqual(within.events.map((event) => event.type), ["declared"]);
+    assert.throws(() => declare(line, id, plan(id, { paths: ["src/Orders/**"] })), refuses(/above the raise to medium that waits for a person/));
+  });
+
+  it("are refused when a path is not written from the project's root", (t) => {
+    const { line, id } = declared(t);
+    for (const path of ["./src/Orders/Migrations/002.sql", "/src/x", "src/../x", "src/Orders/"]) {
+      assert.throws(() => declare(line, id, plan(id, { paths: [path] })), (error) => error.name === "FormatError" && /from the project's root/.test(error.message), path);
+    }
   });
 });
 

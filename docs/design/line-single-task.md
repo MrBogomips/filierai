@@ -113,7 +113,11 @@ Rules that hold for every command:
   the tool never computes a floor from the rules it happened to be able to match. A plan that declares a decision
   or a pattern the folder does not have is refused.
 - **Declarations that change before the chain starts.** A new `declare` after a proposal makes the proposal
-  stale, confirmed or not: the supervisor runs `propose` again, and the confirmation follows as the first time.
+  stale, confirmed or not, when the declarations are not the same: the supervisor runs `propose` again. The
+  confirmation follows as the first time, except that the tool confirms nothing for a task whose threshold a
+  person has confirmed once.
+- **Arguments.** Everything after a lone `--` is an argument, whatever it looks like: a file whose name starts
+  with a hyphen is passed that way.
 - **Output.** Every command prints a result for a person by default, and the same result as JSON with `--json`,
   which is what the supervisor and the hooks read.
 

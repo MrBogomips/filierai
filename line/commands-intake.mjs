@@ -1,7 +1,7 @@
 // The commands of intake: enter, declare, propose, confirm. Each reads its arguments, calls intake.mjs and says
 // what was recorded.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Refusal } from "./git.mjs";
@@ -37,7 +37,7 @@ export const declare = {
     const [task, file] = positionals;
     if (!file) throw new Refusal("name the plan file: declare <task> <plan file>");
     const path = resolve(cwd, file);
-    if (!existsSync(path)) throw new Refusal(`there is no file ${file}`);
+    if (!existsSync(path) || !statSync(path).isFile()) throw new Refusal(`there is no file ${file}`);
     const result = intake.declare(openLine(cwd), task, readFileSync(path, "utf8"));
     const raise = result.events.find((event) => event.type === "reassessment-proposed");
     const lines = [recorded(result), ...(raise ? [`the declarations raise the floor to ${raise.data.to}: a person answers the proposed raise`] : [])];

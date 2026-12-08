@@ -243,8 +243,13 @@ threshold as its floor. The rules are matched at two kinds of moment.
 What a plan touches, for the first kind of moment:
 
 - The declared `paths` are globs. A plan touches the files of the integration branch that its globs match, and
-  every declared path that is written without a wildcard, whether the file exists yet or not. It also touches a
-  canonical file or a file a rule names without a wildcard when one of its globs matches that name.
+  every declared path that is written without a wildcard: as a file, whether it exists yet or not, and as a
+  folder, with every file under it. It also touches a canonical file, or a file a rule names without a wildcard,
+  when one of its globs matches that name or one of its folders holds it.
+- Paths and globs are written from the project's root with forward slashes, without a leading slash and without
+  `.` or `..`. In a glob, `*` and `?` stay within a name, `**` as a whole name spans folders, `[...]` is a set of
+  characters and `{a,b}` a choice. Case counts, and a wildcard also matches a name that starts with a dot. The
+  match is the same on every system. A path always matches the glob that is written exactly as it is.
 - A declared decision that the register marks structural matches `structural-category`. A declared pattern
   matches `canonical-file`. `changes_line: true` matches `line-folder`.
 - A glob may also cover files that do not exist yet and that a rule would match, such as a new migration under
@@ -442,7 +447,7 @@ declares:
 | `task` | task ID | yes | The task this plan belongs to. |
 | `declares.decisions` | list of decision IDs | yes, may be empty | As in the task header. |
 | `declares.canonical` | list of entry references | yes, may be empty | As in the task header. |
-| `declares.paths` | list of globs | yes, at least one | As in the task header. |
+| `declares.paths` | list of globs | yes, at least one | As in the task header. Each is written from the project's root: see [Floor rules](#floor-rules). |
 | `declares.size` | integer ≥ 0 | yes | As in the task header. |
 | `declares.changes_line` | boolean | no | As in the task header. Default `false`. |
 
@@ -625,9 +630,12 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
   While either answer is pending the `implementation` phase stays open and the task is `waiting`: the phase ends
   `passed` after an approval and `failed` after a rejection.
-- **Declarations before the chain.** A `declared` event that follows a `threshold-proposed`, while the chain has
-  not started, makes that proposal stale, confirmed or not: no confirmation and no phase follows until a new
-  `threshold-proposed` has matched the floor rules against the new declarations.
+- **Declarations before the chain.** A `declared` event that changes the declarations after a
+  `threshold-proposed`, while the chain has not started, makes that proposal stale, confirmed or not: no
+  confirmation and no phase follows until a new `threshold-proposed` has matched the floor rules against the new
+  declarations. A proposal that is confirmed and not stale takes no new proposal.
+- **A person's confirmation.** Once a person has confirmed a threshold of a task, the tool confirms none for
+  that task: every later proposal waits for a person, whatever `confirm` says.
 - **Closing.** After `merged`, the `merge` phase ends `passed` and the tool records `closed`, writes `closure.md` and moves the
   folder to `work/archive/`.
 - **Chain.** Every change of the chain is a `chain-changed` event with its reason: the first treatment, or a

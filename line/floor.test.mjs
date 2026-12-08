@@ -13,7 +13,7 @@ const FACTS = {
   canonicalFiles: ["src/Orders/Order.cs", "tests/Architecture/LayerTests.cs"],
 };
 const plan = (fields) => ({ decisions: [], canonical: [], paths: ["docs/**"], size: 10, ...fields });
-const floorOf = (fields, facts = FACTS) => matchFloor(config, touchedByPlan(plan(fields), FILES), facts);
+const floorOf = (fields, facts = FACTS, files = FILES) => matchFloor(config, touchedByPlan(plan(fields), files), facts);
 
 describe("what a plan touches", () => {
   it("is the files its globs match, and the paths it names whether they exist or not", () => {
@@ -40,8 +40,8 @@ describe("the floor of a plan", () => {
     });
   });
 
-  const one = (title, fields, rule, floor) =>
-    it(`matches ${title}`, () => assert.deepEqual(floorOf(fields), { floor, rules: [rule] }));
+  const one = (title, fields, rule, floor, files = FILES) =>
+    it(`matches ${title}`, () => assert.deepEqual(floorOf(fields, FACTS, files), { floor, rules: [rule] }));
 
   one("a declared decision that is marked structural", { decisions: ["dh-0009"] }, "fr-structural", "structural");
   one("a declared pattern", { canonical: ["patterns/endpoint"] }, "fr-canonical", "high");
@@ -53,6 +53,19 @@ describe("the floor of a plan", () => {
   one("a dependency manifest that does not exist yet", { paths: ["web/package.json"] }, "fr-dependencies", "medium");
   one("more lines than the size rule allows", { size: 401 }, "fr-size", "medium");
 
+  one("a folder named without a wildcard, for what it holds", { paths: ["src/Billing", "tests"] }, "fr-canonical", "high");
+  one("a dependency manifest in a folder whose name starts with a dot", { paths: [".github/**"] }, "fr-dependencies", "medium", [".github/package.json"]);
+
+  it("matches a canonical file named as it is written, whatever characters it has", () => {
+    const facts = { ...FACTS, canonicalFiles: ["app/[slug]/page.tsx"] };
+    assert.deepEqual(floorOf({ paths: ["app/[slug]/page.tsx"] }, facts).rules, ["fr-canonical"]);
+  });
+
+  it("counts case in a name, on every system", () => {
+    assert.deepEqual(floorOf({ paths: ["src/Foo.CSPROJ"] }).rules, []);
+    assert.deepEqual(floorOf({ paths: ["src/Foo.csproj"] }).rules, ["fr-dependencies"]);
+  });
+
   it("does not match a size at the limit, or a decision that is not structural", () => {
     assert.deepEqual(floorOf({ size: 400, decisions: ["dh-0027"] }).rules, []);
   });
@@ -63,6 +76,10 @@ describe("the floor of a plan", () => {
 });
 
 describe("the floor of a diff", () => {
+  it("sees a dependency manifest under a folder whose name starts with a dot", () => {
+    assert.deepEqual(matchFloor(config, { paths: ["web/.storybook/package.json"], size: 1 }, FACTS).rules, ["fr-dependencies"]);
+  });
+
   it("is matched on the files alone", () => {
     const diff = { paths: ["src/Billing/Migrations/002.sql", "src/Billing/Invoice.cs"], size: 30 };
     assert.deepEqual(matchFloor(config, diff, FACTS), { floor: "structural", rules: ["fr-structural", "fr-migration"] });

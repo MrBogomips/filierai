@@ -38,7 +38,8 @@ export async function run(argv, io, commands = COMMANDS) {
   const before = separator === -1 ? rest : rest.slice(0, separator);
   const after = separator === -1 ? [] : rest.slice(separator + 1);
   const json = before.includes("--json");
-  const [name, ...args] = [...before.filter((argument) => argument !== "--json"), ...after];
+  const [name, ...own] = before.filter((argument) => argument !== "--json");
+  const args = separator === -1 ? own : [...own, "--", ...after];
 
   if (name === undefined) return usageError(io, commands);
   if (name === "--help") {

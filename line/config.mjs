@@ -2,7 +2,8 @@
 // The format is section 1 of docs/design/line-formats.md.
 
 import { readFrontMatter } from "./front-matter.mjs";
-import { ID, Problems, isObject, isOneOf, isText, matches, reader } from "./validate.mjs";
+import { isProjectPath } from "./globs.mjs";
+import { ID, Problems, isObject, isOneOf, matches, reader } from "./validate.mjs";
 import {
   CONFIRM_MODES,
   CONFLICT_MODES,
@@ -110,7 +111,7 @@ function readFloorRules(problems, top, thresholds) {
       problems.add(fields.at("over_lines"), "is used only with when: size");
     }
     // Which files are migrations or dependency manifests depends on the project: the rule says so itself.
-    if (PATH_CONDITIONS.includes(when)) result.paths = fields.list("paths", isText, "a glob", { min: 1 });
+    if (PATH_CONDITIONS.includes(when)) result.paths = fields.list("paths", isProjectPath, "a path or a glob from the project's root", { min: 1 });
     else if (when !== undefined && fields.has("paths")) {
       problems.add(fields.at("paths"), `is used only with when: ${PATH_CONDITIONS.join(" and ")}`);
     }

@@ -76,7 +76,8 @@ export function recordEvents(line, id, drafts, { now, folder, files } = {}) {
 
 /**
  * Enters a new task: gives it the next free ID, creates its folder and records its first events. The ID is chosen
- * under the lock and after the state is brought up to date, so two checkouts never give the same one.
+ * under the lock and after the state is brought up to date, so two checkouts that reach the remote never give the
+ * same one; two that could not would stop at the next command, on the diverged state.
  *
  * @param {object} line - The line, from `openLine`.
  * @param {string} title - The task's title, which the folder's slug comes from.

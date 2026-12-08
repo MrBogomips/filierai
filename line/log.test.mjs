@@ -94,10 +94,30 @@ describe("intake", () => {
     const log = intake(logBuilder(), { threshold: "high", by: PERSON, chain: ["analysis", ...LOW_CHAIN] });
     log.add("declared", { actor: "agent:intake", data: { decisions: [], canonical: [], paths: ["docs/**"], size: 5 } });
     log.add("threshold-proposed", { actor: "agent:intake", data: { floor: "low", rules: [], proposed: "low" } });
-    log.add("threshold-confirmed", { outcome: "approved", data: { threshold: "low" } });
+    log.add("threshold-confirmed", { actor: PERSON, outcome: "approved", data: { threshold: "low" } });
     log.add("chain-changed", { reason: "treatment of threshold low", data: { chain: LOW_CHAIN } });
     log.start("specification");
     assert.deepEqual(problemsOf(log.events), []);
+  });
+
+  it("never lets the tool confirm a threshold after a person confirmed one", () => {
+    const log = intake(logBuilder(), { threshold: "high", by: PERSON, chain: ["analysis", ...LOW_CHAIN] });
+    log.add("declared", { actor: "agent:intake", data: { decisions: [], canonical: [], paths: ["docs/**"], size: 5 } });
+    log.add("threshold-proposed", { actor: "agent:intake", data: { floor: "low", rules: [], proposed: "low" } });
+    log.add("threshold-confirmed", { outcome: "approved", data: { threshold: "low" } });
+    assert.deepEqual(problemsOf(log.events), [
+      "event 8 (threshold-confirmed) is an automatic confirmation after a person confirmed the task's threshold",
+    ]);
+  });
+
+  it("takes no new proposal for a confirmed threshold while the declarations stand", () => {
+    const log = intake(logBuilder(), { threshold: "high", by: PERSON, chain: ["analysis", ...LOW_CHAIN] });
+    const { actor, data } = log.events[1];
+    log.add("declared", { actor, data: structuredClone(data) });
+    log.add("threshold-proposed", { actor: "agent:intake", data: { floor: "low", rules: [], proposed: "low" } });
+    assert.deepEqual(problemsOf(log.events), [
+      "event 7 (threshold-proposed) proposes again a threshold that is confirmed: only new declarations reopen it",
+    ]);
   });
 
   it("wants a new proposal when the declarations change before the chain starts", () => {
@@ -113,7 +133,7 @@ describe("intake", () => {
     confirmed.add("task-entered", { actor: PERSON, data: { title: "A task", source: "folder", category: "orders" } });
     confirmed.add("declared", declared);
     confirmed.add("threshold-proposed", { actor: "agent:intake", data: { floor: "medium", rules: [], proposed: "medium" } });
-    confirmed.add("declared", declared);
+    confirmed.add("declared", { ...declared, data: { ...declared.data, size: 6 } });
     confirmed.add("threshold-confirmed", { actor: PERSON, outcome: "approved", data: { threshold: "medium" } });
     assert.deepEqual(problemsOf(confirmed.events), ["event 5 (threshold-confirmed) confirms a proposal made before the declarations changed"]);
   });

@@ -80,18 +80,24 @@ export function declare(line, id, planText, options) {
 
   const drafts = (state) => {
     const station = state.chainStarted ? STATION_OF[state.phase] : "intake";
-    const events = [{ type: "declared", actor: station ? `agent:${station}` : "supervisor", data: plan.declares }];
-    if (state.chainStarted && state.confirmed) {
-      const { floor, rules } = floorOf(line, plan.declares, sources);
-      if (rank(line, floor) > rank(line, state.confirmed.threshold)) {
-        events.push({
-          type: "reassessment-proposed",
-          actor: "tool",
-          reason: `the new declarations match ${rules.join(", ")}`,
-          data: { from: state.confirmed.threshold, to: floor, trigger: "declarations" },
-        });
-      }
+    // An event of a chain that has started says in which phase and round it happened.
+    const where = state.chainStarted ? { ...(state.phase ? { phase: state.phase } : {}), round: state.round } : {};
+    const events = [{ type: "declared", actor: station ? `agent:${station}` : "supervisor", ...where, data: plan.declares }];
+    if (!state.chainStarted || !state.confirmed) return events;
+
+    const { floor, rules } = floorOf(line, plan.declares, sources);
+    const pending = state.reassessmentOpen;
+    if (rank(line, floor) <= rank(line, pending ? pending.to : state.confirmed.threshold)) return events;
+    if (pending) {
+      throw new Refusal(`the new declarations of ${id} have the floor ${floor}, above the raise to ${pending.to} that waits for a person: it is answered first`);
     }
+    events.push({
+      type: "reassessment-proposed",
+      actor: "tool",
+      ...where,
+      reason: `the new declarations match ${rules.join(", ")}`,
+      data: { from: state.confirmed.threshold, to: floor, trigger: "declarations" },
+    });
     return events;
   };
   return recordEvents(line, id, drafts, { ...options, files: { [PLAN_FILE]: planText } });
@@ -127,7 +133,8 @@ export function propose(line, id, threshold, { reason, ...options } = {}) {
         throw new Refusal(`${threshold} is above the floor of ${id}, ${floor}${matched}: say why with --reason`);
       }
       const events = [{ type: "threshold-proposed", actor: "agent:intake", ...(reason ? { reason } : {}), data: { floor, rules, proposed: threshold } }];
-      confirmed = line.config.treatments[threshold].confirm === "auto";
+      // Once a person has confirmed a threshold of the task, every later confirmation is a person's.
+      confirmed = line.config.treatments[threshold].confirm === "auto" && !state.personConfirmed;
       if (confirmed) events.push(confirmation("tool", threshold), chainOf(line, threshold));
       return events;
     },

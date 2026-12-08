@@ -73,6 +73,8 @@ describe("the commands of intake", () => {
       [["enter", "--titel", "x"], /Unknown option '--titel'/],
       [["declare", "t-0001"], /name the plan file/],
       [["declare", "t-0001", "nowhere.md"], /there is no file nowhere\.md/],
+      [["declare", "t-0001", "."], /there is no file \./],
+      [["declare", "t-0001", "--", "-plan.md"], /there is no file -plan\.md/],
       [["confirm", "t-0001"], /--role <role>/],
       [["propose", "t-0001"], /"" is not a threshold of the line/],
     ]) {
