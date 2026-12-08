@@ -88,7 +88,7 @@ realized_by: [filierai/checks.md]
 ---
 ```
 
-A `minimum-model` decision names the model in a `model` field. `proposed`: chosen by someone who does not own the
+The file name is the `id`. `structural` is `true` or `false`, never a string. A `minimum-model` decision names the model in a `model` field. `proposed`: chosen by someone who does not own the
 area, applied but flagged until the owner confirms. `open`: not
 reached, or in conflict with another decision. `sources` is required; `realized_by` is required once confirmed.
 Body: the decision in two or three sentences and its reason. Budget: 15 lines.
@@ -117,7 +117,7 @@ last_reviewed: 2026-12-08
 ```
 
 Body, three fixed sections: `## When`, `## When not`, `## Notes`. Budget: 20 lines; what does not fit is a skill or
-an ADR. `verification` is required once confirmed. A `proposed` pattern whose code does not exist yet leaves out
+an ADR. `verification` is a list, even with one entry, and is required once confirmed. A `proposed` pattern whose code does not exist yet leaves out
 `reference` and `commit`: never point them at unrelated code.
 
 ## Interview answer, `interviews/<date>-<slug>/<node>.md`
@@ -164,7 +164,8 @@ structural:
 ---
 ```
 
-`runs` is one command from the project root, or `reviewer: <agent>` for an inferential check. `structural` lists the
+`checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, without
+`./`, `..` or a leading slash. `runs` is one command from the project root, or `reviewer: <agent>` for an inferential check. `structural` lists the
 paths of each structural category; a change there with no confirmed structural decision of that category gets a
 candidate decision at closure. An agent may add checks to a change, never remove them.
 

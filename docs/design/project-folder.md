@@ -91,6 +91,7 @@ realized_by: [filierai/checks.md]
   With `structural: false`, `structural_category` is `null`.
 - `status`: `proposed` is a choice made by someone who does not own the area, applied but flagged until the owner
   confirms; `open` is a node not reached, or a decision in conflict with another.
+- The file name is the `id`, and `structural` is a boolean, never a string.
 - `sources` is required. `realized_by` is required once the decision is confirmed.
 - A `minimum-model` decision names the model in a `model` field.
 - Body: the decision in two or three sentences, and its reason. Budget: 15 lines.
@@ -124,7 +125,7 @@ last_reviewed: 2026-12-08
 - **Canonical files.** `reference` (`path:line`, from the project root, read at `commit`) and every entry of
   `verification` are the pattern's canonical files. The code owners lines that protect them are generated from the
   pattern and the role map.
-- `verification` is required once the pattern is confirmed. A `proposed` pattern whose code does not exist yet
+- `verification` is a list, even with one entry, and is required once the pattern is confirmed. A `proposed` pattern whose code does not exist yet
   leaves out `reference` and `commit`; it never points them at unrelated code.
 - When the file at `reference` changed after `commit`, the check reports that the line may have moved.
 - Body: three sections, `## When`, `## When not`, `## Notes`. Budget: 20 lines.
@@ -178,6 +179,8 @@ structural:
 ---
 ```
 
+- `checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, without
+  `./`, `..` or a leading slash.
 - `runs` is one command run from the project root, or `reviewer: <agent>` for an inferential check.
 - `structural` lists, for each structural category the project has, the paths that belong to it. A change to those
   paths with no confirmed structural decision of that category gets a candidate decision when the change is closed.

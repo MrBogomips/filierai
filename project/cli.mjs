@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readFrontMatter } from "../line/front-matter.mjs";
-import { compareMaps, runChecks, selectChecks } from "./checks.mjs";
+import { compareMaps, mapShapeProblem, runChecks, selectChecks } from "./checks.mjs";
 import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
 import { listInstalled, readDeclarations } from "./plugins.mjs";
@@ -134,7 +134,12 @@ async function commandChecks({ root, base, run: execute }) {
   if (!folder.checks) throw refuse("the project has no filierai/checks.md");
   const since = base ?? "HEAD";
   const paths = changedPaths(root, since);
-  const compared = compareMaps(baseChecksMap(root, since), folder.checks.header);
+  const problem = mapShapeProblem(folder.checks.header);
+  if (problem) throw refuse(`filierai/checks.md: ${problem}; run "filierai project check"`);
+  // A base map that cannot be read trusts nothing: every check of the change waits for a person to read it.
+  const read = baseChecksMap(root, since);
+  const baseMap = read && !mapShapeProblem(read) ? read : null;
+  const compared = compareMaps(baseMap, folder.checks.header);
   const selection = selectChecks(compared.map, paths, folder.decisions.map((entry) => entry.header));
   const trusted = selection.computational.filter((check) => compared.trusted.includes(check.id));
   const ran = execute ? runChecks(trusted, root) : [];

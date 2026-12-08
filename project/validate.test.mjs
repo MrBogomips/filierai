@@ -195,6 +195,30 @@ describe("the checks map", () => {
     assert.match(errors(findingsFor(replaceIn(path, "decisions: [dh-0001]", "decisions: [dh-0042]"))).join(), /dh-0042/);
   });
 
+  it("rejects structural written as a map instead of a list", () => {
+    const changes = replaceIn(path, '  - category: data-schema\n    when_touching: ["src/**/Migrations/**"]',
+      '  data-schema:\n    when_touching: ["src/**/Migrations/**"]');
+    assert.match(errors(findingsFor(changes)).join(), /structural must be a list/);
+  });
+
+  it("rejects a path pattern that does not start at the project root", () => {
+    for (const glob of ["./src/**", "../src/**", "/src/**", "src/../x/**"]) {
+      const changes = replaceIn(path, '["src/**/Migrations/**"]', `["${glob}"]`);
+      assert.match(errors(findingsFor(changes)).join(), /when_touching must list path patterns from the project root/, glob);
+    }
+  });
+
+  it("rejects a pattern whose verification is not a list", () => {
+    const changes = replaceIn("filierai/patterns/endpoint.md", "verification: [tests/Architecture/LayerTests.cs:3]",
+      "verification: tests/Architecture/LayerTests.cs:3");
+    assert.match(errors(findingsFor(changes)).join(), /verification must be a list/);
+  });
+
+  it("rejects a decision whose structural mark is not a boolean", () => {
+    const changes = replaceIn("filierai/decisions/dh-0001.md", "structural: false", 'structural: "no"');
+    assert.match(errors(findingsFor(changes)).join(), /structural must be true or false/);
+  });
+
   it("rejects the same check twice", () => {
     const changes = replaceIn(path, "id: c-review-architecture", "id: c-build-test");
     assert.match(errors(findingsFor(changes)).join(), /listed twice/);

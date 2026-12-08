@@ -160,7 +160,7 @@ function validateChecksMap(ctx, entry) {
       if (!ID.check.test(String(check?.id ?? ""))) f.error(`check "${name}": id must be c- and a name`);
       if (seen.has(check?.id)) f.error(`check "${name}" is listed twice`);
       seen.add(check?.id);
-      if (!globList(check?.when_touching)) f.error(`check "${name}": when_touching must list path patterns`);
+      if (!globList(check?.when_touching)) f.error(`check "${name}": when_touching must list path patterns from the project root`);
       if (!nonEmpty(check?.runs)) f.error(`check "${name}": runs must say what runs`);
       if (!CHECK_TYPES.includes(check?.type)) f.error(`check "${name}": type must be one of: ${CHECK_TYPES.join(", ")}`);
       const reviewer = String(check?.runs ?? "").startsWith(REVIEWER_PREFIX);
@@ -174,11 +174,13 @@ function validateChecksMap(ctx, entry) {
       }
     }
   }
-  for (const area of header.structural ?? []) {
+  const structural = header.structural ?? [];
+  if (!Array.isArray(structural)) f.error("structural must be a list of categories with their paths");
+  for (const area of Array.isArray(structural) ? structural : []) {
     if (!STRUCTURAL_CATEGORIES.includes(area?.category)) {
       f.error(`structural category "${area?.category}" must be one of: ${STRUCTURAL_CATEGORIES.join(", ")}`);
     }
-    if (!globList(area?.when_touching)) f.error(`structural "${area?.category}": when_touching must list patterns`);
+    if (!globList(area?.when_touching)) f.error(`structural "${area?.category}": when_touching must list path patterns from the project root`);
   }
 }
 
@@ -265,6 +267,11 @@ function nonEmpty(value) {
   return typeof value === "string" && value.trim() !== "";
 }
 
+// A list of path patterns from the project root: never `./`, `..` or a leading slash.
 function globList(value) {
-  return Array.isArray(value) && value.length > 0 && value.every(nonEmpty);
+  return Array.isArray(value) && value.length > 0 && value.every((glob) => nonEmpty(glob) && fromRoot(glob));
+}
+
+function fromRoot(glob) {
+  return !glob.startsWith("/") && glob.split("/").every((part) => part !== "." && part !== "..");
 }
