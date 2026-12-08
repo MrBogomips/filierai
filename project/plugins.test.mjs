@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { methodByNode, readDeclarations, SUITE_PLUGINS } from "./plugins.mjs";
+import { methodByNode, pluginDirArgs, readDeclarations, readPluginDirs, SUITE_PLUGINS } from "./plugins.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "filierai-plugins-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -77,5 +77,26 @@ describe("method by node", () => {
     const rows = readDeclarations([{ id: "eng-skills@m", installPath: engSkills }]);
     assert.equal(methodByNode(rows).get("code.layering"), "eng-skills:clean-architecture");
     assert.equal(methodByNode(rows).has("tactical"), false);
+  });
+});
+
+describe("plugins loaded from a folder", () => {
+  it("finds every --plugin-dir of the session's command line", () => {
+    const args = "claude --model opus --plugin-dir /a/eng-skills --plugin-dir=/b/filierai -- --plugin-dir /not/this";
+    assert.deepEqual(pluginDirArgs(args), ["/a/eng-skills", "/b/filierai"]);
+    assert.deepEqual(pluginDirArgs("claude --plugin-dir rel/dir", "/work"), ["/work/rel/dir"]);
+    assert.deepEqual(pluginDirArgs("claude"), []);
+  });
+
+  it("reads a plugin folder's manifest and prefers it to the installed copy", () => {
+    const folder = install("eng-skills-dev", 'contract: "0.3"\n');
+    mkdirSync(join(folder, ".claude-plugin"), { recursive: true });
+    writeFileSync(join(folder, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "eng-skills", version: "0.10.0" }));
+    const fromDirs = readPluginDirs([folder, join(dir, "missing")]);
+    assert.deepEqual(fromDirs.map((p) => [p.id, p.version, p.installPath]), [["eng-skills@plugin-dir", "0.10.0", folder]]);
+    const installed = [{ id: "eng-skills@mrbogomips", version: "0.9.0", installPath: join(dir, "nowhere"), enabled: true }];
+    const [row] = readDeclarations([...fromDirs, ...installed]);
+    assert.equal(row.version, "0.10.0");
+    assert.equal(row.status, "ok");
   });
 });

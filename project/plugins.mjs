@@ -3,8 +3,8 @@
 // warning: setup goes on, and the nodes of that plugin keep only their guiding question.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readlinkSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
 import { parse } from "yaml";
 
 /** Contract versions whose declaration FilierAI reads. */
@@ -144,5 +144,66 @@ export function listInstalled() {
     return Array.isArray(plugins) ? { plugins, error: null } : { plugins: [], error: "unexpected plugin list" };
   } catch {
     return { plugins: [], error: '"claude plugin list --json" did not print JSON' };
+  }
+}
+
+/**
+ * Finds the folders a Claude Code command line loads plugins from, with `--plugin-dir`. Arguments after `--` are the
+ * prompt, not options. Paths with spaces are not told apart from the next argument.
+ *
+ * @param {string} commandLine - The session's command line, as `ps` prints it.
+ * @param {string} [cwd] - The folder the session started in, for relative paths.
+ * @returns {string[]} The folders, absolute.
+ */
+export function pluginDirArgs(commandLine, cwd = process.cwd()) {
+  const words = commandLine.split(/\s+/).filter(Boolean);
+  const end = words.indexOf("--");
+  const options = end === -1 ? words : words.slice(0, end);
+  const dirs = [];
+  options.forEach((word, index) => {
+    if (word === "--plugin-dir" && options[index + 1]) dirs.push(options[index + 1]);
+    else if (word.startsWith("--plugin-dir=")) dirs.push(word.slice("--plugin-dir=".length));
+  });
+  return dirs.map((dir) => (isAbsolute(dir) ? dir : resolve(cwd, dir)));
+}
+
+/**
+ * Reads the manifest of each plugin folder, as entries of the installed list that take precedence over it.
+ *
+ * @param {string[]} dirs - The plugin folders.
+ * @returns {{ id: string, version: string | null, installPath: string, enabled: true }[]} One per readable folder.
+ */
+export function readPluginDirs(dirs) {
+  return dirs.flatMap((dir) => {
+    try {
+      const manifest = JSON.parse(readFileSync(join(dir, ".claude-plugin", "plugin.json"), "utf8"));
+      if (typeof manifest?.name !== "string") return [];
+      return [{ id: `${manifest.name}@plugin-dir`, version: manifest.version ?? null, installPath: dir, enabled: true }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Lists the plugins the running Claude Code session loads from folders, through its command line.
+ *
+ * @returns {{ plugins: any[], error: string | null }} The plugins, or why the session could not be read.
+ */
+export function listSessionDirs() {
+  const pid = process.env.CLAUDE_PID;
+  if (!pid || !/^\d+$/.test(pid)) return { plugins: [], error: "no Claude Code session to read --plugin-dir from" };
+  const ps = spawnSync("ps", ["-o", "args=", "-p", pid], { encoding: "utf8" });
+  if (ps.status !== 0) return { plugins: [], error: "cannot read the session's command line" };
+  return { plugins: readPluginDirs(pluginDirArgs(ps.stdout.trim(), sessionCwd(pid))), error: null };
+}
+
+function sessionCwd(pid) {
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`);
+  } catch {
+    const lsof = spawnSync("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], { encoding: "utf8" });
+    const line = (lsof.stdout ?? "").split("\n").find((item) => item.startsWith("n"));
+    return line ? line.slice(1) : process.cwd();
   }
 }
