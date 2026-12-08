@@ -5,10 +5,10 @@ type: ABB
 scope: backend
 parent: tactical
 question: 'Repository, Unit of Work, direct access: for which model?'
-options: []
+options: [repository-per-root, generic-repository, direct-data-access]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: transaction-boundaries
 structural: true
 plugin: eng-skills
 skill: null
@@ -22,4 +22,4 @@ order: 23
 
 Repository, Unit of Work, direct access: for which model?
 
-Options are not defined yet in this taxonomy version.
+Options: `repository-per-root`, `generic-repository`, `direct-data-access`. Their trade-offs are not described yet in this taxonomy version.

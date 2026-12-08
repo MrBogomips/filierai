@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: testing
 question: 'Test data: builders, fixtures, anonymization.'
-options: []
+options: [builders, fixtures, anonymized-copies]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 48
 
 Test data: builders, fixtures, anonymization.
 
-Options are not defined yet in this taxonomy version.
+Options: `builders`, `fixtures`, `anonymized-copies`. Their trade-offs are not described yet in this taxonomy version.

@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: code
 question: Who may depend on whom, and how is it verified?
-options: []
+options: [architecture-tests, analyzers, review-only]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 14
 
 Who may depend on whom, and how is it verified?
 
-Options are not defined yet in this taxonomy version.
+Options: `architecture-tests`, `analyzers`, `review-only`. Their trade-offs are not described yet in this taxonomy version.

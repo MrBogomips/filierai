@@ -5,7 +5,7 @@ type: ABB
 scope: frontend
 parent: frontend
 question: Which accessibility level, and how is it verified?
-options: []
+options: [wcag-aa, wcag-a, best-effort]
 recommended: null
 skip_if:
 - frontend == none
@@ -23,4 +23,4 @@ order: 40
 
 Which accessibility level, and how is it verified?
 
-Options are not defined yet in this taxonomy version.
+Options: `wcag-aa`, `wcag-a`, `best-effort`. Their trade-offs are not described yet in this taxonomy version.

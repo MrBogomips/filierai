@@ -5,7 +5,7 @@ type: SBB
 scope: platform
 parent: operations
 question: Which products for logs, metrics and traces.
-options: []
+options: [cloud-native, self-hosted-open-source, saas-vendor]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 69
 
 Which products for logs, metrics and traces.
 
-Options are not defined yet in this taxonomy version.
+Options: `cloud-native`, `self-hosted-open-source`, `saas-vendor`. Their trade-offs are not described yet in this taxonomy version.

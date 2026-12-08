@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: code
 question: 'Logging, validation, authorization, errors: where do they live?'
-options: []
+options: [pipeline, middleware, decorators, inline]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 17
 
 Logging, validation, authorization, errors: where do they live?
 
-Options are not defined yet in this taxonomy version.
+Options: `pipeline`, `middleware`, `decorators`, `inline`. Their trade-offs are not described yet in this taxonomy version.

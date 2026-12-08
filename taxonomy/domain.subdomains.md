@@ -22,4 +22,4 @@ order: 9
 
 Which subdomains are core, supporting or generic?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

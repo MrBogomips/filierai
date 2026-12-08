@@ -5,7 +5,7 @@ type: SBB
 scope: integration
 parent: integration
 question: 'Which broker: cloud-managed or self-hosted, and which product?'
-options: []
+options: [cloud-managed, self-hosted, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 34
 
 Which broker: cloud-managed or self-hosted, and which product?
 
-Options are not defined yet in this taxonomy version.
+Options: `cloud-managed`, `self-hosted`, `none`. Their trade-offs are not described yet in this taxonomy version.

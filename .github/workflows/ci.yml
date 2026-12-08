@@ -1,7 +1,8 @@
 name: CI
 
 # Checks the plugin manifest, runs the tests of the repository's scripts and of the site's build helpers, and checks
-# the taxonomy copy against the filierai-hub release it was generated from. The first job runs on Node alone.
+# the taxonomy and principles copies against the filierai-hub release they were generated from. The first job runs
+# on Node alone.
 on:
   push:
     branches: [main]
@@ -45,13 +46,21 @@ jobs:
         with:
           persist-credentials: false
 
-      # The hub release pinned here is the source of the copy: regenerate the copy at the same release when this
-      # pin changes.
+      # The hub release pinned here is the source of both copies: regenerate them at the same release when this pin
+      # changes, and keep HUB_REF below on the same commit.
       - name: Taxonomy copy matches its hub release
-        uses: MrBogomips/filierai-hub@a715e61c9731a56e72afecb715cb916ba5f0ea43 # v0.1.0
+        uses: MrBogomips/filierai-hub@4061813e84d3de23f5e19bd0c027489df97ab50a # v0.2.0
         with:
           mode: taxonomy-copy
           taxonomy-path: taxonomy
+
+      - name: Principles copy matches its hub release
+        env:
+          HUB_REF: 4061813e84d3de23f5e19bd0c027489df97ab50a # v0.2.0
+        run: |
+          pipx run --spec "git+https://github.com/MrBogomips/filierai-hub@${HUB_REF}" \
+            filierai-hub generate principles --out "$RUNNER_TEMP/PRINCIPLES.md"
+          diff -u "$RUNNER_TEMP/PRINCIPLES.md" PRINCIPLES.md
 
   line:
     runs-on: ubuntu-24.04

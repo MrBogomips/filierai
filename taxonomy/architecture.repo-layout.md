@@ -5,7 +5,7 @@ type: SBB
 scope: architecture
 parent: architecture
 question: One repository or several, and which folder layout?
-options: []
+options: [monorepo, polyrepo, hybrid]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 6
 
 One repository or several, and which folder layout?
 
-Options are not defined yet in this taxonomy version.
+Options: `monorepo`, `polyrepo`, `hybrid`. Their trade-offs are not described yet in this taxonomy version.

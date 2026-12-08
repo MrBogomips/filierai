@@ -23,4 +23,4 @@ order: 36
 
 User journeys, information architecture, edge states.
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

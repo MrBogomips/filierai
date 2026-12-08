@@ -8,7 +8,7 @@ question: What is traced, and for how long?
 options: []
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: security-authorization
 structural: true
 plugin: sec-skills
 skill: data-protection
@@ -22,4 +22,4 @@ order: 60
 
 What is traced, and for how long?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

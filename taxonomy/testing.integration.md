@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: testing
 question: Real or simulated database and broker, and how are they isolated?
-options: []
+options: [real-dependencies-in-containers, in-memory-substitutes, shared-environment]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 46
 
 Real or simulated database and broker, and how are they isolated?
 
-Options are not defined yet in this taxonomy version.
+Options: `real-dependencies-in-containers`, `in-memory-substitutes`, `shared-environment`. Their trade-offs are not described yet in this taxonomy version.

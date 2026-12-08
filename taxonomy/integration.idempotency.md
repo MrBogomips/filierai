@@ -5,10 +5,10 @@ type: ABB
 scope: integration
 parent: integration
 question: How are consumers and commands made idempotent?
-options: []
+options: [idempotency-keys, natural-idempotency, inbox-deduplication]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: consistency-ordering
 structural: true
 plugin: eng-skills
 skill: null
@@ -22,4 +22,4 @@ order: 31
 
 How are consumers and commands made idempotent?
 
-Options are not defined yet in this taxonomy version.
+Options: `idempotency-keys`, `natural-idempotency`, `inbox-deduplication`. Their trade-offs are not described yet in this taxonomy version.

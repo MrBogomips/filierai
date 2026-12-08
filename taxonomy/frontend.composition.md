@@ -23,4 +23,4 @@ order: 39
 
 Boundary between kit and application; state, routing, calls.
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

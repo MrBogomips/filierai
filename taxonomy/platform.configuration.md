@@ -5,10 +5,10 @@ type: ABB
 scope: platform
 parent: platform
 question: 'Configuration and secrets: where do they live, and who rotates them?'
-options: []
+options: [secret-manager, environment-variables, configuration-service]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: security-authorization
 structural: true
 plugin: ops-skills
 skill: environments
@@ -22,4 +22,4 @@ order: 53
 
 Configuration and secrets: where do they live, and who rotates them?
 
-Options are not defined yet in this taxonomy version.
+Options: `secret-manager`, `environment-variables`, `configuration-service`. Their trade-offs are not described yet in this taxonomy version.

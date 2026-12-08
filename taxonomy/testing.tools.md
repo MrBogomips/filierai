@@ -22,4 +22,4 @@ order: 49
 
 Test, assertion and coverage libraries.
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

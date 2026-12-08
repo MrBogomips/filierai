@@ -5,7 +5,7 @@ type: SBB
 scope: platform
 parent: platform
 question: Cloud or on premises; which provider; containers, functions or machines.
-options: []
+options: [cloud-containers, cloud-functions, cloud-machines, on-premises]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 54
 
 Cloud or on premises; which provider; containers, functions or machines.
 
-Options are not defined yet in this taxonomy version.
+Options: `cloud-containers`, `cloud-functions`, `cloud-machines`, `on-premises`. Their trade-offs are not described yet in this taxonomy version.

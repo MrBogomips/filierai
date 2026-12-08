@@ -5,7 +5,7 @@ type: ABB
 scope: security
 parent: security
 question: Dependencies, SBOM, scans.
-options: []
+options: [sbom-and-scans, scans-only, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 61
 
 Dependencies, SBOM, scans.
 
-Options are not defined yet in this taxonomy version.
+Options: `sbom-and-scans`, `scans-only`, `none`. Their trade-offs are not described yet in this taxonomy version.

@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: testing
 question: What is a unit here, and what is replaced by test doubles?
-options: []
+options: [class-as-unit, behavior-as-unit]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 45
 
 What is a unit here, and what is replaced by test doubles?
 
-Options are not defined yet in this taxonomy version.
+Options: `class-as-unit`, `behavior-as-unit`. Their trade-offs are not described yet in this taxonomy version.

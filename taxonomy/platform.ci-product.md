@@ -5,7 +5,7 @@ type: SBB
 scope: platform
 parent: platform
 question: Which CI/CD product.
-options: []
+options: [github-actions, gitlab-ci, azure-pipelines, jenkins, other]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 56
 
 Which CI/CD product.
 
-Options are not defined yet in this taxonomy version.
+Options: `github-actions`, `gitlab-ci`, `azure-pipelines`, `jenkins`, `other`. Their trade-offs are not described yet in this taxonomy version.

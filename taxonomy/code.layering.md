@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: code
 question: Clean, hexagonal, vertical slice or layered?
-options: []
+options: [clean, hexagonal, vertical-slice, layered]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 13
 
 Clean, hexagonal, vertical slice or layered?
 
-Options are not defined yet in this taxonomy version.
+Options: `clean`, `hexagonal`, `vertical-slice`, `layered`. Their trade-offs are not described yet in this taxonomy version.

@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: operations
 question: 'Reports and analytics: on the live system or on a copy?'
-options: []
+options: [live-system, read-replica, data-warehouse]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 68
 
 Reports and analytics: on the live system or on a copy?
 
-Options are not defined yet in this taxonomy version.
+Options: `live-system`, `read-replica`, `data-warehouse`. Their trade-offs are not described yet in this taxonomy version.

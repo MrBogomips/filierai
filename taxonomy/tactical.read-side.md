@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: tactical
 question: 'CQRS, projections, direct queries: how is data read?'
-options: []
+options: [projections, direct-queries, through-the-model]
 recommended: null
 skip_if:
 - domain.approach != ddd
@@ -23,4 +23,4 @@ order: 24
 
 CQRS, projections, direct queries: how is data read?
 
-Options are not defined yet in this taxonomy version.
+Options: `projections`, `direct-queries`, `through-the-model`. Their trade-offs are not described yet in this taxonomy version.

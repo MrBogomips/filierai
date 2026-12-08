@@ -5,10 +5,10 @@ type: ABB
 scope: integration
 parent: integration
 question: 'REST, gRPC, GraphQL: which style, and which error format?'
-options: []
+options: [rest, grpc, graphql, mixed]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: public-contracts
 structural: true
 plugin: eng-skills
 skill: api-design
@@ -22,4 +22,4 @@ order: 28
 
 REST, gRPC, GraphQL: which style, and which error format?
 
-Options are not defined yet in this taxonomy version.
+Options: `rest`, `grpc`, `graphql`, `mixed`. Their trade-offs are not described yet in this taxonomy version.
