@@ -1,0 +1,305 @@
+# The line with one task at a time
+
+Status: **draft**. Command names, paths and file layout are proposals until this document is approved.
+
+The [line formats](line-formats.md) say what the line reads and writes. This document says how the first version
+of the line works: every part is there (intake, thresholds, treatments, chain, gates, merge queue, events, board),
+and one task at a time is in implementation or review (`max_parallel: 1`). Running tasks in parallel comes later
+and builds on the same parts.
+
+It uses the terms of the line formats without defining them again.
+
+## What this version does, and what it leaves out
+
+| In | Out, for a later version |
+|----|--------------------------|
+| A person enters tasks; each goes through intake and gets a threshold, confirmed by a person or by the tool as the configuration says | Several tasks in implementation or review at once |
+| The chain of the threshold's treatment, with reworks up to the limit | Locks between tasks and the `optimistic` strategy: with one task at a time neither has anything to do |
+| The two gates, as hooks and as checks of the tool | Reassessment proposed by an agent's judgment (`reassessment: true`) |
+| A merge queue of one task | Divergences that suspend a part of a task |
+| The events and the header, on the state branch | The web view |
+| A text board on the command line | Hosting platforms other than GitHub |
+
+The formats already describe most of what is left out. This version rejects a configuration that asks for it
+(`max_parallel` above 1, `reassessment: true`) with a message that says so, rather than accept it and ignore it.
+
+A raise of the threshold after an undeclared diff is in: it comes from a rule, not from a judgment.
+
+## Parts
+
+| Part | What it is | What it does |
+|------|-----------|--------------|
+| Tool | A command, `filierai line`, shipped in the plugin's `bin/` folder | The only writer of the state. It validates, records events, rebuilds headers, runs the gates and the merge queue, prints the board. It takes no decision that needs judgment. |
+| Supervisor | A skill of the plugin | Moves tasks: asks the tool what comes next, starts the station, hands the result to the tool. It writes no product code and no state. |
+| Stations | Subagents of the plugin: intake, analysis, specification, implementation, reviewer | Each does the work of one phase in its own context and returns a result to the supervisor. |
+| Hooks | Command hooks in the plugin's `hooks/hooks.json` | Give a session the gate's answer at once. They call the tool; they hold no logic of their own. |
+| State worktree | A worktree of the state branch, kept by the tool | Where the tool commits, and where everything else reads the state from. |
+
+Proposed layout in the plugin:
+
+```text
+bin/filierai                 entry point of the tool
+line/                        the tool's modules and their tests
+skills/line/SKILL.md         the supervisor
+agents/line-intake.md        one file per station
+agents/line-analysis.md
+agents/line-specification.md
+agents/line-implementation.md
+agents/line-reviewer.md
+hooks/hooks.json             the gates as command hooks
+package.json                 the tool's one dependency, pinned
+package-lock.json
+```
+
+The tool is written in Node, like the repository's checks. It needs a YAML parser, which Node does not have:
+people write `line.md`, `roles.md`, the plan and the specification by hand, so a reduced parser of our own would
+misread valid files. The tool therefore depends on one package, `yaml`, pinned to an exact version with a lock
+file. Claude Code installs pinned registry dependencies when it installs a plugin from a marketplace; a plugin
+loaded from a local folder needs `npm ci` first. The repository's checks under `scripts/` stay free of
+dependencies.
+
+## The tool
+
+Every command names the task it acts on, validates the request against the event log and the configuration, and
+either records events or fails with a message that says what is missing. A command never records half of its
+events.
+
+| Command | Called by | Records |
+|---------|-----------|---------|
+| `init` | a person, once per project | Nothing. Creates the state branch and the state worktree, validates `line.md` and `roles.md`. |
+| `enter` | a person | `task-entered`. Creates the task's folder. |
+| `declare <task> <plan file>` | supervisor, for the intake station or a later one | Stores `plan.md`; `declared`. |
+| `propose <task> <threshold>` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
+| `confirm <task> [<threshold>]` | a person | `threshold-confirmed`, `chain-changed`. |
+| `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
+| `start <task> <phase>` | supervisor | `phase-started`, or `blocked` when a dependency, a missing decision or the capacity holds the task. |
+| `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria. |
+| `gate <task> <gate>` | hook, or the tool itself | `gate-checked`. |
+| `end <task> <phase>` | supervisor | For `implementation`: runs the gate and matches the floor rules against the diff first. Then `phase-ended`, and what follows from it: `undeclared-diff`, `reassessment-proposed`, `escalated`. |
+| `verdict <task> <verdict file>` | supervisor, for a reviewer | Stores the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`. |
+| `request <task> <subject>` | supervisor | `approval-requested`. |
+| `answer <task> <subject>` | a person | `approval`, or `threshold-reassessed` for a proposed raise. |
+| `merge <task>` | supervisor | The merge queue, below: `merge-queued`, `gate-checked`, then `merged`, `phase-ended` and `closed`, or `merge-conflict`. |
+| `abandon <task>` | a person | `abandoned`. |
+| `restart <task> <phase>` | a person, on an escalated task | `phase-started` with `cause: person`. |
+| `board`, `show <task>` | anyone | Nothing. |
+| `check` | anyone, and the project's FilierAI check | Nothing. Validates the configuration, the role map and every task's log and header. |
+| `rebuild <task>` | a person | Rewrites the header from the log, as one commit. |
+
+Rules that hold for every command:
+
+- **Order.** The tool refuses an event the log does not allow: a phase that is not the next of the chain, a
+  verdict outside `review`, a merge without the gate. The rules are those of the line formats.
+- **Who answers.** `confirm`, `answer`, `abandon` and `restart` are a person's. The person passes the role they
+  act under; the tool checks, through the role map, that the account signed in to the hosting platform holds it.
+  An agent that runs one of these commands is recorded under the account of the person whose session it is: the
+  supervisor's instructions forbid it, and the event log shows it.
+- **Configuration.** The tool reads `line.md` and `roles.md` from the integration branch, not from the files of
+  whatever branch is checked out. A task keeps the chain it got when its threshold was confirmed; a later change
+  of the configuration applies to the tasks confirmed after it.
+- **Sources of the floor rules.** The floor rules need the checks map, the patterns and the decision register. A
+  rule whose source is missing or unreadable is an error: the tool never computes a floor from the rules it
+  happened to be able to match.
+- **Output.** Every command prints a result for a person by default, and the same result as JSON with `--json`,
+  which is what the supervisor and the hooks read.
+
+## The path of a task
+
+```mermaid
+stateDiagram-v2
+    [*] --> Intake: enter
+    Intake --> Intake: waiting for a person (confirm: person)
+    Intake --> Chain: threshold confirmed
+    state Chain {
+        [*] --> Analysis
+        Analysis --> Specification
+        Specification --> Specification: approval rejected
+        Specification --> Implementation
+        Implementation --> Implementation: gate holds
+        Implementation --> Review: gate passed, diff within the threshold
+        Review --> Implementation: failed, new round
+        Review --> HumanReview: passed
+        HumanReview --> Implementation: rejected, new round
+        HumanReview --> Merge
+        Merge --> Implementation: conflict, new round
+        Merge --> [*]: merged
+    }
+    Chain --> Escalated: a limit is reached
+    Escalated --> Chain: a person restarts
+    Chain --> [*]: closed
+    Escalated --> [*]: abandoned
+```
+
+The diagram shows the longest chain. A treatment may leave out `analysis` and `human-review`; the loops are the
+same.
+
+1. **Enter.** A person runs `enter` with a title, a source and an area. Several tasks may be entered and wait.
+2. **Intake.** The supervisor starts the intake station, which reads the source, drafts the plan with its
+   declarations and proposes a threshold. The supervisor hands both to the tool (`declare`, `propose`).
+3. **Confirmation.** With `confirm: auto` for the proposed threshold the tool confirms and the task goes on. With
+   `confirm: person` the task waits: the board shows it, and a person runs `confirm`.
+4. **Phases before implementation.** For each phase, the supervisor runs `start`, starts the station, stores what
+   it produced and runs `end`. Where the treatment lists the phase in `approvals`, it runs `request` and the task
+   waits for the person's `answer`.
+5. **Implementation.** `start` creates the task's branch from the integration branch, and a worktree for it, in
+   round 1; later rounds reuse both. The supervisor starts a new implementation subagent for each round, pointed
+   at that worktree, with the specification and, from round 2, the findings of the failed review. When the
+   subagent stops, the gate runs. `end` records the outcome.
+6. **Review.** The tool gives the verdict of the `checks` reviewer itself. The supervisor starts a new reviewer
+   subagent for `independent`, which gets the specification and the diff and never the implementation's report.
+   It runs or collects each proof and returns one verdict per criterion with its evidence. The `domain` reviewers
+   are those the checks map selects for the diff; when it selects none, the tool records that verdict as `passed`
+   with the reason. A failed review starts a new round, up to `max_reworks`.
+7. **Review by a person**, where the chain has it: the person reads the pull request and answers through the
+   tool.
+8. **Merge.** The merge queue, below. When the change is on the integration branch the task is closed and its
+   folder archived.
+
+With `max_parallel: 1`, a task whose next phase is `implementation` while another task is in `implementation` or
+`review` gets a `blocked` event with `cause: capacity`, and starts when the other leaves `review`. Tasks in
+intake, in the phases before implementation, waiting for a person or in the merge queue do not count.
+
+## Gates and hooks
+
+Both gates are checks of the tool, and the tool's check is the one that counts. The hooks only bring the answer
+to a session sooner.
+
+**`implementation-exit`.** The tool checks, in the task's worktree: no uncommitted work; no path under
+`filierai/work/` in the diff against the integration branch; the project's FilierAI check green for that diff.
+
+- As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
+  is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
+  The tool counts the attempts of the round in the log; after `max_holds` it lets the stop through.
+- As a check: `end` runs the gate again, whatever the hook did. A hold at that point ends the phase `failed` and
+  escalates the task with `limit: max-holds`.
+- With one task at a time, the hook finds the task without being told: it is the only one whose `implementation`
+  is active. Parallel tasks will need the subagent to be tied to its task.
+
+**`merge-queue`.** The tool checks that the project's FilierAI check is green on the task's branch merged with the
+integration branch as it is now. It has no hook: no session is waiting on it.
+
+**Guard on the state.** A `PreToolUse` command hook refuses an edit of a file in the state worktree and tells the
+agent to call the tool. It is a courtesy to the agent, not the protection: `check` finds a log that was edited by
+hand, because the header no longer matches it or the sequence is broken.
+
+Provisional:
+
+- Whether the agent runtime limits how many times in a row a hook may hold a subagent is not documented. Keep
+  `max_holds` low; the tool's own count is what ends the round.
+- Hooks may be switched off by an organization's policy. The line then works the same, one step slower: the
+  implementation subagent learns of a red check from the supervisor's next round instead of at once.
+
+## The state branch
+
+- **Creation.** `init` creates the state branch as a branch with no parent, with an empty `filierai/work/`, and a
+  worktree for it at `.filierai/line/` in the main checkout. It adds that path to the checkout's local exclude
+  file, so that it never shows up in a diff or a commit of the project.
+- **Writing.** For each change of state the tool takes a lock, brings the state worktree up to date, writes,
+  commits and pushes. The commit message names the task and the event:
+  `t-0042 phase-started implementation round 2 (seq 24)`.
+- **One writer.** The line has one writer at a time. If the remote state branch has commits the local one lacks,
+  the tool fast-forwards before writing. If the two have diverged, it stops and says so: it never merges or
+  forces the state.
+- **Push.** A push that fails does not undo the event: the commit stays, the tool warns, and the next command
+  pushes again. A project with no remote works locally.
+- **Interrupted write.** A state worktree with uncommitted changes means a write was interrupted before its
+  commit. The tool discards the changes, says so, and the command is run again: an event exists only as a commit.
+- **Reading.** Stations and people read task files from the state worktree. `show --path <task>` prints the
+  folder.
+
+## The merge queue
+
+One task at a time goes through it. The hosting platform is GitHub, through its command-line client.
+
+1. When round 1 of implementation passes its gate, the tool pushes the task's branch and opens a draft pull
+   request to the integration branch. Reviewers and people read the change there.
+2. `merge` starts the phase. With `merge: pull-request` or `pull-request-codeowners` the tool marks the pull
+   request ready, records the `approval-requested` event, and the task waits. The approval is the pull request's
+   own: the tool reads it from the platform and records the `approval` event with the role of who gave it. With
+   `pull-request-codeowners` it also waits for the reviews the code owners file requires.
+3. The tool records `merge-queued`, merges the integration branch into a local copy of the task's branch and
+   runs the gate on the result.
+4. If the gate passes, the tool merges the pull request with the configured method, records `merged` with the
+   commit, ends the phase and closes the task. It removes the task's worktree; the pull request's merge removes
+   the branch where the repository is set to do so.
+5. If the branches conflict, the tool records `merge-conflict` and the task goes back to `implementation` in a new
+   round. A second conflict escalates it.
+6. If the gate holds for another reason, the phase ends `failed` and the task goes back to `implementation` as a
+   rework.
+
+With `merge: auto`, step 2 has no request and no wait.
+
+## The board
+
+`board` prints the tasks on the line, grouped by where they are, from the headers in the state worktree.
+
+```text
+$ filierai line board
+line state 3f2a9c1 · integration branch dev · 1 task at a time
+
+IMPLEMENTATION
+  t-0042  high      active   round 2             Cancel an order twice without an error
+  t-0043  medium    blocked  capacity            Export orders as CSV
+INTAKE
+  t-0044  (medium)  waiting  threshold proposed  Rename the order status labels
+CLOSED TODAY
+  t-0041  low       closed   round 1             Fix the typo in the invoice footer
+```
+
+`show` prints one task: its steps with the state of each, the outcome of every round, the threshold with who
+confirmed it, and what the task waits for.
+
+```text
+$ filierai line show t-0042
+t-0042  Cancel an order twice without an error          github#128 · orders
+threshold  high (floor high: fr-canonical, fr-dependencies) · confirmed by orders-owner, 7 Dec 10:12
+
+  analysis        passed
+  specification   passed   approved by orders-owner
+  implementation  active   round 2
+  review          pending  round 2
+  human-review    pending
+  merge           pending
+
+round 1  review failed: criterion ac-2 has no passing proof (independent)
+```
+
+Both commands only read. The web view of a later version reads the same files.
+
+## How it is tested
+
+- **Pure rules, as unit tests.** The header as a function of the event log; the status table; the floor rules
+  against declarations and against a diff; the validation of each format; which events the log allows next.
+  The examples of the line formats are test fixtures, so the document and the tool cannot drift apart unnoticed.
+- **State branch, on temporary repositories.** One commit per event; fast-forward, divergence and failed push
+  against a local bare remote; an interrupted write.
+- **Gates.** With a stand-in for the project's check that passes or fails on demand: holds up to the limit, the
+  escalation, the hook's output for the agent runtime.
+- **Merge queue.** The hosting platform sits behind one small module, replaced in tests by a local one: the
+  conflict, the second conflict, the gate on the merged code.
+- **Whole path.** A scripted run, without agents, of the three tasks below, that compares the resulting logs with
+  the expected ones.
+
+No test needs the network or a model.
+
+## What shows that it works
+
+On a reference project, three tasks go through the line, each with the treatment of its threshold:
+
+| Task | Threshold | Shows |
+|------|-----------|-------|
+| A change of a few lines, away from canonical files | `low` | Automatic confirmation; the short chain; no person before the pull request |
+| A change that touches a dependency manifest | `medium` | The floor rule; confirmation by a person; analysis; the domain reviewer slot |
+| A change to a canonical file | `high` | Approval of the specification; a failed review and a rework; review by a person |
+
+For each, the event log alone must be enough to tell what happened, and `check` must pass at every step.
+
+## What this design depends on
+
+- **The `filierai/` folder of the project.** The tool reads the checks map, the patterns and the decision register
+  that the setup of FilierAI writes, and calls the project's FilierAI check. Their final names and paths come from
+  the setup and from the suite's contract; the tool reads them through one module, so a rename touches one place.
+- **The agent runtime.** Executables in a plugin's `bin/` folder on the command path, command hooks on
+  `SubagentStop` and `PreToolUse` with a matcher on the subagent, and the installation of pinned dependencies are
+  documented behaviours of Claude Code. Each gets a check on a real installation before the line relies on it.
+- **GitHub.** Draft pull requests, review state and merge through the command-line client.
