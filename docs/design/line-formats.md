@@ -141,9 +141,11 @@ floor_rules:
     floor: high
   - id: fr-migration
     when: migration
+    paths: ["**/Migrations/**"]
     floor: high
   - id: fr-dependencies
     when: dependency-manifest
+    paths: ["**/*.csproj", "Directory.Packages.props", "**/package.json", "**/package-lock.json"]
     floor: medium
   - id: fr-size
     when: size
@@ -214,17 +216,19 @@ and the treatments.
 | `when` | enum | yes | What the rule matches, from the table below. |
 | `floor` | threshold | yes | The lowest threshold a matching task may get. |
 | `over_lines` | integer | with `when: size` | The number of changed lines above which the rule matches. |
+| `paths` | list of globs | with `when: migration` and `when: dependency-manifest` | The files the rule is about. Which files are migrations or dependency manifests depends on the project's stack, so the rule lists them; the tool has no list of its own. |
 
 | `when` | Matches when the task touches |
 |--------|-------------------------------|
 | `structural-category` | a path of a structural category in the checks map, or a decision marked structural |
-| `canonical-file` | a canonical file |
-| `line-folder` | the `filierai/` folder, or the agent configuration of the repository |
-| `migration` | a data migration |
-| `dependency-manifest` | a dependency manifest or lock file |
+| `canonical-file` | a canonical file of a pattern: its reference or one of its verifications |
+| `line-folder` | the `filierai/` folder, or the agent configuration of the repository: `AGENTS.md`, `CLAUDE.md` and the `.claude/` folder |
+| `migration` | a data migration: a file of the rule's `paths` |
+| `dependency-manifest` | a dependency manifest or lock file: a file of the rule's `paths` |
 | `size` | more changed lines than `over_lines` |
 
-The highest floor among the matching rules is the task's floor. The rules are matched at two kinds of moment.
+The highest floor among the matching rules is the task's floor; a task that no rule matches has the lowest
+threshold as its floor. The rules are matched at two kinds of moment.
 
 1. **Whenever the declarations are recorded**, at intake and after any later change, against what the plan
    declares: the decisions, the patterns, the paths and the size. Before the chain starts, each match is a
@@ -235,6 +239,18 @@ The highest floor among the matching rules is the task's floor. The rules are ma
    threshold, the task does not go to review: the tool records an `undeclared-diff` event and proposes the higher
    threshold to a person. This does not depend on the `reassessment` switch, which governs only the proposals that
    come from an agent's judgment.
+
+What a plan touches, for the first kind of moment:
+
+- The declared `paths` are globs. A plan touches the files of the integration branch that its globs match, and
+  every declared path that is written without a wildcard, whether the file exists yet or not. It also touches a
+  canonical file or a file a rule names without a wildcard when one of its globs matches that name.
+- A declared decision that the register marks structural matches `structural-category`. A declared pattern
+  matches `canonical-file`. `changes_line: true` matches `line-folder`.
+- A glob may also cover files that do not exist yet and that a rule would match, such as a new migration under
+  `src/**`. The match against the declarations does not see them; the match against the diff does.
+- A declared decision or pattern that the project's `filierai/` folder does not have is an error, and so is a
+  source the rules need that is missing or cannot be read.
 
 The floor is a minimum. The intake station may propose a higher threshold and must give its reason; it may never
 propose a lower one. The validation script rejects a confirmed threshold below the floor.
@@ -609,6 +625,9 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
   While either answer is pending the `implementation` phase stays open and the task is `waiting`: the phase ends
   `passed` after an approval and `failed` after a rejection.
+- **Declarations before the chain.** A `declared` event that follows a `threshold-proposed`, while the chain has
+  not started, makes that proposal stale, confirmed or not: no confirmation and no phase follows until a new
+  `threshold-proposed` has matched the floor rules against the new declarations.
 - **Closing.** After `merged`, the `merge` phase ends `passed` and the tool records `closed`, writes `closure.md` and moves the
   folder to `work/archive/`.
 - **Chain.** Every change of the chain is a `chain-changed` event with its reason: the first treatment, or a

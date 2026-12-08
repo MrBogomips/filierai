@@ -45,6 +45,7 @@ function initialState() {
     declares: null,
     proposal: null, // { floor, rules, proposed, reason }
     proposalOpen: false,
+    proposalStale: false, // the declarations changed after the proposal, before the chain started
     confirmed: null, // { threshold, by, at }
     reassessments: 0,
     reassessmentOpen: null, // { from, to }
@@ -90,6 +91,7 @@ const RULES = {
 
   "threshold-confirmed"(state, event, { thresholds }) {
     if (!state.proposalOpen) return ["answers no proposal"];
+    if (state.proposalStale) return ["confirms a proposal made before the declarations changed"];
     const problems = [];
     const { threshold } = event.data;
     const differs = threshold !== state.proposal.proposed;
@@ -197,6 +199,7 @@ function phaseStarted(state, event) {
 
   const waits = [
     [state.proposalOpen, "a proposed threshold waits for its confirmation"],
+    [state.proposalStale, "the declarations changed after the threshold was proposed"],
     [state.reassessmentOpen, "a proposed raise waits for its answer"],
     [state.approvalOpen, "a request waits for its answer"],
     [state.blocked, "the task is blocked"],
@@ -254,10 +257,15 @@ function phaseEnded(state, event) {
 const APPLY = {
   // The state holds copies: whoever changes it does not change the events.
   "task-entered": (state, event) => (state.entered = structuredClone(event.data)),
-  declared: (state, event) => (state.declares = { changes_line: false, ...structuredClone(event.data) }),
+  declared(state, event) {
+    state.declares = { changes_line: false, ...structuredClone(event.data) };
+    // Before the chain starts, new declarations ask for a new match of the floor rules and a new proposal.
+    if (state.proposal !== null && !state.chainStarted) state.proposalStale = true;
+  },
   "threshold-proposed"(state, event) {
     state.proposal = { ...structuredClone(event.data), reason: event.reason ?? null };
     state.proposalOpen = true;
+    state.proposalStale = false;
   },
   "threshold-confirmed"(state, event) {
     state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };

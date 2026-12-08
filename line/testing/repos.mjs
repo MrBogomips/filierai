@@ -43,6 +43,36 @@ export function lineFiles() {
   return { "filierai/line.md": docExample("1. Line configuration"), "filierai/roles.md": docExample("5. Role map") };
 }
 
+/** A project with the line's configuration and a `filierai/` folder the floor rules can be matched against. */
+export function projectFiles() {
+  const entry = (header, body = "") => `---\n${header.trim()}\n---\n${body}`;
+  return {
+    ...lineFiles(),
+    "src/Orders/Order.cs": "class Order {}\n",
+    "src/Orders/Migrations/001.sql": "create table orders ();\n",
+    "src/Billing/Invoice.cs": "class Invoice {}\n",
+    "tests/Architecture/LayerTests.cs": "class LayerTests {}\n",
+    "Directory.Packages.props": "<Project />\n",
+    "docs/intro.md": "# Intro\n",
+    "filierai/README.md": entry('format: "0.1"\ntaxonomy: "0.5"\nplugins: []\nphases: []', "\n# FilierAI in this project\n"),
+    "filierai/checks.md": entry(`
+checks:
+  - {id: c-build-test, when_touching: ["src/**"], runs: "./check.sh", type: computational, decisions: [dh-0027]}
+structural:
+  - {category: data-schema, when_touching: ["src/**/Migrations/**"]}`),
+    "filierai/decisions/dh-0027.md": entry("id: dh-0027\ntitle: Build and tests\ntype: check\nstatus: confirmed\nstructural: false"),
+    "filierai/decisions/dh-0009.md": entry(
+      "id: dh-0009\ntitle: One schema per module\ntype: other\nstatus: confirmed\nstructural: true\nstructural_category: data-schema",
+    ),
+    "filierai/patterns/aggregate-access.md": entry(
+      "pattern: aggregate-access\nrules: [DDD-A1]\nreference: src/Orders/Order.cs:1\ncommit: abc1234\nstatus: confirmed\nverification: [tests/Architecture/LayerTests.cs:1]",
+    ),
+  };
+}
+
+/** The account that holds the role orders-owner in the role map of the formats document. */
+export const OWNER = { account: "example-user", role: "orders-owner" };
+
 /**
  * Creates a project with an integration branch that holds the line's configuration.
  *

@@ -121,6 +121,18 @@ describe("floor rules", () => {
       ["floor_rules[5].over_lines is required"],
     );
     assert.deepEqual(
+      problemsAfter((header) => delete header.floor_rules[3].paths),
+      ["floor_rules[3].paths is required"],
+    );
+    assert.deepEqual(
+      problemsAfter((header) => (header.floor_rules[4].paths = [])),
+      ["floor_rules[4].paths must have at least one item"],
+    );
+    assert.deepEqual(
+      problemsAfter((header) => (header.floor_rules[1].paths = ["src/**"])),
+      ["floor_rules[1].paths is used only with when: migration and dependency-manifest"],
+    );
+    assert.deepEqual(
       problemsAfter((header) => (header.floor_rules[0].over_lines = 10)),
       ["floor_rules[0].over_lines is used only with when: size"],
     );

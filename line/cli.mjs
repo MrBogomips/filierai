@@ -2,7 +2,9 @@
 // result or its refusal into output and an exit status. The commands themselves live in their own modules.
 
 import { readFileSync } from "node:fs";
+import { confirm, declare, enter, propose } from "./commands-intake.mjs";
 import { check, init, rebuild } from "./commands.mjs";
+import { github } from "./platform.mjs";
 
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
 
@@ -15,7 +17,7 @@ const USAGE = `usage: filierai ${GROUP} <command> [--json] [arguments] [-- argum
  * the tool was called in. A command refuses a request
  * by throwing an error with `expected: true`; any other error is a defect and is not caught here.
  */
-export const COMMANDS = Object.freeze({ check, init, rebuild });
+export const COMMANDS = Object.freeze({ check, confirm, declare, enter, init, propose, rebuild });
 
 /**
  * Runs the tool.
@@ -50,7 +52,8 @@ export async function run(argv, io, commands = COMMANDS) {
   if (!Object.hasOwn(commands, name)) return usageError(io, commands, `unknown command "${name}"`);
 
   try {
-    const result = await commands[name].run({ args, json, cwd: io.cwd ?? process.cwd() });
+    const cwd = io.cwd ?? process.cwd();
+    const result = await commands[name].run({ args, json, cwd, platform: io.platform ?? github(cwd) });
     io.stdout(json ? `${JSON.stringify(result.data)}\n` : `${result.text}\n`);
     return EXIT.ok;
   } catch (error) {

@@ -100,6 +100,31 @@ describe("intake", () => {
     assert.deepEqual(problemsOf(log.events), []);
   });
 
+  it("wants a new proposal when the declarations change before the chain starts", () => {
+    const declared = { actor: "agent:intake", data: { decisions: [], canonical: [], paths: ["docs/**"], size: 5 } };
+    const started = intake(logBuilder(), { chain: LOW_CHAIN });
+    started.add("declared", declared);
+    started.start("specification");
+    assert.deepEqual(problemsOf(started.events), [
+      "event 7 (phase-started) starts a phase while the declarations changed after the threshold was proposed",
+    ]);
+
+    const confirmed = logBuilder();
+    confirmed.add("task-entered", { actor: PERSON, data: { title: "A task", source: "folder", category: "orders" } });
+    confirmed.add("declared", declared);
+    confirmed.add("threshold-proposed", { actor: "agent:intake", data: { floor: "medium", rules: [], proposed: "medium" } });
+    confirmed.add("declared", declared);
+    confirmed.add("threshold-confirmed", { actor: PERSON, outcome: "approved", data: { threshold: "medium" } });
+    assert.deepEqual(problemsOf(confirmed.events), ["event 5 (threshold-confirmed) confirms a proposal made before the declarations changed"]);
+  });
+
+  it("lets the declarations change once the chain has started", () => {
+    const log = specified();
+    log.add("declared", { actor: "agent:specification", data: { decisions: [], canonical: [], paths: ["docs/**"], size: 5 } });
+    log.start("implementation");
+    assert.deepEqual(problemsOf(log.events), []);
+  });
+
   it("never removes a phase from the chain", () => {
     const log = specified();
     log.add("chain-changed", { reason: "shorter", data: { chain: ["implementation", "merge"] } });
