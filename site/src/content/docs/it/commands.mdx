@@ -25,7 +25,7 @@ Elenca ogni tema della tassonomia con il suo stato: deciso, delegato, aperto, sa
 
 ## <a id="checks" />`filierai project checks`
 
-Sceglie, dalla mappa dei controlli, i controlli per i percorsi cambiati rispetto a `--base <revisione>` (per default `HEAD`), compresi i file non committati e non tracciati. Con `--run` esegue quelli computazionali dalla radice del progetto, e fallisce se uno è fallito o non è stato eseguito. Elenca i revisori da avviare e le categorie strutturali toccate, con le decisioni che le coprono.
+Sceglie, dalla mappa dei controlli, i controlli per i percorsi cambiati rispetto a `--base <revisione>` (per default `HEAD`), compresi i file non committati e non tracciati. Con `--run` esegue quelli computazionali dalla radice del progetto, e fallisce se uno è fallito o non è stato eseguito. Elenca i revisori da avviare e le categorie strutturali toccate, con le decisioni che le coprono. Legge la mappa dei controlli alla base della modifica: un controllo che la modifica riscrive o toglie viene eseguito nella versione della base e fa fallire il comando, e un controllo che la modifica aggiunge non viene eseguito finché una persona non lo ha letto.
 
 ```text
 3 paths changed since main.

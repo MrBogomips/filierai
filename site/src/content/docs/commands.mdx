@@ -25,7 +25,7 @@ Lists every topic of the taxonomy with its state: decided, delegated, open, skip
 
 ## <a id="checks" />`filierai project checks`
 
-Selects, from the checks map, the checks for the paths changed since `--base <rev>` (by default `HEAD`), uncommitted and untracked files included. With `--run`, it runs the computational ones from the project root and fails if any failed or did not run. It lists the reviewers to start and the structural categories touched, with the decisions that cover them.
+Selects, from the checks map, the checks for the paths changed since `--base <rev>` (by default `HEAD`), uncommitted and untracked files included. With `--run`, it runs the computational ones from the project root and fails if any failed or did not run. It lists the reviewers to start and the structural categories touched, with the decisions that cover them. It reads the checks map at the base of the change: a check the change rewrote or removed runs in the base's version and fails the command, and a check the change added does not run until a person has read it.
 
 ```text
 3 paths changed since main.
