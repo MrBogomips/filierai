@@ -96,8 +96,8 @@ Rules that hold for every command:
 - **Who answers.** `enter`, `confirm`, `answer`, `abandon` and `restart` are a person's, and so is the `area-owner`
   verdict. The person passes the role they
   act under; the tool checks, through the role map, that the account signed in to the hosting platform holds it.
-  An agent that runs one of these commands is recorded under the account of the person whose session it is: the
-  supervisor's instructions forbid it, and the event log shows it.
+  A limit: the tool cannot tell a person from an agent that runs the command in that person's session, and
+  records both under the person's role. The supervisor's instructions forbid it; nothing enforces it.
 - **Configuration.** The tool reads `line.md` and `roles.md` from the integration branch that `init` noted, not
   from the files of whatever branch is checked out. It fails if `integration.branch` in `line.md` names another
   branch. A task keeps the chain it got when its threshold was confirmed; a later change
@@ -113,7 +113,7 @@ Rules that hold for every command:
 ```mermaid
 stateDiagram-v2
     [*] --> Intake: enter
-    Intake --> Intake: waiting for a person (confirm: person)
+    Intake --> Intake: waiting for a person to confirm
     Intake --> Chain: threshold confirmed
     state Chain {
         [*] --> Analysis
@@ -223,9 +223,12 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
 1. When round 1 of implementation passes its gate, the tool pushes the task's branch and opens a draft pull
    request to the integration branch. Reviewers and people read the change there.
 2. `merge` starts the phase. With `merge: pull-request` or `pull-request-codeowners` the tool marks the pull
-   request ready, records the `approval-requested` event, and the task waits. The approval is the pull request's
-   own: the tool reads it from the platform and records the `approval` event with the role of who gave it. With
-   `pull-request-codeowners` it also waits for the reviews the code owners file requires.
+   request ready, records the `approval-requested` event, and the task waits. The approval comes in one of two
+   ways, and the tool records the `approval` event with the role of who gave it: an approving review of the pull
+   request, which the tool reads from the platform, or `answer <task> pull-request` from a person who holds a
+   role. The second is what a project with one maintainer uses, since the platform does not let the author of a
+   pull request approve it. With `pull-request-codeowners` the tool also waits for the reviews the code owners
+   file requires, and `answer` alone is not enough.
 3. The tool records `merge-queued`, merges the integration branch into a local copy of the task's branch and
    runs the gate on the result.
 4. If the gate passes, the tool merges the pull request with the configured method, records `merged` with the

@@ -226,7 +226,8 @@ The highest floor among the matching rules is the task's floor. The rules are ma
 1. **Whenever the declarations are recorded**, at intake and after any later change, against what the plan
    declares: the decisions, the patterns, the paths and the size. Before the chain starts, each match is a
    `threshold-proposed` event, and its result bounds the threshold that is confirmed. Once the chain has started,
-   a floor above the confirmed threshold is a `reassessment-proposed` event with `trigger: declarations`.
+   a floor above the confirmed threshold is a `reassessment-proposed` event with `trigger: declarations`, whatever
+   the `reassessment` switch says.
 2. **At the end of each implementation round**, against the diff. If the diff's floor is above the confirmed
    threshold, the task does not go to review: the tool records an `undeclared-diff` event and proposes the higher
    threshold to a person. This does not depend on the `reassessment` switch, which governs only the proposals that
