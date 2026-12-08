@@ -29,9 +29,12 @@ and git on the project's branch: no helper scripts, no temporary files, no calls
 
 Run `filierai project coverage` to see what is left, at the start and after each round.
 
-1. **Branches first.** For each first-level branch, ask once whether it applies. A branch that does not apply is one
-   answer file on the first-level node, `outcome: skipped`, with the reason in the person's words. Do not ask its
-   nodes one by one. A branch that applies needs no file of its own.
+1. **Branches first.** For each first-level branch, ask once whether it applies, listing its nodes: a branch can
+   mix nodes of one method with nodes every project has (the tactical branch holds the database and persistence
+   nodes). When only some nodes do not apply, propose to skip those nodes, each with an answer file
+   `outcome: skipped` and its reason, and keep the rest for the interview. Skip the whole branch, with one answer
+   file on the first-level node and the reason in the person's words, only when none of its nodes applies. A branch
+   that applies needs no file of its own.
 2. **Then the nodes, in order of the cost of a wrong answer**: nodes with a structural category first, then the
    rest. Up to four questions per round, each with the node's guiding question and options.
 3. **Each question carries a recommendation** with pros, cons and, where it helps, a short snippet. When a skill of
