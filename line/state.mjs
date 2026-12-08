@@ -74,7 +74,8 @@ export function initLine(cwd, branch) {
  * Opens the line of a checkout that `initLine` set up.
  *
  * @param {string} cwd - A folder of the project's checkout, or of one of its worktrees.
- * @returns {object} The line: `checkout`, `commonDir`, `integration`, `remote` (null without one), `config`, `roles`,
+ * @returns {object} The line: `checkout`, `commonDir`, `integration`, `integrationRef` (the ref the configuration
+ *   was read from), `remote` (null without one), `config`, `roles`,
  *   `stateBranch`, `worktree` and `work`, the folder of the tasks in the worktree.
  * @throws {Refusal} When the checkout is not set up, or the configuration cannot run.
  */
@@ -84,7 +85,7 @@ export function openLine(cwd) {
   if (!noted.ok || noted.stdout === "") throw new Refusal("this checkout is not set up for the line: run filierai line init <integration branch>");
   const integration = noted.stdout;
   const remote = remoteOf(checkout, integration);
-  const { config, roles } = readConfiguration(checkout, remote, integration);
+  const { config, roles, ref } = readConfiguration(checkout, remote, integration);
   const worktree = join(checkout, STATE_WORKTREE);
   if (!existsSync(join(worktree, ".git"))) {
     throw new Refusal(`the state worktree ${STATE_WORKTREE} is missing: run filierai line init ${integration}`);
@@ -94,6 +95,7 @@ export function openLine(cwd) {
     checkout,
     commonDir,
     integration,
+    integrationRef: ref,
     remote,
     config,
     roles,
@@ -197,7 +199,7 @@ function readConfiguration(checkout, remote, branch) {
   }
   const unsupported = unsupportedSettings(config);
   if (unsupported.length > 0) throw new Refusal(`${CONFIG_FILE} asks for what this version does not do: ${unsupported.join("; ")}`);
-  return { config, roles: parseRoleMap(read(ROLES_FILE), ROLES_FILE) };
+  return { config, roles: parseRoleMap(read(ROLES_FILE), ROLES_FILE), ref };
 }
 
 /** Creates the state branch with no parent and nothing but an empty folder of tasks. */

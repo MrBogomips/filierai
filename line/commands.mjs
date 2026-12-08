@@ -1,6 +1,7 @@
 // The commands of the tool that set the line up and look after its state. Each returns a text for a person and
 // the same result as data.
 
+import { read } from "./commands-intake.mjs";
 import { initLine, openLine, stateCommit } from "./state.mjs";
 import { Refusal } from "./git.mjs";
 import { checkState, rebuildHeader } from "./tasks.mjs";
@@ -10,7 +11,7 @@ const withNotes = (lines, notes) => [...lines, ...notes.map((note) => `note: ${n
 export const init = {
   summary: "Sets this checkout up for the line: init <integration branch>",
   async run({ args, cwd }) {
-    const [branch] = args;
+    const [branch] = read(args).positionals;
     const result = initLine(cwd, branch);
     const lines = [
       result.created ? `created the state branch ${result.stateBranch}` : `the state branch is ${result.stateBranch}`,
@@ -36,7 +37,7 @@ export const check = {
 export const rebuild = {
   summary: "Rewrites a task's header from its log: rebuild <task>",
   async run({ args, cwd }) {
-    const [task] = args;
+    const [task] = read(args).positionals;
     const result = rebuildHeader(openLine(cwd), task);
     const line = result.rebuilt ? `rebuilt the header of ${task} (state ${result.commit})` : `the header of ${task} already matches its log`;
     return { text: withNotes([line], result.notes), data: result };

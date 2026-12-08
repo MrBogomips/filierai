@@ -3,6 +3,8 @@
 // hooks"). The form of a single event is checked in events.mjs; limits that come from the configuration, such as
 // the number of reworks, belong to the commands.
 
+import { isDeepStrictEqual } from "node:util";
+
 const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
 
 /**
@@ -45,6 +47,8 @@ function initialState() {
     declares: null,
     proposal: null, // { floor, rules, proposed, reason }
     proposalOpen: false,
+    personConfirmed: false, // a person has confirmed a threshold of this task: the tool confirms none after that
+    proposalStale: false, // the declarations changed after the proposal, before the chain started
     confirmed: null, // { threshold, by, at }
     reassessments: 0,
     reassessmentOpen: null, // { from, to }
@@ -85,16 +89,19 @@ const RULES = {
   "threshold-proposed"(state) {
     if (state.declares === null) return ["comes before any declared event"];
     if (state.chainStarted) return ["proposes a threshold after the chain has started: a raise is a reassessment"];
-    return [];
+    const settled = state.proposal !== null && !state.proposalOpen && !state.proposalStale;
+    return settled ? ["proposes again a threshold that is confirmed: only new declarations reopen it"] : [];
   },
 
   "threshold-confirmed"(state, event, { thresholds }) {
     if (!state.proposalOpen) return ["answers no proposal"];
+    if (state.proposalStale) return ["confirms a proposal made before the declarations changed"];
     const problems = [];
     const { threshold } = event.data;
     const differs = threshold !== state.proposal.proposed;
     if (thresholds && rank(thresholds, threshold) < rank(thresholds, state.proposal.floor)) problems.push("confirms a threshold below the floor");
     if (differs && event.actor === "tool") problems.push("is an automatic confirmation of a threshold that was not proposed");
+    if (event.actor === "tool" && state.personConfirmed) problems.push("is an automatic confirmation after a person confirmed the task's threshold");
     if (differs && !event.reason) problems.push("needs a reason, because the threshold differs from the proposal");
     return problems;
   },
@@ -197,6 +204,7 @@ function phaseStarted(state, event) {
 
   const waits = [
     [state.proposalOpen, "a proposed threshold waits for its confirmation"],
+    [state.proposalStale, "the declarations changed after the threshold was proposed"],
     [state.reassessmentOpen, "a proposed raise waits for its answer"],
     [state.approvalOpen, "a request waits for its answer"],
     [state.blocked, "the task is blocked"],
@@ -254,14 +262,22 @@ function phaseEnded(state, event) {
 const APPLY = {
   // The state holds copies: whoever changes it does not change the events.
   "task-entered": (state, event) => (state.entered = structuredClone(event.data)),
-  declared: (state, event) => (state.declares = { changes_line: false, ...structuredClone(event.data) }),
+  declared(state, event) {
+    const declares = { changes_line: false, ...structuredClone(event.data) };
+    // Before the chain starts, declarations that changed ask for a new match of the floor rules and a new proposal.
+    const changed = !isDeepStrictEqual(declares, state.declares);
+    if (changed && state.proposal !== null && !state.chainStarted) state.proposalStale = true;
+    state.declares = declares;
+  },
   "threshold-proposed"(state, event) {
     state.proposal = { ...structuredClone(event.data), reason: event.reason ?? null };
     state.proposalOpen = true;
+    state.proposalStale = false;
   },
   "threshold-confirmed"(state, event) {
     state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };
     state.proposalOpen = false;
+    if (event.actor !== "tool") state.personConfirmed = true;
   },
   "reassessment-proposed": (state, event) => (state.reassessmentOpen = { from: event.data.from, to: event.data.to }),
   "threshold-reassessed"(state, event) {

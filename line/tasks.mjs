@@ -15,6 +15,8 @@ import { TASK_ID } from "./validate.mjs";
 const ARCHIVE = "archive";
 const EVENTS_FILE = "events.yml";
 const STATUS_FILE = "status.md";
+const RESERVED_FILES = [EVENTS_FILE, STATUS_FILE];
+const SLUG_LENGTH = 40;
 const FOLDER = /^(t-\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Folders the tool keeps in the folder of the tasks that are not tasks.
 const NOT_TASKS = [ARCHIVE, ".gitkeep"];
@@ -55,54 +57,112 @@ export function findTask(work, id) {
  *
  * @param {object} line - The line, from `openLine`.
  * @param {string} id - The task's ID.
- * @param {object[]} drafts - The events without `seq` and `at`, which the tool gives them.
- * @param {{ now?: () => Date, folder?: string }} [options] - `now`: the clock. `folder`: the name of the folder to
- *   create, for the events that enter a new task.
- * @returns {{ events: object[], header: object, commit: string, notes: string[] }} The events as recorded, the
- *   task's header after them, the commit and what a person should know.
+ * @param {object[] | ((state: object, task: object) => object[])} drafts - The events without `seq` and `at`,
+ *   which the tool gives them; or a function that decides them from the task's state, read under the lock.
+ * @param {{ now?: () => Date, folder?: string, files?: Record<string, string> }} [options] - `now`: the clock.
+ *   `folder`: the name of the folder to create, for the events that enter a new task. `files`: documents to store
+ *   in the task's folder in the same commit, by name.
+ * @returns {{ id: string, events: object[], header: object, commit: string, notes: string[] }} The events as
+ *   recorded, the task's header after them, the commit and what a person should know.
  * @throws {Refusal} When the log does not allow an event, with the reason.
  */
-export function recordEvents(line, id, drafts, { now = () => new Date(), folder } = {}) {
-  if (drafts.length === 0) throw new Error("recordEvents needs at least one event");
-  const thresholds = line.config.thresholds;
+export function recordEvents(line, id, drafts, { now, folder, files } = {}) {
   const written = writeState(line, (work) => {
     const task = folder ? newTask(work, id, folder) : findTask(work, id);
-    if (task.archived) throw new Refusal(`the task ${id} has left the line`);
-    const log = readLog(task, thresholds);
-    const before = replay(log.events, { thresholds });
-    if (before.problems.length > 0) {
-      throw new Refusal(`the log of ${id} holds what its rules do not allow: run filierai line check`);
-    }
-
-    const at = now().toISOString().replace(/\.\d{3}Z$/, "Z");
-    const events = [...log.events];
-    const added = [];
-    for (const draft of drafts) {
-      const event = inOrder({ ...draft, seq: events.length + 1, at });
-      // The form first: the rules on the order read the fields of an event that has them.
-      checkEvents([...events, event], `${task.folder}/${EVENTS_FILE}`, { thresholds });
-      const reasons = refusals(replay(events, { thresholds }).state, event, { thresholds });
-      if (reasons.length > 0) throw new Refusal(`${id}: ${event.type} ${reasons.join("; ")}`);
-      events.push(event);
-      added.push(event);
-    }
-
-    const { header } = projectHeader(task.folder, events, { thresholds });
-    mkdirSync(task.dir, { recursive: true });
-    // The log is append-only: what is already in the file is never written again.
-    const text = `${log.text}${log.text === "" || log.text.endsWith("\n") ? "" : "\n"}${stringify(added, { lineWidth: 0 })}`;
-    if (!isDeepStrictEqual(parseEventLog(text, `${task.folder}/${EVENTS_FILE}`, { thresholds }), events)) {
-      throw new Error(`${task.folder}/${EVENTS_FILE} would not read back as the events it should hold`);
-    }
-    writeFileSync(join(task.dir, EVENTS_FILE), text);
-    writeFileSync(join(task.dir, STATUS_FILE), formatStatus(header));
-    if (LEFT_THE_LINE.includes(header.status)) {
-      mkdirSync(join(work, ARCHIVE), { recursive: true });
-      renameSync(task.dir, join(work, ARCHIVE, task.folder));
-    }
-    return { message: `${id} ${describe(added)}`, value: { events: added, header } };
+    return append(line, work, task, drafts, { now, files });
   });
   return { ...written.value, commit: written.commit, notes: written.notes };
+}
+
+/**
+ * Enters a new task: gives it the next free ID, creates its folder and records its first events. The ID is chosen
+ * under the lock and after the state is brought up to date, so two checkouts that reach the remote never give the
+ * same one; two that could not would stop at the next command, on the diverged state.
+ *
+ * @param {object} line - The line, from `openLine`.
+ * @param {string} title - The task's title, which the folder's slug comes from.
+ * @param {(id: string, work: string) => object[]} drafts - The events of the new task, once its ID is known.
+ * @param {{ now?: () => Date }} [options]
+ * @returns {{ id: string, events: object[], header: object, commit: string, notes: string[] }}
+ */
+export function enterTask(line, title, drafts, { now } = {}) {
+  const written = writeState(line, (work) => {
+    const id = nextId(work);
+    const task = newTask(work, id, `${id}-${slugOf(title)}`);
+    return append(line, work, task, () => drafts(id, work), { now });
+  });
+  return { ...written.value, commit: written.commit, notes: written.notes };
+}
+
+/** The slug of a folder, from a title: lowercase words of letters and digits, not too long. */
+export function slugOf(title) {
+  const words = String(title)
+    .normalize("NFKD")
+    // An accented letter is now the letter and its mark: without the mark it stays a letter of the word.
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+  let slug = "";
+  for (const word of words) {
+    if (slug !== "" && slug.length + 1 + word.length > SLUG_LENGTH) break;
+    slug = slug === "" ? word.slice(0, SLUG_LENGTH) : `${slug}-${word}`;
+  }
+  return slug || "task";
+}
+
+function nextId(work) {
+  const last = listTasks(work).reduce((highest, task) => Math.max(highest, Number(task.id.slice(2))), 0);
+  if (last >= 9999) throw new Refusal("the line has no task ID left: t-9999 is taken");
+  return `t-${String(last + 1).padStart(4, "0")}`;
+}
+
+/** The body of a change of state that adds events, and documents, to one task. */
+function append(line, work, task, drafts, { now = () => new Date(), files = {} } = {}) {
+  const thresholds = line.config.thresholds;
+  const { id } = task;
+  if (task.archived) throw new Refusal(`the task ${id} has left the line`);
+  const log = readLog(task, thresholds);
+  const before = replay(log.events, { thresholds });
+  if (before.problems.length > 0) {
+    throw new Refusal(`the log of ${id} holds what its rules do not allow: run filierai line check`);
+  }
+  const wanted = typeof drafts === "function" ? drafts(before.state, task) : drafts;
+  if (wanted.length === 0) throw new Error("a change of state needs at least one event");
+
+  const at = now().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const events = [...log.events];
+  const added = [];
+  for (const draft of wanted) {
+    const event = inOrder({ ...draft, seq: events.length + 1, at });
+    // The form first: the rules on the order read the fields of an event that has them.
+    checkEvents([...events, event], `${task.folder}/${EVENTS_FILE}`, { thresholds });
+    const reasons = refusals(replay(events, { thresholds }).state, event, { thresholds });
+    if (reasons.length > 0) throw new Refusal(`${id}: ${event.type} ${reasons.join("; ")}`);
+    events.push(event);
+    added.push(event);
+  }
+
+  const { header } = projectHeader(task.folder, events, { thresholds });
+  mkdirSync(task.dir, { recursive: true });
+  // The log is append-only: what is already in the file is never written again.
+  const text = `${log.text}${log.text === "" || log.text.endsWith("\n") ? "" : "\n"}${stringify(added, { lineWidth: 0 })}`;
+  if (!isDeepStrictEqual(parseEventLog(text, `${task.folder}/${EVENTS_FILE}`, { thresholds }), events)) {
+    throw new Error(`${task.folder}/${EVENTS_FILE} would not read back as the events it should hold`);
+  }
+  writeFileSync(join(task.dir, EVENTS_FILE), text);
+  writeFileSync(join(task.dir, STATUS_FILE), formatStatus(header));
+  for (const [name, content] of Object.entries(files)) {
+    if (RESERVED_FILES.includes(name) || name.includes("/")) throw new Error(`"${name}" is not a document of a task's folder`);
+    writeFileSync(join(task.dir, name), content);
+  }
+  if (LEFT_THE_LINE.includes(header.status)) {
+    mkdirSync(join(work, ARCHIVE), { recursive: true });
+    renameSync(task.dir, join(work, ARCHIVE, task.folder));
+  }
+  return { message: `${id} ${describe(added)}`, value: { id, events: added, header } };
 }
 
 /**

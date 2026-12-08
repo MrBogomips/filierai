@@ -72,10 +72,10 @@ events.
 | Command | Called by | Records |
 |---------|-----------|---------|
 | `init <integration branch>` | a person, once per checkout | Nothing. Creates the state branch if the project has none and the state worktree, notes the integration branch in the checkout's git configuration, validates `line.md` and `roles.md`. |
-| `enter` | a person | `task-entered`. Creates the task's folder. |
-| `declare <task> <plan file>` | supervisor, for the intake station or a later one | Stores `plan.md`; `declared`. Once the chain has started, with a floor above the threshold: `reassessment-proposed`. |
-| `propose <task> <threshold>` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
-| `confirm <task> [<threshold>]` | a person | `threshold-confirmed`, `chain-changed`. |
+| `enter --title --source --category [--depends-on <task>]` | a person | `task-entered`. Gives the task the next free ID and creates its folder, named with the ID and a slug of the title. |
+| `declare <task> <plan file>` | supervisor, for the intake station or a later one | Stores `plan.md`; `declared`, under the station of the phase that is running, or the intake station before the chain starts. Once the chain has started, with a floor above the threshold: `reassessment-proposed`. |
+| `propose <task> <threshold> [--reason]` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes; the reason is required above the floor. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
+| `confirm <task> [<threshold>] [--reason]` | a person | `threshold-confirmed`, `chain-changed`. Another threshold than the proposed one needs its reason. |
 | `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
 | `start <task> <phase>` | supervisor | `phase-started`, with the cause the tool derives from the log; before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task. |
 | `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria. |
@@ -98,16 +98,26 @@ Rules that hold for every command:
   verdict outside `review`, a merge without the gate. The rules are those of the line formats.
 - **Who answers.** `enter`, `confirm`, `answer`, `abandon` and `restart` are a person's, and so is the `area-owner`
   verdict. The person passes the role they
-  act under; the tool checks, through the role map, that the account signed in to the hosting platform holds it.
+  act under with `--role`; the tool checks, through the role map, that the account signed in to the hosting
+  platform holds it. The tool does not look into teams: a role that only a team holds is given to nobody, and
+  the refusal says so.
   A limit: the tool cannot tell a person from an agent that runs the command in that person's session, and
   records both under the person's role. The supervisor's instructions forbid it; nothing enforces it.
 - **Configuration.** The tool reads `line.md` and `roles.md` from the integration branch that `init` noted, not
   from the files of whatever branch is checked out. It fails if `integration.branch` in `line.md` names another
   branch. A task keeps the chain it got when its threshold was confirmed; a later change
   of the configuration applies to the tasks confirmed after it.
-- **Sources of the floor rules.** The floor rules need the checks map, the patterns and the decision register. A
-  rule whose source is missing or unreadable is an error: the tool never computes a floor from the rules it
-  happened to be able to match.
+- **Sources of the floor rules.** The floor rules need the checks map, the patterns and the decision register,
+  which the tool reads from the project's `filierai/` folder as the integration branch has it, with the list of
+  that branch's files. A missing folder or checks map, or a file of the folder that cannot be read, is an error:
+  the tool never computes a floor from the rules it happened to be able to match. A plan that declares a decision
+  or a pattern the folder does not have is refused.
+- **Declarations that change before the chain starts.** A new `declare` after a proposal makes the proposal
+  stale, confirmed or not, when the declarations are not the same: the supervisor runs `propose` again. The
+  confirmation follows as the first time, except that the tool confirms nothing for a task whose threshold a
+  person has confirmed once.
+- **Arguments.** Everything after a lone `--` is an argument, whatever it looks like: a file whose name starts
+  with a hyphen is passed that way.
 - **Output.** Every command prints a result for a person by default, and the same result as JSON with `--json`,
   which is what the supervisor and the hooks read.
 
