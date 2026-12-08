@@ -2,6 +2,7 @@
 // result or its refusal into output and an exit status. The commands themselves live in their own modules.
 
 import { readFileSync } from "node:fs";
+import { check, init, rebuild } from "./commands.mjs";
 
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
 
@@ -9,17 +10,19 @@ const GROUP = "line";
 const USAGE = `usage: filierai ${GROUP} <command> [--json] [arguments] [-- arguments]`;
 
 /**
- * The commands of the tool, by name. Each has a one-line `summary` and an async `run({ args, json })` that returns
- * `{ text, data }`: the text is printed for a person, the data as JSON with `--json`. A command refuses a request
+ * The commands of the tool, by name. Each has a one-line `summary` and an async `run({ args, json, cwd })` that
+ * returns `{ text, data }`: the text is printed for a person, the data as JSON with `--json`; `cwd` is the folder
+ * the tool was called in. A command refuses a request
  * by throwing an error with `expected: true`; any other error is a defect and is not caught here.
  */
-export const COMMANDS = Object.freeze({});
+export const COMMANDS = Object.freeze({ check, init, rebuild });
 
 /**
  * Runs the tool.
  *
  * @param {string[]} argv - The arguments after the executable's name.
- * @param {{ stdout: (text: string) => void, stderr: (text: string) => void }} io - Where the output goes.
+ * @param {{ stdout: (text: string) => void, stderr: (text: string) => void, cwd?: string }} io - Where the output
+ *   goes, and the folder the tool was called in when it is not the process's.
  * @param {Record<string, { summary: string, run: Function }>} [commands] - The commands to choose from.
  * @returns {Promise<number>} The exit status: 0 done, 1 the command refused, 2 the call was malformed.
  */
@@ -47,7 +50,7 @@ export async function run(argv, io, commands = COMMANDS) {
   if (!Object.hasOwn(commands, name)) return usageError(io, commands, `unknown command "${name}"`);
 
   try {
-    const result = await commands[name].run({ args, json });
+    const result = await commands[name].run({ args, json, cwd: io.cwd ?? process.cwd() });
     io.stdout(json ? `${JSON.stringify(result.data)}\n` : `${result.text}\n`);
     return EXIT.ok;
   } catch (error) {
