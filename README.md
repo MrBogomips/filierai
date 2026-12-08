@@ -34,7 +34,7 @@ Claude Code installs eng-skills from the same marketplace as a dependency.
 
 ## Documentation
 
-The documentation site, in English and Italian, will be published at <https://mrbogomips.github.io/filierai/>. It
+The documentation site, in English and Italian, is at <https://mrbogomips.github.io/filierai/>. It
 documents the latest release only.
 
 ## License
