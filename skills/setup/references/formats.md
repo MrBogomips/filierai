@@ -14,7 +14,8 @@ filierai/
   checks.md                which checks run when a change touches which paths
 ```
 
-Outside the folder FilierAI writes only a section of `AGENTS.md`, the `CODEOWNERS` lines and the CI configuration.
+Outside the folder FilierAI writes only a section of `AGENTS.md`, the `CODEOWNERS` lines, the CI configuration and
+the `pattern_refs` key of the domain plugins' tailoring files.
 Product decisions are not here: they are ADRs, written by the plugin that keeps the project's decision register.
 
 ## References
@@ -94,8 +95,9 @@ Body: the decision in two or three sentences and its reason. Budget: 15 lines.
 
 ## Pattern, `patterns/<pattern>.md`
 
-The first five fields are the suite contract's code reference, so the domain plugin that owns the pattern reads the
-file too. The file name is the pattern.
+`pattern`, `rules`, `reference`, `commit` and `variant` are the suite contract's code reference, so the domain plugin
+that owns the pattern reads the file too, through its `pattern_refs` key. The file name is the pattern, the ID of the
+plugin's pattern card. `variant` is the tailoring value of the rule's variant; leave it out when the rule has none.
 
 ```yaml
 ---
@@ -103,7 +105,6 @@ pattern: endpoint
 rules: [CA-A1]
 reference: src/LabEquipment.Api/Instruments/InstrumentsEndpoints.cs:14
 commit: 4f2a9c1
-variant: null
 area: backend
 status: confirmed        # proposed | confirmed | retired
 adr: [docs/adr/0002-minimal-api-endpoints.md]

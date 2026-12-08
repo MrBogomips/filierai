@@ -2,8 +2,7 @@
 
 FilierAI is a Claude Code plugin, in early development, for designing and maintaining the engineering harness of a
 software project: the decisions, rules, canonical references and checks that let coding agents work on the project
-safely, and the loop that improves them as the project changes. This release ships no skills yet: see
-[Status](#status).
+safely, and the loop that improves them as the project changes.
 
 FilierAI holds no engineering method of its own. Each method comes from a domain plugin of the suite:
 [eng-skills](https://github.com/MrBogomips/eng-skills) for architecture, domain design and documentation, and further plugins
@@ -12,12 +11,23 @@ contract of the suite live in [filierai-hub](https://github.com/MrBogomips/filie
 
 ## Status
 
-Early development. This release is a skeleton: the plugin manifest, its dependency on eng-skills, a copy of the
-suite taxonomy and the documentation site. It ships no skills yet.
+Early development. The first skills are in development and not released yet; with them FilierAI sets up a project and
+checks its changes:
+
+- `setup`: an interview over the suite's taxonomy that records each choice with its author, or the reason it was
+  skipped, and writes the project's `filierai/` folder (decisions, patterns, checks map, role map);
+- `close`: closes a change with the checks the folder's checks map selects and the domain plugins' reviewers, and
+  reports every deviation to the person;
+- `friction`: records an agent's departure from a pattern or a decision as commit trailers, and shows the signals;
+- `filierai project`, the command the skills rely on: it validates the folder, shows the interview's coverage,
+  selects and runs checks, reads the domain plugins' declarations and gathers frictions.
+
+The line, which moves tasks through analysis, implementation, review and merge, is in development.
 
 ## Requirements
 
 - Claude Code with plugin dependency support.
+- Node.js 24 or later, for the `filierai` command.
 - eng-skills 0.9.0 or a later 0.x release. Claude Code installs it with FilierAI and does not load FilierAI without
   it.
 

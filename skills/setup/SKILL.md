@@ -54,7 +54,8 @@ Write, from the answers:
 - a short `## FilierAI` section in `AGENTS.md`: the folder, `filierai project check`, and that an agent reads the
   decisions and patterns that concern its change before writing code.
 
-When eng-skills' tailoring has a key for the folder of pattern references, set it to `filierai/patterns`.
+Set the `pattern_refs` key of each installed domain plugin's tailoring file to `filierai/patterns`, so that the plugin
+and FilierAI read the same pattern files.
 
 ## Phase `backend-reference`: the reference feature
 
