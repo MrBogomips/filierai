@@ -117,7 +117,8 @@ last_reviewed: 2026-12-08
 ```
 
 Body, three fixed sections: `## When`, `## When not`, `## Notes`. Budget: 20 lines; what does not fit is a skill or
-an ADR. `verification` is a list, even with one entry, and is required once confirmed. A `proposed` pattern whose code does not exist yet leaves out
+an ADR. `verification` is a list, even with one entry, and is required once confirmed. `commit` is in the history of the integration
+branch: after a squash merge, point it at the squash commit. A `proposed` pattern whose code does not exist yet leaves out
 `reference` and `commit`: never point them at unrelated code.
 
 ## Interview answer, `interviews/<date>-<slug>/<node>.md`

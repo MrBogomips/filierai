@@ -14,6 +14,7 @@ import {
   OUTCOMES,
   PATTERN_STATUSES,
   PHASE_STATUSES,
+  PATTERNS_FOLDER,
   PHASES,
   REVIEWER_PREFIX,
   STRUCTURAL_CATEGORIES,
@@ -27,8 +28,11 @@ import { resolveRef } from "./refs.mjs";
  *
  * @param {import("./folder.mjs").Folder} folder - The folder.
  * @param {{ nodes: Map<string, any> }} taxonomy - The taxonomy the interview answers refer to.
- * @param {{ changedSince?: (commit: string, path: string) => boolean | null }} [git] - Tells whether a file
- *   changed since a commit; null when it cannot tell. Without it, stale references are not looked for.
+ * @param {{
+ *   changedSince?: (commit: string, path: string) => boolean | null,
+ *   reachable?: (commit: string) => boolean | null,
+ * }} [git] - Tells whether a file changed since a commit, and whether a commit is in the history of HEAD; null when
+ *   it cannot tell. Without them, pattern commits are not looked at.
  * @returns {Finding[]} The findings, errors and signals, in file order.
  */
 export function validateFolder(folder, taxonomy, git = {}) {
@@ -52,7 +56,18 @@ export function validateFolder(folder, taxonomy, git = {}) {
   for (const entry of folder.patterns) validatePattern(ctx, entry);
   for (const entry of folder.interviews) validateAnswer(ctx, entry);
   if (folder.checks) validateChecksMap(ctx, folder.checks);
+  for (const tailoring of folder.tailoring ?? []) validateTailoring(ctx, tailoring);
   return findings;
+}
+
+// A domain plugin's tailoring reads pattern references from its own folder unless it points at FilierAI's.
+function validateTailoring(ctx, { file, patternRefs }) {
+  if (patternRefs === null || patternRefs === PATTERNS_FOLDER) return;
+  ctx.findings.push({
+    level: "signal",
+    file,
+    message: `pattern_refs is ${patternRefs}, not ${PATTERNS_FOLDER}: the plugin does not read FilierAI's patterns`,
+  });
 }
 
 function validateIndex(ctx, entry) {
@@ -190,6 +205,14 @@ function staleReference(ctx, entry) {
   if (!ctx.git.changedSince || typeof reference !== "string" || !ID.commit.test(String(commit ?? ""))) return;
   const path = reference.replace(/:\d+$/, "");
   const changed = ctx.git.changedSince(String(commit), path);
+  if (changed !== null && ctx.git.reachable?.(String(commit)) === false) {
+    ctx.findings.push({
+      level: "error",
+      file: entry.file,
+      message: `commit ${commit} is not in the history of HEAD: after a squash merge, point it at the commit on the ` +
+        "integration branch",
+    });
+  }
   if (changed === null) {
     ctx.findings.push({ level: "signal", file: entry.file, message: `commit ${commit} is not in the repository` });
   } else if (changed) {

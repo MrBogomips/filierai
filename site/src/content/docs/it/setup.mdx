@@ -42,6 +42,10 @@ Il setup lavora in due fasi. Ognuna lascia qualcosa di utilizzabile e si chiude 
 
 Prima di chiederti l'approvazione, lo skill esegue `filierai project check` e ti mostra ogni artefatto con la decisione che realizza. Puoi fermarti dopo una fase, o anticipare la successiva.
 
+## <a id="headless" />Esecuzioni senza interfaccia
+
+Gli skill di setup e di chiusura funzionano anche con `claude -p`, un turno alla volta con `--resume`. Consenti il comando `filierai`, git e `python3`, che serve agli script di alcuni plugin di dominio; chiedi un comando alla volta invece di comandi concatenati; e avvia i revisori in primo piano, perché il risultato di un'esecuzione senza interfaccia contiene solo l'ultimo messaggio.
+
 ## <a id="next" />Poi
 
 - [La cartella filierai/](/filierai/it/project-folder/): il formato di ogni file.

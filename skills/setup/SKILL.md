@@ -43,6 +43,9 @@ Run `filierai project coverage` to see what is left, at the start and after each
 4. **Record every answer** as it comes, one file per node, with the author. Record only what the person said or
    confirmed: a node with no answer stays unanswered, never filled with a guess. The person may delegate a node, leave it
    open or skip it: each needs its reason. A choice outside the node's options is allowed: record it as said.
+   The two files use different words. An answer has an `outcome`: `decided`, `delegated`, `open` or `skipped`. A
+   decision it produces has a `status`: `confirmed` when the owner of the area decided, `proposed` when someone else
+   did, `open` on a conflict. `decided` is never a decision's status.
 5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
    keeps the project's decision register, and link the ADR from the answer. Without it, the answer is the record.
 6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
@@ -63,13 +66,20 @@ Write, from the answers:
   decisions and patterns that concern its change before writing code.
 
 Set the `pattern_refs` key of each installed domain plugin's tailoring file to `filierai/patterns`, so that the plugin
-and FilierAI read the same pattern files.
+and FilierAI read the same pattern files. A tailoring file a plugin writes later comes with its own default:
+`filierai project check` signals every tailoring whose `pattern_refs` names another folder, so set it then.
 
 ## Phase `backend-reference`: the reference feature
 
 For each construct of the backend's reference feature (endpoint, data access, validation, test), write a pattern
 that points at the canonical code with the commit it was read at, and the test that verifies it. Code that does not
-exist yet leaves its pattern `proposed`, without `reference`, `commit` and `verification`, and the phase open. Do not write product code here.
+exist yet leaves its pattern `proposed`, without `reference`, `commit` and `verification`, and the phase open. Do not
+write product code here.
+
+`commit` must stay in the history of the integration branch. Point it at a commit already there when the referenced
+lines are the same in it. A commit of the setup's own branch disappears when the pull request is squash merged:
+after the merge, set `commit` to the squash commit, in a follow-up change. `filierai project check` fails on a commit
+that is not in the history of HEAD.
 
 ## Closing a phase
 

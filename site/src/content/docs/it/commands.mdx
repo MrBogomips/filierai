@@ -15,7 +15,7 @@ Ogni comando accetta `--json`, che stampa lo stesso risultato in JSON, e `--root
 
 ## <a id="check" />`filierai project check`
 
-Valida la cartella `filierai/`: campi obbligatori, valori ammessi, identificativi uguali al nome del file, rimandi che si risolvono, ruoli che la mappa dei ruoli conosce. Fallisce su un errore di forma. Riporta anche segnali che non lo fanno fallire: un corpo oltre il budget, un pattern il cui file canonico è cambiato dopo il suo commit, una risposta fuori dalle opzioni del tema.
+Valida la cartella `filierai/`: campi obbligatori, valori ammessi, identificativi uguali al nome del file, rimandi che si risolvono, ruoli che la mappa dei ruoli conosce, commit dei pattern nella storia del ramo corrente. Fallisce su un errore di forma, e sul commit di un pattern che uno squash merge ha lasciato fuori dalla storia. Riporta anche segnali che non lo fanno fallire: un corpo oltre il budget, un pattern il cui file canonico è cambiato dopo il suo commit, una risposta fuori dalle opzioni del tema, un file di tailoring di un plugin di dominio il cui `pattern_refs` non indica `filierai/patterns`.
 
 ```text
 ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map

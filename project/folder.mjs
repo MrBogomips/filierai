@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readFrontMatter } from "../line/front-matter.mjs";
+import { TAILORED_PLUGINS } from "./formats.mjs";
 
 export const FOLDER = "filierai";
 
@@ -20,6 +21,7 @@ export const FOLDER = "filierai";
  *   interviews: Entry[],
  *   checks: Entry | null,
  *   roles: Set<string> | null,
+ *   tailoring: { file: string, patternRefs: string | null }[],
  *   problems: ReadProblem[],
  * }} Folder
  */
@@ -42,6 +44,7 @@ export function readFolder(root) {
     interviews: [],
     checks: null,
     roles: null,
+    tailoring: readTailoring(root),
     problems: [],
   };
   if (!folder.present) return folder;
@@ -95,4 +98,16 @@ function subfolders(folder) {
     .sort()
     .map((name) => join(folder, name))
     .filter(isDirectory);
+}
+
+// The `pattern_refs` key of each tailoring file of the suite's domain plugins, `.<plugin>/<skill>.md`; null when the
+// file has no such key. The key is one line of the file's configuration block.
+function readTailoring(root) {
+  return TAILORED_PLUGINS.flatMap((plugin) =>
+    markdownFiles(join(root, `.${plugin}`)).map((path) => {
+      const match = readFileSync(path, "utf8").match(/^\s*pattern_refs:\s*(.+?)\s*$/m);
+      const value = match ? match[1].replace(/^["']|["']$/g, "").replace(/\/$/, "") : null;
+      return { file: relative(root, path), patternRefs: value };
+    }),
+  );
 }
