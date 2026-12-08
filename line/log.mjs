@@ -5,7 +5,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 
-const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
+export const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
 
 /**
  * Replays a log from its first event.
@@ -57,8 +57,14 @@ function initialState() {
     phase: null,
     round: 1,
     steps: new Map(), // phase -> pending | active | passed | failed | skipped
-    lastEnded: null, // { phase, outcome, rejected }: rejected when a person rejected an approval in the phase
-    rejected: false, // a person rejected an approval in the running phase
+    // { phase, outcome, rejected }: rejected is what a person rejected when that ended the phase, the subject of
+    // the request or "raise"; false when the phase ended for another reason. The tool ends such a phase itself,
+    // right after the answer.
+    lastEnded: null,
+    atWork: false, // from the start of an implementation until the review after it has passed
+    phaseApproved: false, // a person approved the running phase
+    reworks: 0, // phases started with the cause rework
+    conflicts: 0, // phases started with the cause merge-conflict
     approvalOpen: null, // the subject
     blocked: null, // the ids that hold the task
     suspended: new Map(), // divergence -> scope
@@ -79,7 +85,7 @@ const isDone = (state, phase) => ["passed", "skipped"].includes(step(state, phas
 const rank = (thresholds, name) => (thresholds ? thresholds.indexOf(name) : -1);
 
 /** The first phase of the chain that still has to run, when every phase before it is done. */
-function nextInChain(state) {
+export function nextInChain(state) {
   return state.chain.find((phase) => !isDone(state, phase)) ?? null;
 }
 
@@ -217,10 +223,10 @@ function phaseStarted(state, event) {
   const failed = state.lastEnded?.outcome === "failed" ? state.lastEnded.phase : null;
   const allowed = {
     chain: failed === null && phase === nextInChain(state),
-    rework: phase === "implementation" && ["implementation", "review", "human-review"].includes(failed),
+    rework: phase === "implementation" && (["review", "human-review"].includes(failed) || (failed === "implementation" && Boolean(state.lastEnded.rejected))),
     "merge-conflict": phase === "implementation" && failed === "merge",
-    "rejected-approval": phase === failed && state.lastEnded.rejected,
-    "spec-change": phase === "specification" && failed === "implementation",
+    "rejected-approval": phase === failed && state.lastEnded.rejected === "phase",
+    "spec-change": phase === "specification" && failed === "implementation" && !state.lastEnded.rejected,
     person: true,
   };
   if (!allowed[cause]) problems.push(`cannot start ${phase} with the cause ${cause} here`);
@@ -291,7 +297,10 @@ const APPLY = {
     state.phase = event.phase;
     state.round = event.round ?? state.round;
     state.chainStarted = true;
-    state.rejected = false;
+    state.phaseApproved = false;
+    if (event.phase === "implementation") state.atWork = true;
+    if (event.data.cause === "rework") state.reworks += 1;
+    if (event.data.cause === "merge-conflict") state.conflicts += 1;
     state.escalated = false;
     state.exitGatePassed = false;
     state.mergeQueued = false;
@@ -307,7 +316,10 @@ const APPLY = {
     state.steps.set(event.phase, event.outcome);
     if (event.outcome === "skipped") return;
     state.phase = null;
-    state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: state.rejected };
+    state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: event.actor === "tool" && rejectionBefore(state) };
+    // A chain without a review gives the place back when its implementation has passed.
+    const releases = state.chain.includes("review") ? "review" : "implementation";
+    if (event.phase === releases && event.outcome === "passed") state.atWork = false;
   },
   "gate-checked"(state, event) {
     if (event.actor !== "tool") return;
@@ -319,7 +331,7 @@ const APPLY = {
   "approval-requested": (state, event) => (state.approvalOpen = event.data.subject),
   approval(state, event) {
     state.approvalOpen = null;
-    if (event.outcome === "rejected") state.rejected = true;
+    if (event.outcome !== "rejected" && event.data.subject === "phase") state.phaseApproved = true;
   },
   blocked: (state, event) => (state.blocked = [...event.data.by]),
   unblocked: (state) => (state.blocked = null),
@@ -335,7 +347,16 @@ const APPLY = {
   abandoned: (state) => (state.abandoned = true),
 };
 
+/** What a person rejected in the event just before this one, or false: a rejection ends a phase only from there. */
+function rejectionBefore(state) {
+  const before = state.recent.at(-1);
+  if (before?.outcome !== "rejected") return false;
+  if (before.type === "approval") return before.subject;
+  return before.type === "threshold-reassessed" ? "raise" : false;
+}
+
 function apply(state, event) {
   APPLY[event.type]?.(state, event);
-  state.recent = [state.recent.at(-1), { type: event.type, phase: event.phase, outcome: event.outcome }].filter(Boolean);
+  const last = { type: event.type, phase: event.phase, outcome: event.outcome, subject: event.data?.subject };
+  state.recent = [state.recent.at(-1), last].filter(Boolean);
 }

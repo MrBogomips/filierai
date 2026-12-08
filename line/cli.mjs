@@ -2,6 +2,7 @@
 // result or its refusal into output and an exit status. The commands themselves live in their own modules.
 
 import { readFileSync } from "node:fs";
+import { abandon, answer, end, next, request, restart, start, store } from "./commands-chain.mjs";
 import { confirm, declare, enter, propose } from "./commands-intake.mjs";
 import { check, init, rebuild } from "./commands.mjs";
 import { github } from "./platform.mjs";
@@ -17,7 +18,23 @@ const USAGE = `usage: filierai ${GROUP} <command> [--json] [arguments] [-- argum
  * the tool was called in. A command refuses a request
  * by throwing an error with `expected: true`; any other error is a defect and is not caught here.
  */
-export const COMMANDS = Object.freeze({ check, confirm, declare, enter, init, propose, rebuild });
+export const COMMANDS = Object.freeze({
+  abandon,
+  answer,
+  check,
+  confirm,
+  declare,
+  end,
+  enter,
+  init,
+  next,
+  propose,
+  rebuild,
+  request,
+  restart,
+  start,
+  store,
+});
 
 /**
  * Runs the tool.

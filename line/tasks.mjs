@@ -57,8 +57,9 @@ export function findTask(work, id) {
  *
  * @param {object} line - The line, from `openLine`.
  * @param {string} id - The task's ID.
- * @param {object[] | ((state: object, task: object) => object[])} drafts - The events without `seq` and `at`,
- *   which the tool gives them; or a function that decides them from the task's state, read under the lock.
+ * @param {object[] | ((state: object, task: object, work: string) => object[])} drafts - The events without `seq`
+ *   and `at`, which the tool gives them; or a function that decides them from the task's state, read under the
+ *   lock. No event means no commit.
  * @param {{ now?: () => Date, folder?: string, files?: Record<string, string> }} [options] - `now`: the clock.
  *   `folder`: the name of the folder to create, for the events that enter a new task. `files`: documents to store
  *   in the task's folder in the same commit, by name.
@@ -129,8 +130,11 @@ function append(line, work, task, drafts, { now = () => new Date(), files = {} }
   if (before.problems.length > 0) {
     throw new Refusal(`the log of ${id} holds what its rules do not allow: run filierai line check`);
   }
-  const wanted = typeof drafts === "function" ? drafts(before.state, task) : drafts;
-  if (wanted.length === 0) throw new Error("a change of state needs at least one event");
+  const wanted = typeof drafts === "function" ? drafts(before.state, task, work) : drafts;
+  // A command that finds nothing to record, such as a task that is still blocked, changes nothing.
+  if (wanted.length === 0) {
+    return { message: "", value: { id, events: [], header: projectHeader(task.folder, log.events, { thresholds }).header } };
+  }
 
   const at = now().toISOString().replace(/\.\d{3}Z$/, "Z");
   const events = [...log.events];
@@ -163,6 +167,51 @@ function append(line, work, task, drafts, { now = () => new Date(), files = {} }
     renameSync(task.dir, join(work, ARCHIVE, task.folder));
   }
   return { message: `${id} ${describe(added)}`, value: { id, events: added, header } };
+}
+
+/**
+ * Stores a document in a task's folder, as one commit with no event.
+ *
+ * @param {object} line - The line, from `openLine`.
+ * @param {string} id - The task's ID.
+ * @param {string} name - The document's name in the folder, such as `spec.md`.
+ * @param {string} content - Its content, already validated.
+ * @param {(state: object) => void} [check] - Throws a refusal when the task's state does not allow the document.
+ * @returns {{ commit: string | null, notes: string[] }} `commit` is null when the folder already held that content.
+ */
+export function storeDocument(line, id, name, content, check = () => {}) {
+  if (RESERVED_FILES.includes(name) || name.includes("/")) throw new Error(`"${name}" is not a document of a task's folder`);
+  const written = writeState(line, (work) => {
+    const task = findTask(work, id);
+    if (task.archived) throw new Refusal(`the task ${id} has left the line`);
+    check(readTask(line, id, work).state);
+    writeFileSync(join(task.dir, name), content);
+    return { message: `${id} ${name} stored` };
+  });
+  return { commit: written.commit, notes: written.notes };
+}
+
+/**
+ * Reads a task: its folder, its events, the state they replay to and its header. It writes nothing.
+ *
+ * @param {object} line - The line, from `openLine`.
+ * @param {string} id - The task's ID.
+ * @param {string} [work] - The folder of the tasks, when it is not the line's.
+ * @returns {{ task: object, events: object[], state: object, header: object, problems: string[] }}
+ */
+export function readTask(line, id, work = line.work) {
+  const thresholds = line.config.thresholds;
+  const task = findTask(work, id);
+  const { events } = readLog(task, thresholds);
+  const { state, problems } = replay(events, { thresholds });
+  return { task, events, state, header: projectHeader(task.folder, events, { thresholds }).header, problems };
+}
+
+/** Reads every task that is on the line, as `readTask` does. */
+export function readTasksOnLine(line, work = line.work) {
+  return listTasks(work)
+    .filter((task) => !task.archived)
+    .map((task) => readTask(line, task.id, work));
 }
 
 /**

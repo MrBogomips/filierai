@@ -77,17 +77,17 @@ events.
 | `propose <task> <threshold> [--reason]` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes; the reason is required above the floor. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
 | `confirm <task> [<threshold>] [--reason]` | a person | `threshold-confirmed`, `chain-changed`. Another threshold than the proposed one needs its reason. |
 | `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
-| `start <task> <phase>` | supervisor | `phase-started`, with the cause the tool derives from the log; before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task. |
-| `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria. |
+| `start <task> [<phase>]` | supervisor | `phase-started`, with the phase, the cause and the round the tool derives from the log; a phase that is named must be that one. Before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task; a task that is still held by the same thing records nothing. |
+| `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria, as a commit with no event, while the task is in `specification`. The phase does not end without it. |
 | `gate <task> <gate>` | hook, or the tool itself | `gate-checked`. |
 | `end <task> <phase>` | supervisor | `phase-ended`. For `implementation` it first runs the gate and matches the floor rules against the diff; an undeclared diff is recorded with `undeclared-diff` and `reassessment-proposed`, or `approval-requested` for the declarations, and the phase stays open until the person answers. With `--spec-change`, `implementation` ends `failed` and `specification` is next. After a failure past a limit: `escalated`. |
 | `checks <task>` | supervisor | Runs the checks the map selects for the diff; the `review-verdict` of the `checks` reviewer. |
 | `verdict <task> <verdict file>` | supervisor, for a reviewer; a person, for `area-owner` | Stores the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`, and `escalated` when a failure is past `max_reworks`. |
-| `request <task> <subject>` | supervisor | `approval-requested`. |
-| `answer <task> <subject>` | a person | `approval`; after it, `declared` for approved declarations. For a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. An answer about an undeclared diff also ends `implementation`: `passed` when approved, `failed` when rejected. |
+| `request <task> phase` | supervisor | `approval-requested` for the running phase. |
+| `answer <task> <subject> --approve\|--reject [--reason]` | a person | For `phase`: `approval`; a rejection, which gives its reason, also ends the phase `failed`, and escalates the task when it is past `max_reworks`. For `raise`, a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. For approved `declarations`: `approval`, then `declared`. An answer about an undeclared diff also ends `implementation`: `passed` when approved, `failed` when rejected. |
 | `merge <task>` | supervisor, after `start` of the `merge` phase; run again until the task leaves the phase | The merge queue, below: `approval-requested` and `approval` where the treatment asks for a pull request; `merge-queued`, `gate-checked`; then `merged`, `phase-ended` and `closed`, or `merge-conflict`, `phase-ended` and, at the second conflict, `escalated`. |
-| `abandon <task>` | a person | `abandoned`. |
-| `restart <task> <phase>` | a person, on an escalated task | `phase-started` with `cause: person`. |
+| `abandon <task> --reason` | a person | `abandoned`. The folder moves to the archive. |
+| `restart <task> <phase> --reason [--new-round]` | a person, on an escalated task | `phase-started` with `cause: person`, in the current round or in a new one. |
 | `board`, `show <task>` | anyone | Nothing. |
 | `check` | anyone, and the project's FilierAI check | Nothing. Validates the configuration, the role map and every task's log and header. |
 | `rebuild <task>` | a person | Rewrites the header from the log, as one commit. |
@@ -171,14 +171,26 @@ same.
    It runs or collects each proof and returns one verdict per criterion with its evidence. The `domain` reviewers
    are those the checks map selects for the diff; when it selects none, the tool records that verdict as `passed`
    with the reason. A failed review starts a new round, up to `max_reworks`.
-7. **Review by a person**, where the chain has it: the person reads the pull request and answers through the
-   tool.
+7. **Review by a person**, where the chain has it: the supervisor starts the phase and runs `request`; the
+   person reads the pull request and answers through the tool. The phase never ends without that answer,
+   whatever the treatment's `approvals` list. A rejection is a rework.
 8. **Merge.** The merge queue, below. When the change is on the integration branch the task is closed and its
    folder archived.
 
-With `max_parallel: 1`, a task whose next phase is `implementation` while another task is in `implementation` or
-`review` gets a `blocked` event with `cause: capacity`, and starts when the other leaves `review`. Tasks in
-intake, in the phases before implementation, waiting for a person or in the merge queue do not count.
+With `max_parallel: 1`, a task whose next phase is `implementation` while another task holds the place gets a
+`blocked` event with `cause: capacity`. A task holds the place from its first `implementation` until its `review`
+has passed, reworks and a specification written again included, or until it leaves the line; where the chain has
+no `review`, until its `implementation` has passed. A task that goes back to `implementation` after its review,
+from a rejected review by a person or a merge conflict, holds it again. Tasks in intake, in the phases
+before their first implementation, or in the merge queue do not count.
+
+After a failure the tool derives where the task goes: a failed `review` or `human-review` is a rework; a failed
+`merge` goes back to `implementation` as a merge conflict; a phase whose approval was rejected starts again in
+the same round; an `implementation` that failed after a person rejected what it asked is a rework, and one the
+supervisor ended with `--spec-change` goes back to `specification`.
+
+A task that is escalated, or waits for a person's answer, starts nothing and records no hold. A task that depends
+on an abandoned task does not start: a person abandons it too, or enters it again without that dependency.
 
 ## Gates and hooks
 

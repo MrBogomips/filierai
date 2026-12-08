@@ -431,6 +431,7 @@ describe("holds", () => {
     escalated.start("implementation", "rework");
     assert.deepEqual(problemsOf(escalated.events), [
       "event 11 (phase-started) starts a phase while the task is escalated: only a person restarts it",
+      "event 11 (phase-started) cannot start implementation with the cause rework here",
     ]);
   });
 
