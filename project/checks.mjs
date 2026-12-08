@@ -48,6 +48,44 @@ export function selectChecks(map, paths, decisions) {
 }
 
 /**
+ * Compares the checks map of a change with the one at its base. A change may add checks, never remove or rewrite
+ * them, and a command it wrote is not run unread: the effective map keeps the base's version of every check, adds
+ * the new ones, and names the checks the change added, rewrote or removed.
+ *
+ * @param {Record<string, any> | null} base - The map at the base, or null when the base has none.
+ * @param {Record<string, any>} change - The map in the change.
+ * @returns {{ map: Record<string, any>, trusted: string[], added: string[], changed: string[], removed: string[] }}
+ *   The effective map, the IDs of the checks from the base, and the differences.
+ */
+export function compareMaps(base, change) {
+  const changeChecks = change.checks ?? [];
+  if (!base) {
+    return { map: change, trusted: [], added: changeChecks.map((c) => c.id), changed: [], removed: [] };
+  }
+  const baseChecks = base.checks ?? [];
+  const byId = new Map(changeChecks.map((check) => [check.id, check]));
+  const baseIds = new Set(baseChecks.map((check) => check.id));
+  const newChecks = changeChecks.filter((check) => !baseIds.has(check.id));
+  const baseCategories = new Set((base.structural ?? []).map((area) => area.category));
+  return {
+    map: {
+      ...change,
+      checks: [...baseChecks, ...newChecks],
+      structural: [
+        ...(base.structural ?? []),
+        ...(change.structural ?? []).filter((area) => !baseCategories.has(area.category)),
+      ],
+    },
+    trusted: baseChecks.map((check) => check.id),
+    added: newChecks.map((check) => check.id),
+    changed: baseChecks
+      .filter((check) => byId.has(check.id) && JSON.stringify(byId.get(check.id)) !== JSON.stringify(check))
+      .map((check) => check.id),
+    removed: baseChecks.filter((check) => !byId.has(check.id)).map((check) => check.id),
+  };
+}
+
+/**
  * Runs the selected computational checks, one after the other, from the project root.
  *
  * @param {{ id: string, runs: string }[]} checks - The checks.

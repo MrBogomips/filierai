@@ -11,7 +11,9 @@ check that did not run as passed. You may add checks to the change, never remove
 1. **Base.** Use the base the person names, or the project's integration branch.
 2. **Folder.** Run `filierai project check`. Its errors are deviations of the change.
 3. **Checks.** Run `filierai project checks --base <base> --run --json`. Keep each result as reported: `passed`,
-   `failed` or `not-run`.
+   `failed` or `not-run`. The command reads the checks map at the base: a check the change rewrote or removed runs
+   in the base's version and is a deviation; a check the change added is `not-run` until the person has read its
+   command and agrees to run it.
 4. **Reviewers.** For each reviewer the command lists, start that agent read-only, in its own context. Give it the
    changed paths, the decisions the check names, the project's ADR folder and the plugin's tailoring file. Do not
    give it your own judgement of the change. Keep its findings as it reports them.

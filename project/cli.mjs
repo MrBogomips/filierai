@@ -4,8 +4,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { runChecks, selectChecks } from "./checks.mjs";
-import { readFolder } from "./folder.mjs";
+import { readFrontMatter } from "../line/front-matter.mjs";
+import { compareMaps, runChecks, selectChecks } from "./checks.mjs";
+import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
 import { listInstalled, readDeclarations } from "./plugins.mjs";
 import { coverage, readTaxonomy } from "./taxonomy.mjs";
@@ -131,11 +132,22 @@ async function commandCoverage({ root }) {
 async function commandChecks({ root, base, run: execute }) {
   const folder = readFolder(root);
   if (!folder.checks) throw refuse("the project has no filierai/checks.md");
-  const paths = changedPaths(root, base ?? "HEAD");
-  const selection = selectChecks(folder.checks.header, paths, folder.decisions.map((entry) => entry.header));
-  const results = execute ? runChecks(selection.computational, root) : [];
-  const failed = results.some((result) => result.outcome !== "passed");
-  const lines = [`${paths.length} paths changed since ${base ?? "HEAD"}.`];
+  const since = base ?? "HEAD";
+  const paths = changedPaths(root, since);
+  const compared = compareMaps(baseChecksMap(root, since), folder.checks.header);
+  const selection = selectChecks(compared.map, paths, folder.decisions.map((entry) => entry.header));
+  const trusted = selection.computational.filter((check) => compared.trusted.includes(check.id));
+  const ran = execute ? runChecks(trusted, root) : [];
+  const unread = execute
+    ? selection.computational
+        .filter((check) => !compared.trusted.includes(check.id))
+        .map((check) => ({ id: check.id, runs: check.runs, outcome: "not-run", status: null,
+          output: "added by the change: run it after a person has read it" }))
+    : [];
+  const results = [...ran, ...unread];
+  const deviation = compared.changed.length + compared.removed.length > 0;
+  const failed = deviation || results.some((result) => result.outcome !== "passed");
+  const lines = [`${paths.length} paths changed since ${since}.`];
   for (const check of selection.computational) {
     const result = results.find((item) => item.id === check.id);
     lines.push(`${(result?.outcome ?? "selected").toUpperCase().padEnd(8)} ${check.id}: ${check.runs}`);
@@ -145,9 +157,26 @@ async function commandChecks({ root, base, run: execute }) {
     const covered = area.decisions.length ? `covered by ${area.decisions.join(", ")}` : "no decision covers it";
     lines.push(`STRUCTURAL ${area.category}: ${area.paths.length} paths, ${covered}`);
   }
+  for (const id of compared.added) lines.push(`ADDED ${id}: the change adds this check`);
+  for (const id of compared.changed) lines.push(`CHANGED ${id}: the change rewrites this check; the base's version ran`);
+  for (const id of compared.removed) lines.push(`REMOVED ${id}: the change removes this check; the base's version ran`);
   if (selection.computational.length + selection.reviewers.length === 0) lines.push("No check selected.");
-  const data = { base: base ?? "HEAD", paths, ...selection, results };
+  const { added, changed, removed } = compared;
+  const data = { base: since, paths, ...selection, results, added, changed, removed };
   return { text: lines.join("\n"), data, failed };
+}
+
+// The checks map at the merge base of the change, or null when the base has none.
+function baseChecksMap(root, base) {
+  const rev = git(root, ["merge-base", base, "HEAD"]).trim();
+  const shown = spawnSync("git", ["show", `${rev}:./${FOLDER}/checks.md`], { cwd: root, encoding: "utf8" });
+  if (shown.status !== 0) return null;
+  try {
+    return readFrontMatter(shown.stdout).header;
+  } catch (error) {
+    if (!error?.expected) throw error;
+    return null;
+  }
 }
 
 async function commandPlugins({ from }) {
@@ -190,9 +219,10 @@ async function commandFrictions({ root, range, messageFile }) {
   return { text: lines.join("\n"), data: result, failed: false };
 }
 
-// The paths a change touches: committed since the merge base with `base`, uncommitted, and untracked.
+// The paths a change touches, from the project root: committed since the merge base with `base`, uncommitted, and
+// untracked.
 function changedPaths(root, base) {
-  const diff = git(root, ["diff", "--name-only", "--merge-base", base]);
+  const diff = git(root, ["diff", "--name-only", "--relative", "--merge-base", base]);
   const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]);
   return [...new Set([...lines(diff), ...lines(untracked)])].sort();
 }

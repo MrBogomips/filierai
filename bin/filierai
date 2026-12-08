@@ -20,7 +20,7 @@ if (process.argv[2] === "--help") {
 }
 
 // An unknown group goes to the line's entry, which reports the usage error.
-import(GROUPS[process.argv[2]] ?? GROUPS.line)
+import(Object.hasOwn(GROUPS, process.argv[2]) ? GROUPS[process.argv[2]] : GROUPS.line)
   .then(({ run }) => run(process.argv.slice(2), io))
   .then((status) => {
     process.exitCode = status;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { runChecks, selectChecks } from "./checks.mjs";
+import { compareMaps, runChecks, selectChecks } from "./checks.mjs";
 
 const MAP = {
   checks: [
@@ -73,5 +73,34 @@ describe("running checks", () => {
     const [result] = runChecks([{ id: "c-pwd", runs: "pwd" }], "/");
     assert.equal(result.outcome, "passed");
     assert.equal(result.output.trim(), "/");
+  });
+});
+
+describe("comparing the checks map with the base", () => {
+  const change = {
+    checks: [
+      { ...MAP.checks[0], runs: "true" },
+      MAP.checks[2],
+      { id: "c-new", when_touching: ["src/**"], runs: "new-check", type: "computational" },
+    ],
+    structural: [...MAP.structural, { category: "public-contracts", when_touching: ["api/**"] }],
+  };
+
+  it("keeps the base's checks, adds the new ones and reports what changed", () => {
+    const result = compareMaps(MAP, change);
+    assert.deepEqual(result.changed, ["c-build-test"]);
+    assert.deepEqual(result.removed, ["c-docs"]);
+    assert.deepEqual(result.added, ["c-new"]);
+    assert.equal(result.map.checks.find((c) => c.id === "c-build-test").runs, "./check.sh");
+    assert.ok(result.map.checks.some((c) => c.id === "c-docs"));
+    assert.deepEqual(result.trusted, ["c-build-test", "c-docs", "c-review-architecture"]);
+    assert.deepEqual(result.map.structural.map((a) => a.category), ["data-schema", "public-contracts"]);
+  });
+
+  it("trusts nothing when the base has no checks map", () => {
+    const result = compareMaps(null, MAP);
+    assert.deepEqual(result.trusted, []);
+    assert.deepEqual(result.added, ["c-build-test", "c-docs", "c-review-architecture"]);
+    assert.equal(result.map, MAP);
   });
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { EXIT, run } from "./cli.mjs";
@@ -105,6 +106,53 @@ describe("checks", () => {
       assert.equal(JSON.parse(result.out).results[0].outcome, "failed");
     },
   ));
+});
+
+describe("checks against the base", () => {
+  it("runs the base's command, not the one the change wrote, and reports the change", withProject({}, async ({ root, write }) => {
+    git(root, "init", "-q");
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "start");
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace('runs: "exit 0"', 'runs: "exit 9"'));
+    write("src/Api/InstrumentsEndpoints.cs", "changed\n");
+    const result = await runIn(["project", "checks", "--run", "--json", "--root", root]);
+    const data = JSON.parse(result.out);
+    assert.equal(data.results[0].outcome, "passed");
+    assert.deepEqual(data.changed, ["c-build-test"]);
+    assert.equal(result.status, EXIT.failed);
+  }));
+
+  it("does not run a check the change adds", withProject({}, async ({ root, write }) => {
+    git(root, "init", "-q");
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "start");
+    const added = '  - id: c-added\n    when_touching: ["src/**"]\n    runs: "exit 0"\n    type: computational\n';
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace("structural:", `${added}structural:`));
+    write("src/Api/InstrumentsEndpoints.cs", "changed\n");
+    const result = await runIn(["project", "checks", "--run", "--root", root]);
+    assert.match(result.out, /NOT-RUN\s+c-added/);
+    assert.match(result.out, /ADDED c-added/);
+    assert.equal(result.status, EXIT.failed);
+  }));
+
+  it("matches paths from the project root when the project is a subfolder", withProject({}, async ({ root }) => {
+    const outer = mkdtempSync(join(tmpdir(), "filierai-outer-"));
+    try {
+      const app = join(outer, "app");
+      cpSync(root, app, { recursive: true });
+      git(outer, "init", "-q");
+      git(outer, "add", ".");
+      git(outer, "commit", "-q", "-m", "start");
+      writeFileSync(join(app, "src/Api/InstrumentsEndpoints.cs"), "changed\n");
+      writeFileSync(join(app, "src/Api/New.cs"), "new\n");
+      const result = await runIn(["project", "checks", "--json", "--root", app]);
+      const data = JSON.parse(result.out);
+      assert.deepEqual(data.paths, ["src/Api/InstrumentsEndpoints.cs", "src/Api/New.cs"]);
+      assert.equal(data.computational[0].id, "c-build-test");
+    } finally {
+      rmSync(outer, { recursive: true, force: true });
+    }
+  }));
 });
 
 describe("plugins", () => {
