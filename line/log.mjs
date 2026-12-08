@@ -53,7 +53,8 @@ function initialState() {
     phase: null,
     round: 1,
     steps: new Map(), // phase -> pending | active | passed | failed | skipped
-    lastEnded: null, // { phase, outcome }
+    lastEnded: null, // { phase, outcome, rejected }: rejected when a person rejected an approval in the phase
+    rejected: false, // a person rejected an approval in the running phase
     approvalOpen: null, // the subject
     blocked: null, // the ids that hold the task
     suspended: new Map(), // divergence -> scope
@@ -78,6 +79,8 @@ function nextInChain(state) {
   return state.chain.find((phase) => !isDone(state, phase)) ?? null;
 }
 
+const AFTER_MERGE = "comes after the change was merged";
+
 const RULES = {
   "threshold-proposed"(state) {
     if (state.declares === null) return ["comes before any declared event"];
@@ -98,6 +101,8 @@ const RULES = {
 
   "chain-changed"(state, event) {
     if (state.confirmed === null) return ["sets a chain before the threshold is confirmed"];
+    // Before the chain starts nothing has run, and the chain is simply that of the confirmed threshold.
+    if (!state.chainStarted) return [];
     const removed = state.chain.filter((phase) => !event.data.chain.includes(phase));
     return removed.length > 0 ? [`removes ${removed.join(", ")} from the chain: a phase that will not run is skipped`] : [];
   },
@@ -160,13 +165,18 @@ const RULES = {
   },
 
   "merge-queued"(state) {
+    if (state.merged) return [AFTER_MERGE];
     if (state.phase !== "merge") return ["queues a merge outside the merge phase"];
     return state.approvalOpen ? ["queues a merge while a request waits for its answer"] : [];
   },
 
-  "merge-conflict": (state) => (state.phase === "merge" && state.mergeQueued ? [] : ["reports a conflict of a merge that is not queued"]),
+  "merge-conflict"(state) {
+    if (state.merged) return [AFTER_MERGE];
+    return state.phase === "merge" && state.mergeQueued ? [] : ["reports a conflict of a merge that is not queued"];
+  },
 
   merged(state) {
+    if (state.merged) return [AFTER_MERGE];
     if (state.phase !== "merge" || !state.mergeQueued) return ["merges a task that is not queued"];
     return state.mergeGatePassed ? [] : ["merges without a passed merge-queue gate of the tool after the task was queued"];
   },
@@ -198,10 +208,10 @@ function phaseStarted(state, event) {
 
   const failed = state.lastEnded?.outcome === "failed" ? state.lastEnded.phase : null;
   const allowed = {
-    chain: phase === nextInChain(state),
+    chain: failed === null && phase === nextInChain(state),
     rework: phase === "implementation" && ["implementation", "review", "human-review"].includes(failed),
     "merge-conflict": phase === "implementation" && failed === "merge",
-    "rejected-approval": phase === failed,
+    "rejected-approval": phase === failed && state.lastEnded.rejected,
     "spec-change": phase === "specification" && failed === "implementation",
     person: true,
   };
@@ -224,7 +234,10 @@ function phaseEnded(state, event) {
   const problems = [];
   if (state.approvalOpen) problems.push("ends a phase while a request waits for its answer");
   if (state.reassessmentOpen) problems.push("ends a phase while a proposed raise waits for its answer");
-  if (outcome !== "passed") return problems;
+  if (outcome !== "passed") {
+    if (phase === "merge" && state.merged) problems.push("fails merge after the change was merged");
+    return problems;
+  }
 
   if (phase === "implementation" && !state.exitGatePassed) {
     problems.push("passes implementation without a passed implementation-exit gate of the tool in the round");
@@ -239,10 +252,11 @@ function phaseEnded(state, event) {
 }
 
 const APPLY = {
-  "task-entered": (state, event) => (state.entered = event.data),
-  declared: (state, event) => (state.declares = { changes_line: false, ...event.data }),
+  // The state holds copies: whoever changes it does not change the events.
+  "task-entered": (state, event) => (state.entered = structuredClone(event.data)),
+  declared: (state, event) => (state.declares = { changes_line: false, ...structuredClone(event.data) }),
   "threshold-proposed"(state, event) {
-    state.proposal = { ...event.data, reason: event.reason ?? null };
+    state.proposal = { ...structuredClone(event.data), reason: event.reason ?? null };
     state.proposalOpen = true;
   },
   "threshold-confirmed"(state, event) {
@@ -256,11 +270,12 @@ const APPLY = {
     state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };
     state.reassessments += 1;
   },
-  "chain-changed": (state, event) => (state.chain = event.data.chain),
+  "chain-changed": (state, event) => (state.chain = [...event.data.chain]),
   "phase-started"(state, event) {
     state.phase = event.phase;
     state.round = event.round ?? state.round;
     state.chainStarted = true;
+    state.rejected = false;
     state.escalated = false;
     state.exitGatePassed = false;
     state.mergeQueued = false;
@@ -276,7 +291,7 @@ const APPLY = {
     state.steps.set(event.phase, event.outcome);
     if (event.outcome === "skipped") return;
     state.phase = null;
-    state.lastEnded = { phase: event.phase, outcome: event.outcome };
+    state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: state.rejected };
   },
   "gate-checked"(state, event) {
     if (event.actor !== "tool") return;
@@ -286,8 +301,11 @@ const APPLY = {
   },
   "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),
   "approval-requested": (state, event) => (state.approvalOpen = event.data.subject),
-  approval: (state) => (state.approvalOpen = null),
-  blocked: (state, event) => (state.blocked = event.data.by),
+  approval(state, event) {
+    state.approvalOpen = null;
+    if (event.outcome === "rejected") state.rejected = true;
+  },
+  blocked: (state, event) => (state.blocked = [...event.data.by]),
   unblocked: (state) => (state.blocked = null),
   suspended: (state, event) => state.suspended.set(event.data.divergence, event.data.scope),
   resumed: (state, event) => state.suspended.delete(event.data.divergence),

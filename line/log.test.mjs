@@ -90,6 +90,16 @@ describe("intake", () => {
     ]);
   });
 
+  it("sets a shorter chain when the declarations change before the chain starts", () => {
+    const log = intake(logBuilder(), { threshold: "high", by: PERSON, chain: ["analysis", ...LOW_CHAIN] });
+    log.add("declared", { actor: "agent:intake", data: { decisions: [], canonical: [], paths: ["docs/**"], size: 5 } });
+    log.add("threshold-proposed", { actor: "agent:intake", data: { floor: "low", rules: [], proposed: "low" } });
+    log.add("threshold-confirmed", { outcome: "approved", data: { threshold: "low" } });
+    log.add("chain-changed", { reason: "treatment of threshold low", data: { chain: LOW_CHAIN } });
+    log.start("specification");
+    assert.deepEqual(problemsOf(log.events), []);
+  });
+
   it("never removes a phase from the chain", () => {
     const log = specified();
     log.add("chain-changed", { reason: "shorter", data: { chain: ["implementation", "merge"] } });
@@ -173,6 +183,22 @@ describe("phases", () => {
     conflict.start("implementation", "merge-conflict");
     assert.deepEqual(problemsOf(conflict.events), []);
     assert.equal(replay(conflict.events).state.round, 2);
+  });
+
+  it("does not restart a failed phase as if the chain went on", () => {
+    const log = specified();
+    log.start("implementation");
+    log.end("implementation", "failed");
+    log.start("implementation");
+    assert.deepEqual(problemsOf(log.events), ["event 10 (phase-started) cannot start implementation with the cause chain here"]);
+  });
+
+  it("restarts with the cause rejected-approval only after a rejected approval", () => {
+    const log = specified();
+    implement(log);
+    review(log, "failed");
+    log.start("review", "rejected-approval");
+    assert.deepEqual(problemsOf(log.events), ["event 15 (phase-started) cannot start review with the cause rejected-approval here"]);
   });
 
   it("restarts a phase after a rejected approval in the same round", () => {
@@ -310,6 +336,22 @@ describe("merge", () => {
     ]);
   });
 
+  it("accepts nothing but the end of the phase after the change is merged", () => {
+    const log = queued();
+    log.add("gate-checked", { phase: "merge", outcome: "passed", data: { gate: "merge-queue", attempt: 1 } });
+    log.add("merged", { phase: "merge", data: { commit: "3f2a9c1" } });
+    log.add("merged", { phase: "merge", data: { commit: "3f2a9c1" } });
+    log.add("merge-conflict", { phase: "merge", reason: "late" });
+    log.add("merge-queued", { phase: "merge" });
+    log.end("merge", "failed");
+    assert.deepEqual(problemsOf(log.events), [
+      "event 19 (merged) comes after the change was merged",
+      "event 20 (merge-conflict) comes after the change was merged",
+      "event 21 (merge-queued) comes after the change was merged",
+      "event 22 (phase-ended) fails merge after the change was merged",
+    ]);
+  });
+
   it("does not pass the merge phase before the change is merged", () => {
     const log = queued();
     log.end("merge");
@@ -368,6 +410,19 @@ describe("holds", () => {
       "event 6 (unblocked) unblocks a task that is not blocked",
       "event 7 (resumed) settles a divergence that is not open",
     ]);
+  });
+});
+
+describe("the state", () => {
+  it("holds copies, so that changing it does not change the events", () => {
+    const events = intake(logBuilder(), { chain: LOW_CHAIN }).events;
+    const { state } = replay(events);
+    state.chain.push("deploy");
+    state.entered.depends_on.push("t-9999");
+    state.declares.paths.push("x");
+    assert.deepEqual(events[4].data.chain, LOW_CHAIN);
+    assert.deepEqual(events[0].data.depends_on, ["t-0040"]);
+    assert.equal(events[1].data.paths.length, 2);
   });
 });
 
