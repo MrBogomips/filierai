@@ -42,6 +42,10 @@ The setup works in two phases. Each leaves something usable and ends with your a
 
 Before asking for an approval, the skill runs `filierai project check` and shows you each artifact with the decision it realizes. You can stop after a phase, or start the next one early.
 
+## <a id="headless" />Headless runs
+
+The setup and the close skills also run with `claude -p`, one turn at a time with `--resume`. Allow the `filierai` command, git and `python3`, which some domain plugins' scripts need; ask for one command at a time rather than chained commands; and start reviewers in the foreground, because the result of a headless run holds only the last message.
+
 ## <a id="next" />Next
 
 - [The filierai/ folder](/filierai/project-folder/): the format of each file.

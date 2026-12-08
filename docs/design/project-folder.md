@@ -31,7 +31,8 @@ filierai/
 ```
 
 Outside the folder FilierAI writes only its section of `AGENTS.md`, the code owners lines, the CI configuration and
-the `pattern_refs` key of the domain plugins' tailoring files (see [Patterns](#patterns)). Product decisions are not
+the `pattern_refs` key of the domain plugins' tailoring files (see [Patterns](#patterns)); the check signals a
+tailoring file, `.<plugin>/<skill>.md`, whose `pattern_refs` names another folder. Product decisions are not
 in the folder: they are ADRs, in the project's decision register.
 
 ## References
@@ -127,6 +128,8 @@ last_reviewed: 2026-12-08
   pattern and the role map.
 - `verification` is a list, even with one entry, and is required once the pattern is confirmed. A `proposed` pattern whose code does not exist yet
   leaves out `reference` and `commit`; it never points them at unrelated code.
+- `commit` must be in the history of the integration branch: the check fails on a commit that is not in the history
+  of HEAD, as happens to a branch commit after a squash merge.
 - When the file at `reference` changed after `commit`, the check reports that the line may have moved.
 - Body: three sections, `## When`, `## When not`, `## Notes`. Budget: 20 lines.
 

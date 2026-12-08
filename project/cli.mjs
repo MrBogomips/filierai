@@ -102,7 +102,10 @@ function parseOptions(args) {
 }
 
 async function commandCheck({ root }) {
-  const findings = validateFolder(readFolder(root), readTaxonomy(), { changedSince: (c, p) => changedSince(root, c, p) });
+  const findings = validateFolder(readFolder(root), readTaxonomy(), {
+    changedSince: (c, p) => changedSince(root, c, p),
+    reachable: (c) => reachable(root, c),
+  });
   const errors = findings.filter((finding) => finding.level === "error");
   const signals = findings.filter((finding) => finding.level === "signal");
   const lines = [
@@ -236,6 +239,13 @@ function changedPaths(root, base) {
   const diff = git(root, ["diff", "--name-only", "--relative", "--merge-base", base]);
   const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]);
   return [...new Set([...lines(diff), ...lines(untracked)])].sort();
+}
+
+// Whether a commit is in the history of HEAD; null when git cannot tell.
+function reachable(root, commit) {
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"], { cwd: root });
+  if (result.status === 0) return true;
+  return result.status === 1 ? false : null;
 }
 
 function changedSince(root, commit, path) {

@@ -3,6 +3,12 @@
 
 export const FORMAT_VERSION = "0.1";
 
+/** The folder of the pattern entries, which the domain plugins' `pattern_refs` key must name. */
+export const PATTERNS_FOLDER = "filierai/patterns";
+
+/** The suite's domain plugins, whose tailoring files live in `.<plugin>/` at the project root. */
+export const TAILORED_PLUGINS = Object.freeze(["eng-skills", "ui-skills", "sec-skills", "ops-skills"]);
+
 /** Structural categories, the closed list of the suite's interface contract. */
 export const STRUCTURAL_CATEGORIES = Object.freeze([
   "transaction-boundaries",

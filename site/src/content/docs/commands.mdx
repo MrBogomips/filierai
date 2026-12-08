@@ -15,7 +15,7 @@ Every command accepts `--json`, which prints the same result as JSON, and `--roo
 
 ## <a id="check" />`filierai project check`
 
-Validates the `filierai/` folder: required fields, allowed values, IDs that match their file names, references that resolve, roles that the role map knows. It fails on a form error. It also reports signals that do not fail it: a body over its budget, a pattern whose canonical file changed since its commit, an answer outside the topic's options.
+Validates the `filierai/` folder: required fields, allowed values, IDs that match their file names, references that resolve, roles that the role map knows, pattern commits in the history of the current branch. It fails on a form error, and on a pattern commit that a squash merge left out of the history. It also reports signals that do not fail it: a body over its budget, a pattern whose canonical file changed since its commit, an answer outside the topic's options, a domain plugin's tailoring file whose `pattern_refs` does not name `filierai/patterns`.
 
 ```text
 ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map

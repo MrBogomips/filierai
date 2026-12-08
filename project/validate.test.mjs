@@ -151,6 +151,31 @@ describe("patterns", () => {
   });
 });
 
+describe("pattern commits on the integration branch", () => {
+  it("rejects a commit that is not in the history of HEAD, as after a squash merge", () => {
+    const findings = findingsFor({}, { changedSince: () => false, reachable: () => false });
+    assert.match(errors(findings).join(), /abc1234 is not in the history of HEAD/);
+  });
+
+  it("accepts a commit in the history of HEAD", () => {
+    const findings = findingsFor({}, { changedSince: () => false, reachable: () => true });
+    assert.deepEqual(errors(findings), []);
+  });
+});
+
+describe("tailoring files of the domain plugins", () => {
+  const tailoring = (value) => ({ ".eng-skills/api-design.md": `# Tailoring\n\n\`\`\`config\npattern_refs: ${value}\n\`\`\`\n` });
+
+  it("signals a tailoring whose pattern_refs is not filierai/patterns", () => {
+    assert.match(signals(findingsFor(tailoring("docs/patterns"))).join(),
+      /\.eng-skills\/api-design\.md: pattern_refs is docs\/patterns, not filierai\/patterns/);
+  });
+
+  it("accepts filierai/patterns, quoted or not", () => {
+    assert.deepEqual(signals(findingsFor(tailoring('"filierai/patterns"'))).filter((s) => s.includes("pattern_refs")), []);
+  });
+});
+
 describe("interview answers", () => {
   const path = "filierai/interviews/2026-12-08-start/tactical.md";
 

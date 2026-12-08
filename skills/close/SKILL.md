@@ -8,7 +8,9 @@ description: Closes a change on a project set up with FilierAI - validates the f
 You report; the person decides. Do not fix a deviation silently, do not drop a selected check, and never report a
 check that did not run as passed. You may add checks to the change, never remove them.
 
-1. **Base.** Use the base the person names, or the project's integration branch.
+1. **Base.** Use the base the person names, or the project's integration branch. When the `filierai/` folder is not
+   on the integration branch yet, because the setup and the change share a branch, use the commit just before the
+   change instead: the checks map must exist at the base.
 2. **Folder.** Run `filierai project check`. Its errors are deviations of the change.
 3. **Checks.** Run `filierai project checks --base <base> --run --json`. Keep each result as reported: `passed`,
    `failed` or `not-run`. The command reads the checks map at the base: a check the change rewrote or removed runs
