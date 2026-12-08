@@ -53,6 +53,14 @@ describe("the log as a whole", () => {
     assert.deepEqual(problemsOf([base(1, "closed"), base(1, "closed")]), ["events[1].seq must be 2"]);
   });
 
+  it("reports one gap as one problem", () => {
+    assert.deepEqual(problemsOf([base(1, "closed"), base(3, "closed"), base(4, "closed")]), ["events[1].seq must be 2"]);
+  });
+
+  it("rejects an item that is not a mapping", () => {
+    assert.deepEqual(problemsOf([null, "closed"]), ["events[0] must be a mapping", "events[1] must be a mapping"]);
+  });
+
   it("rejects an excerpt whose numbers do not grow", () => {
     const events = [base(4, "closed"), base(4, "closed")];
     assert.deepEqual(problemsOf(events, { excerpt: true }), ["events[1].seq must be above 4"]);
@@ -73,6 +81,11 @@ describe("common fields", () => {
     assert.deepEqual(problemsOf([{ ...base(1, "closed"), at: "2026-12-07 10:00" }]), [
       "events[0].at must be a UTC timestamp such as 2026-12-07T10:12:00Z",
     ]);
+  });
+
+  it("rejects a timestamp of the right form that is not a real moment", () => {
+    assert.equal(problemsOf([{ ...base(1, "closed"), at: "2026-13-45T99:99:99Z" }]).length, 1);
+    assert.equal(problemsOf([{ ...base(1, "closed"), at: "2026-02-30T10:00:00Z" }]).length, 1);
   });
 
   it("accepts the five kinds of actor and no other", () => {
@@ -199,6 +212,19 @@ describe("types", () => {
       assert.deepEqual(verdict({ outcome: "passed", data }), ["events[0].data.criteria[0].evidence is required when satisfied"]);
     });
 
+    it("rejects a criterion judged twice, and does not report a missing actor twice", () => {
+      const twice = [
+        { id: "ac-1", verdict: "not-satisfied" },
+        { id: "ac-1", verdict: "not-satisfied" },
+      ];
+      assert.deepEqual(verdict({ outcome: "failed", reason: "r", data: { reviewer: "independent", findings: 0, criteria: twice } }), [
+        'events[0].data.criteria[1].id repeats "ac-1"',
+      ]);
+      assert.deepEqual(verdict({ actor: undefined, outcome: "passed", data: { reviewer: "checks", findings: 0 } }), [
+        "events[0].actor is required",
+      ]);
+    });
+
     it("belongs to the review phase", () => {
       assert.deepEqual(verdict({ phase: "merge", actor: "tool", outcome: "passed", data: { reviewer: "checks", findings: 0 } }), [
         "events[0].phase must be review",
@@ -223,7 +249,60 @@ describe("types", () => {
     assert.deepEqual(blocked({ cause: "decision", by: [] }), ["events[0].data.by must name what holds the task"]);
   });
 
+  it("chain-changed holds a chain a treatment could have", () => {
+    const changed = (chain) => one("chain-changed", { reason: "treatment of threshold low", data: { chain } });
+    assert.deepEqual(changed(["specification", "implementation", "review", "merge"]), []);
+    assert.deepEqual(changed(["merge", "review"]), [
+      "events[0].data.chain must list its phases in the order: analysis, specification, implementation, review, human-review, merge",
+    ]);
+    assert.deepEqual(changed(["implementation", "review"]), ["events[0].data.chain must end with merge"]);
+  });
+
+  it("threshold-reassessed is a person's answer, with a reason when rejected", () => {
+    const answer = (fields) => one("threshold-reassessed", { actor: "person:orders-owner", data: { threshold: "high" }, ...fields });
+    assert.deepEqual(answer({ outcome: "approved" }), []);
+    assert.deepEqual(answer({ outcome: "rejected" }), ["events[0].reason is required when rejected"]);
+    assert.deepEqual(answer({ outcome: "approved", actor: "tool" }), ["events[0].actor must be a person for threshold-reassessed"]);
+  });
+
+  it("approval-requested names its subject", () => {
+    assert.deepEqual(one("approval-requested", { data: { subject: "pull-request" } }), []);
+    assert.deepEqual(one("approval-requested", { data: { subject: "lunch" } }), [
+      "events[0].data.subject must be one of: phase, pull-request, declarations",
+    ]);
+  });
+
+  it("undeclared-diff lists what the diff touched and the floor it gives", () => {
+    const diff = (data) => one("undeclared-diff", { reason: "the diff touches a canonical file", data }, { thresholds: THRESHOLDS });
+    const data = { decisions: [], canonical: ["patterns/aggregate-access"], paths: ["src/A.cs"], floor: "high", rules: ["fr-canonical"] };
+    assert.deepEqual(diff(data), []);
+    assert.deepEqual(diff({ ...data, canonical: ["src/A.cs"], floor: "extreme" }), [
+      "events[0].data.canonical[0] must be a pattern reference such as patterns/aggregate-access",
+      "events[0].data.floor must be one of: low, medium, high, structural",
+    ]);
+  });
+
+  it("escalated names the limit, resumed the divergence, merge-conflict the other tasks", () => {
+    assert.deepEqual(one("escalated", { reason: "r", data: { limit: "max-reworks" } }), []);
+    assert.deepEqual(one("escalated", { reason: "r", data: { limit: "patience" } }), [
+      "events[0].data.limit must be one of: max-reworks, max-holds, conflict",
+    ]);
+    assert.deepEqual(one("resumed", { reason: "r", data: { divergence: "dv-2" } }), []);
+    assert.deepEqual(one("merge-conflict", { reason: "r" }), []);
+    assert.deepEqual(one("merge-conflict", { reason: "r", data: { with: ["t-0040", "40"] } }), [
+      "events[0].data.with[1] must be a task ID such as t-0042",
+    ]);
+  });
+
+  it("abandoned is a person's", () => {
+    assert.deepEqual(one("abandoned", { reason: "no longer needed" }), ["events[0].actor must be a person for abandoned"]);
+  });
+
   it("reassessment-proposed only raises", () => {
+    assert.match(
+      one("reassessment-proposed", { reason: "r", data: { from: "low", to: "high", trigger: "mood" } })[0],
+      /^events\[0\]\.data\.trigger must be one of: escalation, friction, undeclared-diff, declarations$/,
+    );
     const proposal = (data) => one("reassessment-proposed", { reason: "diff", data }, { thresholds: THRESHOLDS });
     assert.deepEqual(proposal({ from: "low", to: "high", trigger: "declarations" }), []);
     assert.deepEqual(proposal({ from: "high", to: "low", trigger: "friction" }), ["events[0].data.to must be above from"]);

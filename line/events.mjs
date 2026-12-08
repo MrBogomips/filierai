@@ -2,9 +2,10 @@
 // What a log may hold after what (a phase that ends before it starts, a merge without its gate) is not checked here:
 // this module looks at one event at a time, and at the numbering.
 
-import { readDeclarations } from "./documents.mjs";
+import { readChain } from "./config.mjs";
+import { PATTERN_REFERENCE, readDeclarations } from "./documents.mjs";
 import { readYaml } from "./front-matter.mjs";
-import { ID, Problems, TASK_ID, TIMESTAMP, isObject, isText, matches, reader } from "./validate.mjs";
+import { ID, Problems, TASK_ID, isObject, isText, matches, reader } from "./validate.mjs";
 import { CRITERION_VERDICTS, GATES, PHASES, REVIEWERS, STATIONS } from "./vocabulary.mjs";
 
 const ACTOR = new RegExp(`^(?:person:${ID.source.slice(1, -1)}|supervisor|agent:(?:${STATIONS.join("|")})|tool|hook)$`);
@@ -65,7 +66,7 @@ const TYPES = {
   },
   "chain-changed": {
     reason: ALWAYS,
-    data: (fields) => fields.list("chain", (phase) => PHASES.includes(phase), `one of: ${PHASES.join(", ")}`, { min: 1 }),
+    data: (fields, context) => readChain(context.problems, fields),
   },
   "phase-started": {
     phase: "required",
@@ -101,7 +102,7 @@ const TYPES = {
     reason: ALWAYS,
     data(fields, context) {
       fields.list("decisions", matches(ID), "a decision ID");
-      fields.list("canonical", isText, "a pattern reference");
+      fields.list("canonical", matches(PATTERN_REFERENCE), "a pattern reference such as patterns/aggregate-access");
       fields.list("paths", isText, "a path");
       context.threshold(fields, "floor");
       fields.list("rules", matches(FLOOR_RULE), "a floor rule ID");
@@ -171,7 +172,8 @@ export function checkEvents(events, file, { thresholds, excerpt = false } = {}) 
     const path = `events[${index}]`;
     checkEvent(problems, event, path, thresholds);
     if (!Number.isInteger(event?.seq)) return;
-    if (!excerpt && event.seq !== index + 1) problems.add(`${path}.seq`, `must be ${index + 1}`);
+    // Each number is compared with the one before it, so that one gap is one problem.
+    if (!excerpt && event.seq !== previous + 1) problems.add(`${path}.seq`, `must be ${previous + 1}`);
     if (excerpt && event.seq <= previous) problems.add(`${path}.seq`, `must be above ${previous}`);
     previous = event.seq;
   });
@@ -180,9 +182,13 @@ export function checkEvents(events, file, { thresholds, excerpt = false } = {}) 
 }
 
 function checkEvent(problems, event, path, thresholds) {
+  if (!isObject(event)) {
+    problems.add(path, "must be a mapping");
+    return;
+  }
   const fields = reader(problems, event, path);
   fields.integer("seq", 1);
-  fields.like("at", TIMESTAMP, "a UTC timestamp such as 2026-12-07T10:12:00Z");
+  fields.timestamp("at");
   const type = fields.oneOf("type", EVENT_TYPES);
   const actor = fields.like("actor", ACTOR, "person:<role>, supervisor, agent:<station>, tool or hook");
   const phase = fields.oneOf("phase", PHASES, null);
@@ -230,8 +236,11 @@ function readVerdict(fields, { problems, event, eventPath }) {
   if (reviewer === undefined) return;
 
   const expected = REVIEWER_ACTORS[reviewer];
-  if (expected && event.actor !== expected) problems.add(`${eventPath}.actor`, `must be ${expected} for the ${reviewer} reviewer`);
-  if (!expected && !String(event.actor).startsWith("person:")) {
+  const actor = typeof event.actor === "string" ? event.actor : null; // A missing actor is already reported.
+  if (actor !== null && expected && actor !== expected) {
+    problems.add(`${eventPath}.actor`, `must be ${expected} for the ${reviewer} reviewer`);
+  }
+  if (actor !== null && !expected && !actor.startsWith("person:")) {
     problems.add(`${eventPath}.actor`, `must be a person for the ${reviewer} reviewer`);
   }
   if (findings > 0 && event.outcome === "passed") problems.add(`${eventPath}.outcome`, "must be failed when there are findings");
@@ -241,9 +250,12 @@ function readVerdict(fields, { problems, event, eventPath }) {
     return;
   }
   const criteria = fields.list("criteria", isObject, "a mapping", { min: 1 }) ?? [];
+  const ids = new Set();
   const verdicts = criteria.map((criterion, index) => {
     const item = reader(problems, criterion, `${fields.at("criteria")}[${index}]`);
-    item.like("id", /^ac-\d+$/, "ac- and a number");
+    const id = item.like("id", /^ac-\d+$/, "ac- and a number");
+    if (id !== undefined && ids.has(id)) problems.add(item.at("id"), `repeats "${id}"`);
+    ids.add(id);
     const verdict = item.oneOf("verdict", CRITERION_VERDICTS);
     if (verdict === "satisfied" && !item.has("evidence")) problems.add(item.at("evidence"), "is required when satisfied");
     else item.text("evidence", null);

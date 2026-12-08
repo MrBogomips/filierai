@@ -12,6 +12,12 @@ export const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 export const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 export const isText = (value) => typeof value === "string" && value.trim() !== "";
+/** A timestamp of the right form that is also a real moment. */
+export function isTimestamp(value) {
+  if (typeof value !== "string" || !TIMESTAMP.test(value)) return false;
+  const moment = new Date(value);
+  return !Number.isNaN(moment.getTime()) && moment.toISOString() === value.replace("Z", ".000Z");
+}
 export const matches = (pattern) => (value) => typeof value === "string" && pattern.test(value);
 export const isOneOf = (values) => (value) => values.includes(value);
 
@@ -57,7 +63,8 @@ export function reader(problems, source, base = "") {
   const fields = isObject(source) ? source : {};
 
   function take(key, fallback, accepts, expected) {
-    const value = fields[key];
+    // Own fields only: a mapping has no "constructor" unless the file gives it one.
+    const value = Object.hasOwn(fields, key) ? fields[key] : undefined;
     if (value === undefined || value === null) {
       if (fallback === REQUIRED) problems.add(at(key), "is required");
       return fallback === REQUIRED ? undefined : fallback;
@@ -71,13 +78,14 @@ export function reader(problems, source, base = "") {
     /** The path of the mapping itself. */
     base,
     at,
-    has: (key) => fields[key] !== undefined && fields[key] !== null,
+    has: (key) => Object.hasOwn(fields, key) && fields[key] !== undefined && fields[key] !== null,
     text: (key, fallback = REQUIRED) => take(key, fallback, isText, "a non-empty string"),
     boolean: (key, fallback = REQUIRED) => take(key, fallback, (value) => typeof value === "boolean", "true or false"),
     integer: (key, min, fallback = REQUIRED) =>
       take(key, fallback, (value) => Number.isInteger(value) && value >= min, `an integer of at least ${min}`),
     oneOf: (key, values, fallback = REQUIRED) => take(key, fallback, isOneOf(values), `one of: ${values.join(", ")}`),
     like: (key, pattern, expected, fallback = REQUIRED) => take(key, fallback, matches(pattern), expected),
+    timestamp: (key) => take(key, REQUIRED, isTimestamp, "a UTC timestamp such as 2026-12-07T10:12:00Z"),
     object: (key, fallback = REQUIRED) => take(key, fallback, isObject, "a mapping"),
 
     /**

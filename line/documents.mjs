@@ -7,7 +7,7 @@ import { PROOFS } from "./vocabulary.mjs";
 
 const HANDLE = /^@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\/[A-Za-z0-9._-]+)?$/;
 const CRITERION_ID = /^ac-\d+$/;
-const PATTERN_REFERENCE = /^patterns\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+export const PATTERN_REFERENCE = /^patterns\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 const TASK = [TASK_ID, "a task ID such as t-0042"];
 

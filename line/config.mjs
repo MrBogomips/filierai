@@ -88,6 +88,7 @@ function readConflictStrategy(problems, source) {
 function readGates(problems, source) {
   if (source === undefined) return undefined;
   const exit = reader(problems, source, "gates").object("implementation-exit");
+  if (exit === undefined) return undefined;
   return { "implementation-exit": { max_holds: reader(problems, exit, "gates.implementation-exit").integer("max_holds", 1) } };
 }
 
@@ -147,7 +148,11 @@ function readTreatment(problems, source, path) {
   return treatment;
 }
 
-function readChain(problems, fields) {
+/**
+ * Reads the `chain` field of a mapping: phases in the fixed order, each once, with implementation, ending with
+ * merge. A treatment and a `chain-changed` event hold the same kind of chain.
+ */
+export function readChain(problems, fields) {
   const chain = fields.list("chain", isOneOf(PHASES), `one of: ${PHASES.join(", ")}`, { min: 1 });
   if (chain === undefined) return undefined;
   const inOrder = chain.every((phase, index) => index === 0 || PHASES.indexOf(chain[index - 1]) < PHASES.indexOf(phase));

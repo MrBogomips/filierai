@@ -196,6 +196,29 @@ describe("treatments", () => {
   });
 });
 
+describe("malformed input", () => {
+  it("reports a section of the wrong kind once", () => {
+    assert.deepEqual(
+      problemsAfter((header) => {
+        header.treatments = ["low"];
+        header.gates = "strict";
+      }),
+      ["gates must be a mapping", "treatments must be a mapping"],
+    );
+    assert.deepEqual(
+      problemsAfter((header) => (header.gates = {})),
+      ["gates.implementation-exit is required"],
+    );
+  });
+
+  it("treats a threshold named like a built-in property as any other", () => {
+    assert.deepEqual(
+      problemsAfter((header) => header.thresholds.push("constructor")),
+      ["treatments.constructor is required"],
+    );
+  });
+});
+
 describe("gates", () => {
   it("requires the limit of holds", () => {
     assert.deepEqual(
