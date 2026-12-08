@@ -5,7 +5,7 @@ type: SBB
 scope: backend
 parent: code
 question: Names, folders, style, analyzers.
-options: []
+options: [platform-defaults, project-style-guide]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 18
 
 Names, folders, style, analyzers.
 
-Options are not defined yet in this taxonomy version.
+Options: `platform-defaults`, `project-style-guide`. Their trade-offs are not described yet in this taxonomy version.

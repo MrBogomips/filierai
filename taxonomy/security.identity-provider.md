@@ -5,7 +5,7 @@ type: SBB
 scope: security
 parent: security
 question: Which identity provider.
-options: []
+options: [cloud-managed, self-hosted, own-implementation]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 62
 
 Which identity provider.
 
-Options are not defined yet in this taxonomy version.
+Options: `cloud-managed`, `self-hosted`, `own-implementation`. Their trade-offs are not described yet in this taxonomy version.

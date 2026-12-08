@@ -23,6 +23,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 | `.claude-plugin/plugin.json` | The plugin manifest: name, version, and eng-skills as a dependency with a version range |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
 | `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
+| `PRINCIPLES.md` | The suite's common principles, a copy generated from the same hub release; never edited by hand |
 | `site/` | The documentation site, on the MrBogomips site platform (Astro and Starlight) |
 | `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
 
@@ -45,21 +46,27 @@ The site has its own commands: see `site/README.md`.
   eng-skills release.
 - `scripts/check-manifest.mjs` enforces both in CI: the range must have a lower and an upper bound.
 
-## Taxonomy copy
+## Copies from the hub
 
-- The taxonomy belongs to `filierai-hub`. This repository holds a generated copy, so that the plugin works offline.
+- The taxonomy and the principles belong to `filierai-hub`. This repository holds generated copies, so that the
+  plugin works offline.
 - `taxonomy/index.yml` names the hub release and the taxonomy version the copy comes from.
-- Regenerate it only with the hub's generator, at the hub release pinned in `.github/workflows/ci.yml`, and commit
+- `PRINCIPLES.md` names the hub release and the principles version in its first lines.
+- Regenerate both only with the hub's generator, at the hub release pinned in `.github/workflows/ci.yml`, and commit
   the result as it is. The generator refuses an existing folder without its `index.yml`: never put other files in
   `taxonomy/`.
 
   ```sh
   uvx --from git+https://github.com/MrBogomips/filierai-hub@<tag> filierai-hub generate taxonomy --out taxonomy
   uvx --from git+https://github.com/MrBogomips/filierai-hub@<tag> filierai-hub check taxonomy-copy --root . --path taxonomy
+  uvx --from git+https://github.com/MrBogomips/filierai-hub@<tag> filierai-hub generate principles --out PRINCIPLES.md
   ```
 
-- CI checks the copy with the hub's own action, pinned to the same release; a copy that differs from its source fails
-  the build. Change the taxonomy in the hub, never here.
+- CI checks the taxonomy copy with the hub's own action, and the principles copy by regenerating it, both at the
+  same release; a copy that differs from its source fails the build. Change the taxonomy and the principles in the
+  hub, never here.
+- FilierAI consumes the domain plugins' declarations and is not a domain plugin: it has no `filierai.yml` and does
+  not run the hub's plugin checks.
 
 ## Documentation site
 

@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: operations
 question: 'Structured logs: what, at which level, with which correlations?'
-options: []
+options: [structured, plain-text]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 63
 
 Structured logs: what, at which level, with which correlations?
 
-Options are not defined yet in this taxonomy version.
+Options: `structured`, `plain-text`. Their trade-offs are not described yet in this taxonomy version.

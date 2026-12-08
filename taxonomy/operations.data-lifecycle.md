@@ -8,7 +8,7 @@ question: Backup, archiving, data migration.
 options: []
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: data-schema
 structural: true
 plugin: ops-skills
 skill: resilience
@@ -22,4 +22,4 @@ order: 67
 
 Backup, archiving, data migration.
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

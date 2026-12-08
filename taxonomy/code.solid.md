@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: code
 question: Which principles are adopted, and how strictly?
-options: []
+options: [strict, pragmatic]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 16
 
 Which principles are adopted, and how strictly?
 
-Options are not defined yet in this taxonomy version.
+Options: `strict`, `pragmatic`. Their trade-offs are not described yet in this taxonomy version.

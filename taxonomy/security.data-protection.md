@@ -8,7 +8,7 @@ question: Personal data, encryption, retention.
 options: []
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: security-authorization
 structural: true
 plugin: sec-skills
 skill: data-protection
@@ -22,4 +22,4 @@ order: 59
 
 Personal data, encryption, retention.
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

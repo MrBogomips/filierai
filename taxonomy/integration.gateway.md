@@ -5,7 +5,7 @@ type: SBB
 scope: integration
 parent: integration
 question: Is a gateway or a backend-for-frontend needed, and which one?
-options: []
+options: [none, api-gateway, backend-for-frontend]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 35
 
 Is a gateway or a backend-for-frontend needed, and which one?
 
-Options are not defined yet in this taxonomy version.
+Options: `none`, `api-gateway`, `backend-for-frontend`. Their trade-offs are not described yet in this taxonomy version.

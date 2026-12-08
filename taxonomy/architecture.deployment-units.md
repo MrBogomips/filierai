@@ -5,7 +5,7 @@ type: SBB
 scope: architecture
 parent: architecture
 question: How many deployment units, and how do they map to the modules?
-options: []
+options: [single-unit, unit-per-module, unit-per-group-of-modules]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 7
 
 How many deployment units, and how do they map to the modules?
 
-Options are not defined yet in this taxonomy version.
+Options: `single-unit`, `unit-per-module`, `unit-per-group-of-modules`. Their trade-offs are not described yet in this taxonomy version.

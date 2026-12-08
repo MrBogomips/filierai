@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: testing
 question: Which test levels, and in which proportion?
-options: []
+options: [pyramid, trophy, honeycomb]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 43
 
 Which test levels, and in which proportion?
 
-Options are not defined yet in this taxonomy version.
+Options: `pyramid`, `trophy`, `honeycomb`. Their trade-offs are not described yet in this taxonomy version.

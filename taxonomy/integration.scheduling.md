@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: integration
 question: 'Scheduled jobs and long-running processes: how and where?'
-options: []
+options: [in-process-scheduler, external-scheduler, workflow-engine, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 33
 
 Scheduled jobs and long-running processes: how and where?
 
-Options are not defined yet in this taxonomy version.
+Options: `in-process-scheduler`, `external-scheduler`, `workflow-engine`, `none`. Their trade-offs are not described yet in this taxonomy version.

@@ -5,7 +5,7 @@ type: ABB
 scope: frontend
 parent: frontend
 question: Own kit or a base kit, and how is it extended?
-options: []
+options: [own-kit, extended-base-kit, base-kit-as-is]
 recommended: null
 skip_if:
 - frontend == none
@@ -23,4 +23,4 @@ order: 38
 
 Own kit or a base kit, and how is it extended?
 
-Options are not defined yet in this taxonomy version.
+Options: `own-kit`, `extended-base-kit`, `base-kit-as-is`. Their trade-offs are not described yet in this taxonomy version.

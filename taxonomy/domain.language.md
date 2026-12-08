@@ -5,7 +5,7 @@ type: ABB
 scope: architecture
 parent: domain
 question: Is there a glossary, and who maintains it?
-options: []
+options: [glossary-per-context, shared-glossary, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 11
 
 Is there a glossary, and who maintains it?
 
-Options are not defined yet in this taxonomy version.
+Options: `glossary-per-context`, `shared-glossary`, `none`. Their trade-offs are not described yet in this taxonomy version.

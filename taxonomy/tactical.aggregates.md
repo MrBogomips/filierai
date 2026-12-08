@@ -9,7 +9,7 @@ options: []
 recommended: null
 skip_if:
 - domain.approach != ddd
-structural_category: null
+structural_category: transaction-boundaries
 structural: true
 plugin: eng-skills
 skill: null
@@ -23,4 +23,4 @@ order: 19
 
 How are aggregates and roots designed, and with which boundaries?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

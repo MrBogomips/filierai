@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: operations
 question: 'Metrics and traces: which signals matter?'
-options: []
+options: [opentelemetry, vendor-agent, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 64
 
 Metrics and traces: which signals matter?
 
-Options are not defined yet in this taxonomy version.
+Options: `opentelemetry`, `vendor-agent`, `none`. Their trade-offs are not described yet in this taxonomy version.

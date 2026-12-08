@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: platform
 question: Which environments, and how is a release promoted?
-options: []
+options: [dev-staging-production, dev-production, ephemeral-per-change]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 52
 
 Which environments, and how is a release promoted?
 
-Options are not defined yet in this taxonomy version.
+Options: `dev-staging-production`, `dev-production`, `ephemeral-per-change`. Their trade-offs are not described yet in this taxonomy version.

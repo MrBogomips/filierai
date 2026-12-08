@@ -22,6 +22,6 @@ order: 51
 
 Which CI/CD stages, which path filters, which blocking checks?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.
 
 eng-skills carries the method today; it moves to the planned `delivery` skill of ops-skills.

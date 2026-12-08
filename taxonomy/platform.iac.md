@@ -5,7 +5,7 @@ type: SBB
 scope: platform
 parent: platform
 question: 'Infrastructure as code: with which tool?'
-options: []
+options: [terraform, bicep, pulumi, cloudformation, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 55
 
 Infrastructure as code: with which tool?
 
-Options are not defined yet in this taxonomy version.
+Options: `terraform`, `bicep`, `pulumi`, `cloudformation`, `none`. Their trade-offs are not described yet in this taxonomy version.

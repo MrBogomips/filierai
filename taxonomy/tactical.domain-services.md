@@ -23,4 +23,4 @@ order: 22
 
 When does a rule belong in a domain service?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

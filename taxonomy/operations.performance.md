@@ -22,4 +22,4 @@ order: 65
 
 Which performance targets, and how are they measured?
 
-Options are not defined yet in this taxonomy version.
+The answer is open: the node has no fixed options.

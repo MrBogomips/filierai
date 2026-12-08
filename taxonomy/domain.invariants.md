@@ -5,10 +5,10 @@ type: ABB
 scope: architecture
 parent: domain
 question: Which rules must the model guarantee, and where?
-options: []
+options: [in-the-model, in-application-services, in-the-database]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: transaction-boundaries
 structural: true
 plugin: eng-skills
 skill: null
@@ -22,4 +22,4 @@ order: 12
 
 Which rules must the model guarantee, and where?
 
-Options are not defined yet in this taxonomy version.
+Options: `in-the-model`, `in-application-services`, `in-the-database`. Their trade-offs are not described yet in this taxonomy version.

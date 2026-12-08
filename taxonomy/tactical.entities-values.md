@@ -5,7 +5,7 @@ type: ABB
 scope: backend
 parent: tactical
 question: 'Entities, value objects, typed identifiers, enumerations: which forms?'
-options: []
+options: [value-objects-and-typed-ids, value-objects-only, primitives]
 recommended: null
 skip_if:
 - domain.approach != ddd
@@ -23,4 +23,4 @@ order: 20
 
 Entities, value objects, typed identifiers, enumerations: which forms?
 
-Options are not defined yet in this taxonomy version.
+Options: `value-objects-and-typed-ids`, `value-objects-only`, `primitives`. Their trade-offs are not described yet in this taxonomy version.

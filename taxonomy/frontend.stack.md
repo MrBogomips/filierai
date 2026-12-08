@@ -5,7 +5,7 @@ type: SBB
 scope: frontend
 parent: frontend
 question: Framework, language, build and test tools.
-options: []
+options: [react, angular, vue, svelte, other]
 recommended: null
 skip_if:
 - frontend == none
@@ -23,4 +23,4 @@ order: 42
 
 Framework, language, build and test tools.
 
-Options are not defined yet in this taxonomy version.
+Options: `react`, `angular`, `vue`, `svelte`, `other`. Their trade-offs are not described yet in this taxonomy version.

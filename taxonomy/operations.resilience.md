@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: operations
 question: Retries, timeouts, circuit breakers, degradation.
-options: []
+options: [library-policies, service-mesh, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 66
 
 Retries, timeouts, circuit breakers, degradation.
 
-Options are not defined yet in this taxonomy version.
+Options: `library-policies`, `service-mesh`, `none`. Their trade-offs are not described yet in this taxonomy version.

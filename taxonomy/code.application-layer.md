@@ -5,10 +5,10 @@ type: ABB
 scope: backend
 parent: code
 question: 'Use cases, handlers, pipelines: which shape, and who owns the transaction?'
-options: []
+options: [handlers-with-pipeline, application-services, controllers]
 recommended: null
 skip_if: []
-structural_category: null
+structural_category: transaction-boundaries
 structural: true
 plugin: eng-skills
 skill: null
@@ -22,4 +22,4 @@ order: 15
 
 Use cases, handlers, pipelines: which shape, and who owns the transaction?
 
-Options are not defined yet in this taxonomy version.
+Options: `handlers-with-pipeline`, `application-services`, `controllers`. Their trade-offs are not described yet in this taxonomy version.

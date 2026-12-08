@@ -5,7 +5,7 @@ type: ABB
 scope: platform
 parent: platform
 question: Which branches, which protections, and who approves?
-options: []
+options: [trunk-based, github-flow, gitflow]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 50
 
 Which branches, which protections, and who approves?
 
-Options are not defined yet in this taxonomy version.
+Options: `trunk-based`, `github-flow`, `gitflow`. Their trade-offs are not described yet in this taxonomy version.

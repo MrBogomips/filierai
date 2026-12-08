@@ -5,7 +5,7 @@ type: ABB
 scope: architecture
 parent: domain
 question: DDD, Transaction Script or CRUD, and for which parts?
-options: []
+options: [ddd, transaction-script, crud]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 8
 
 DDD, Transaction Script or CRUD, and for which parts?
 
-Options are not defined yet in this taxonomy version.
+Options: `ddd`, `transaction-script`, `crud`. Their trade-offs are not described yet in this taxonomy version.

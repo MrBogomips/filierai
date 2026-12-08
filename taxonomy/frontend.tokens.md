@@ -5,7 +5,7 @@ type: ABB
 scope: frontend
 parent: frontend
 question: Which semantic tokens, and which single source?
-options: []
+options: [own-token-source, base-kit-theme]
 recommended: null
 skip_if:
 - frontend == none
@@ -23,4 +23,4 @@ order: 37
 
 Which semantic tokens, and which single source?
 
-Options are not defined yet in this taxonomy version.
+Options: `own-token-source`, `base-kit-theme`. Their trade-offs are not described yet in this taxonomy version.

@@ -5,7 +5,7 @@ type: SBB
 scope: backend
 parent: tactical
 question: Which ORM or data access, and with which mapping conventions?
-options: []
+options: [full-orm, micro-orm, raw-sql]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 26
 
 Which ORM or data access, and with which mapping conventions?
 
-Options are not defined yet in this taxonomy version.
+Options: `full-orm`, `micro-orm`, `raw-sql`. Their trade-offs are not described yet in this taxonomy version.

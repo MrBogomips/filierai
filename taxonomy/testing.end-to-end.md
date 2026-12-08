@@ -5,7 +5,7 @@ type: ABB
 scope: integration
 parent: testing
 question: Which critical flows, in which environment?
-options: []
+options: [critical-flows-in-ci, critical-flows-in-staging, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -22,4 +22,4 @@ order: 47
 
 Which critical flows, in which environment?
 
-Options are not defined yet in this taxonomy version.
+Options: `critical-flows-in-ci`, `critical-flows-in-staging`, `none`. Their trade-offs are not described yet in this taxonomy version.
