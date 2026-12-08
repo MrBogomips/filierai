@@ -56,9 +56,12 @@ package-lock.json
 The tool is written in Node, like the repository's checks. It needs a YAML parser, which Node does not have:
 people write `line.md`, `roles.md`, the plan and the specification by hand, so a reduced parser of our own would
 misread valid files. The tool therefore depends on one package, `yaml`, pinned to an exact version with a lock
-file. Claude Code installs pinned registry dependencies when it installs a plugin from a marketplace; a plugin
-loaded from a local folder needs `npm ci` first. The repository's checks under `scripts/` stay free of
-dependencies.
+file. Claude Code's documentation says that it installs a plugin's registry dependencies, pinned to exact versions
+with a lock file, when it copies the plugin from a marketplace into its cache; a plugin loaded from a local
+folder gets no such install and needs `npm ci` first. Until this is checked on an installation of the first
+release from the marketplace, it is a documented behaviour and not a verified one: without the package, every
+command of the tool stops at once and says which package is missing. The repository's checks under `scripts/`
+stay free of dependencies.
 
 ## The tool
 
