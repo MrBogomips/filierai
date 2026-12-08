@@ -14,16 +14,18 @@ It uses the terms of the line formats without defining them again.
 | In | Out, for a later version |
 |----|--------------------------|
 | A person enters tasks; each goes through intake and gets a threshold, confirmed by a person or by the tool as the configuration says | Several tasks in implementation or review at once |
-| The chain of the threshold's treatment, with reworks up to the limit | Locks between tasks and the `optimistic` strategy: with one task at a time neither has anything to do |
+| The chain of the threshold's treatment, with reworks up to the limit | Locks between tasks: with one task at a time there is nothing to lock |
 | The two gates, as hooks and as checks of the tool | Reassessment proposed by an agent's judgment (`reassessment: true`) |
 | A merge queue of one task | Divergences that suspend a part of a task |
-| The events and the header, on the state branch | The web view |
-| A text board on the command line | Hosting platforms other than GitHub |
+| The events and the header, on the state branch | Divergences, which suspend a task or a part of it (`suspended`, `resumed`) |
+| A text board on the command line | The web view |
+| Both values of `conflict_strategy.mode`: here they differ only in what follows an undeclared diff within the threshold | Hosting platforms other than GitHub |
 
 The formats already describe most of what is left out. This version rejects a configuration that asks for it
 (`max_parallel` above 1, `reassessment: true`) with a message that says so, rather than accept it and ignore it.
 
-A raise of the threshold after an undeclared diff is in: it comes from a rule, not from a judgment.
+A raise of the threshold after an undeclared diff or a change of the declarations is in: it comes from a rule, not
+from a judgment.
 
 ## Parts
 
@@ -66,20 +68,21 @@ events.
 
 | Command | Called by | Records |
 |---------|-----------|---------|
-| `init` | a person, once per project | Nothing. Creates the state branch and the state worktree, validates `line.md` and `roles.md`. |
+| `init <integration branch>` | a person, once per checkout | Nothing. Creates the state branch if the project has none and the state worktree, notes the integration branch in the checkout's git configuration, validates `line.md` and `roles.md`. |
 | `enter` | a person | `task-entered`. Creates the task's folder. |
-| `declare <task> <plan file>` | supervisor, for the intake station or a later one | Stores `plan.md`; `declared`. |
+| `declare <task> <plan file>` | supervisor, for the intake station or a later one | Stores `plan.md`; `declared`. Once the chain has started, with a floor above the threshold: `reassessment-proposed`. |
 | `propose <task> <threshold>` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
 | `confirm <task> [<threshold>]` | a person | `threshold-confirmed`, `chain-changed`. |
 | `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
-| `start <task> <phase>` | supervisor | `phase-started`, or `blocked` when a dependency, a missing decision or the capacity holds the task. |
+| `start <task> <phase>` | supervisor | `phase-started`, with the cause the tool derives from the log; before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task. |
 | `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria. |
 | `gate <task> <gate>` | hook, or the tool itself | `gate-checked`. |
-| `end <task> <phase>` | supervisor | For `implementation`: runs the gate and matches the floor rules against the diff first. Then `phase-ended`, and what follows from it: `undeclared-diff`, `reassessment-proposed`, `escalated`. |
-| `verdict <task> <verdict file>` | supervisor, for a reviewer | Stores the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`. |
+| `end <task> <phase>` | supervisor | For `implementation`: runs the gate and matches the floor rules against the diff first. Then `phase-ended`, and what follows from it: `undeclared-diff`, `reassessment-proposed` or `approval-requested` for the declarations, `escalated`. With `--spec-change`, `implementation` ends `failed` and `specification` is next. |
+| `checks <task>` | supervisor | Runs the checks the map selects for the diff; the `review-verdict` of the `checks` reviewer. |
+| `verdict <task> <verdict file>` | supervisor, for a reviewer; a person, for `area-owner` | Stores the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`, and `escalated` when a failure is past `max_reworks`. |
 | `request <task> <subject>` | supervisor | `approval-requested`. |
-| `answer <task> <subject>` | a person | `approval`, or `threshold-reassessed` for a proposed raise. |
-| `merge <task>` | supervisor | The merge queue, below: `merge-queued`, `gate-checked`, then `merged`, `phase-ended` and `closed`, or `merge-conflict`. |
+| `answer <task> <subject>` | a person | `approval`; after it, `declared` for approved declarations, or `phase-ended` for a rejection. For a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. |
+| `merge <task>` | supervisor, after `start` of the `merge` phase; run again until the task leaves the phase | The merge queue, below: `approval-requested` and `approval` where the treatment asks for a pull request; `merge-queued`, `gate-checked`; then `merged`, `phase-ended` and `closed`, or `merge-conflict`, `phase-ended` and, at the second conflict, `escalated`. |
 | `abandon <task>` | a person | `abandoned`. |
 | `restart <task> <phase>` | a person, on an escalated task | `phase-started` with `cause: person`. |
 | `board`, `show <task>` | anyone | Nothing. |
@@ -90,12 +93,14 @@ Rules that hold for every command:
 
 - **Order.** The tool refuses an event the log does not allow: a phase that is not the next of the chain, a
   verdict outside `review`, a merge without the gate. The rules are those of the line formats.
-- **Who answers.** `confirm`, `answer`, `abandon` and `restart` are a person's. The person passes the role they
+- **Who answers.** `enter`, `confirm`, `answer`, `abandon` and `restart` are a person's, and so is the `area-owner`
+  verdict. The person passes the role they
   act under; the tool checks, through the role map, that the account signed in to the hosting platform holds it.
   An agent that runs one of these commands is recorded under the account of the person whose session it is: the
   supervisor's instructions forbid it, and the event log shows it.
-- **Configuration.** The tool reads `line.md` and `roles.md` from the integration branch, not from the files of
-  whatever branch is checked out. A task keeps the chain it got when its threshold was confirmed; a later change
+- **Configuration.** The tool reads `line.md` and `roles.md` from the integration branch that `init` noted, not
+  from the files of whatever branch is checked out. It fails if `integration.branch` in `line.md` names another
+  branch. A task keeps the chain it got when its threshold was confirmed; a later change
   of the configuration applies to the tasks confirmed after it.
 - **Sources of the floor rules.** The floor rules need the checks map, the patterns and the decision register. A
   rule whose source is missing or unreadable is an error: the tool never computes a floor from the rules it
@@ -116,6 +121,7 @@ stateDiagram-v2
         Specification --> Specification: approval rejected
         Specification --> Implementation
         Implementation --> Implementation: gate holds
+        Implementation --> Specification: a criterion must change
         Implementation --> Review: gate passed, diff within the threshold
         Review --> Implementation: failed, new round
         Review --> HumanReview: passed
@@ -144,7 +150,9 @@ same.
 5. **Implementation.** `start` creates the task's branch from the integration branch, and a worktree for it, in
    round 1; later rounds reuse both. The supervisor starts a new implementation subagent for each round, pointed
    at that worktree, with the specification and, from round 2, the findings of the failed review. When the
-   subagent stops, the gate runs. `end` records the outcome.
+   subagent stops, the gate runs. `end` records the outcome. If the station reports that a criterion cannot
+   stand as written, the supervisor ends the phase with `--spec-change` and the chain goes on from `specification`
+   in a new round.
 6. **Review.** The tool gives the verdict of the `checks` reviewer itself. The supervisor starts a new reviewer
    subagent for `independent`, which gets the specification and the diff and never the implementation's report.
    It runs or collects each proof and returns one verdict per criterion with its evidence. The `domain` reviewers
@@ -170,8 +178,9 @@ to a session sooner.
 - As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
   is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
   The tool counts the attempts of the round in the log; after `max_holds` it lets the stop through.
-- As a check: `end` runs the gate again, whatever the hook did. A hold at that point ends the phase `failed` and
-  escalates the task with `limit: max-holds`.
+- As a check: `end` runs the gate again, whatever the hook did. A hold is recorded and `end` fails without
+  ending the phase: the supervisor gives the reason to the implementation subagent, which goes on. The hold past
+  `max_holds` in the round ends the phase `failed` and escalates the task with `limit: max-holds`.
 - With one task at a time, the hook finds the task without being told: it is the only one whose `implementation`
   is active. Parallel tasks will need the subagent to be tied to its task.
 
@@ -220,12 +229,10 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
 3. The tool records `merge-queued`, merges the integration branch into a local copy of the task's branch and
    runs the gate on the result.
 4. If the gate passes, the tool merges the pull request with the configured method, records `merged` with the
-   commit, ends the phase and closes the task. It removes the task's worktree; the pull request's merge removes
+   commit, ends the phase `passed` and closes the task. It removes the task's worktree; the pull request's merge removes
    the branch where the repository is set to do so.
-5. If the branches conflict, the tool records `merge-conflict` and the task goes back to `implementation` in a new
-   round. A second conflict escalates it.
-6. If the gate holds for another reason, the phase ends `failed` and the task goes back to `implementation` as a
-   rework.
+5. If the branches conflict, or the merged code fails its checks, the tool records `merge-conflict`, the phase
+   ends `failed` and the task goes back to `implementation` in a new round. A second time escalates it.
 
 With `merge: auto`, step 2 has no request and no wait.
 
@@ -277,7 +284,8 @@ Both commands only read. The web view of a later version reads the same files.
   escalation, the hook's output for the agent runtime.
 - **Merge queue.** The hosting platform sits behind one small module, replaced in tests by a local one: the
   conflict, the second conflict, the gate on the merged code.
-- **Whole path.** A scripted run, without agents, of the three tasks below, that compares the resulting logs with
+- **Whole path.** A scripted run, without agents, of the three tasks below and of the paths they do not take (an
+  undeclared diff, each escalation, a merge conflict, a changed criterion), that compares the resulting logs with
   the expected ones.
 
 No test needs the network or a model.
@@ -292,7 +300,9 @@ On a reference project, three tasks go through the line, each with the treatment
 | A change that touches a dependency manifest | `medium` | The floor rule; confirmation by a person; analysis; the domain reviewer slot |
 | A change to a canonical file | `high` | Approval of the specification; a failed review and a rework; review by a person |
 
-For each, the event log alone must be enough to tell what happened, and `check` must pass at every step.
+For each, the event log alone must be enough to tell what happened, and `check` must pass at every step. The
+three tasks are the least that must work with real agents; the undeclared diff, the escalations and the merge
+conflict are shown by the scripted run of the tests.
 
 ## What this design depends on
 

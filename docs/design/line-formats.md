@@ -88,7 +88,7 @@ filierai/
 | File | Content written by | Stored by |
 |------|--------------------|-----------|
 | `line.md`, `roles.md` | People, or an agent a person asks. Validated by the script. | A pull request to the integration branch. |
-| `spec.md`, `plan.md` | The intake station drafts the plan; the analysis and specification stations complete both. | The tool, which validates what a station hands it. |
+| `spec.md`, `plan.md` | The intake station drafts the plan and later stations refine it; the specification station writes the specification. | The tool, which validates what a station hands it. |
 | `status.md`, `events.yml` | The tool. It is deterministic: the supervisor and the other agents call it. | The tool. |
 | `evidence/` | The reviewer, which hands the tool what it collects. | The tool. |
 | `closure.md` | The tool, when the task closes. | The tool. |
@@ -97,8 +97,8 @@ Rules of the state branch:
 
 - Only the tool writes it. The supervisor, the stations and people never edit a file under `filierai/work/`: they
   call the tool, or hand it a file to store.
-- Every change of state is one commit: an event with the header rebuilt from it, or a stored document. The tool
-  pushes each commit where the repository has a remote.
+- Every change of state is one commit: the events that one call of the tool records, with the header rebuilt
+  from them, or a stored document. The tool pushes each commit where the repository has a remote.
 - The state branch is never merged, and nothing is merged into it. `filierai/work/` exists on no other branch: a
   task's branch carries the task's code only, and a diff that contains a path under `filierai/work/` does not pass
   the gate at the end of implementation.
@@ -216,7 +216,7 @@ treatments:
 |--------|-------------------------------|
 | `structural-category` | a path of a structural category in the checks map, or a decision marked structural |
 | `canonical-file` | a canonical file |
-| `line-folder` | the `filierai/` folder outside `work/`, or the agent configuration of the repository |
+| `line-folder` | the `filierai/` folder, or the agent configuration of the repository |
 | `migration` | a data migration |
 | `dependency-manifest` | a dependency manifest or lock file |
 | `size` | more changed lines than `over_lines` |
@@ -224,8 +224,9 @@ treatments:
 The highest floor among the matching rules is the task's floor. The rules are matched at two kinds of moment.
 
 1. **Whenever the declarations are recorded**, at intake and after any later change, against what the plan
-   declares: the decisions, the patterns, the paths and the size. Each match is a `threshold-proposed` event, and
-   its result bounds the threshold that is confirmed.
+   declares: the decisions, the patterns, the paths and the size. Before the chain starts, each match is a
+   `threshold-proposed` event, and its result bounds the threshold that is confirmed. Once the chain has started,
+   a floor above the confirmed threshold is a `reassessment-proposed` event with `trigger: declarations`.
 2. **At the end of each implementation round**, against the diff. If the diff's floor is above the confirmed
    threshold, the task does not go to review: the tool records an `undeclared-diff` event and proposes the higher
    threshold to a person. This does not depend on the `reassessment` switch, which governs only the proposals that
@@ -245,11 +246,11 @@ of the proposed threshold says who confirms it:
   anyone.
 
 Intake is not a phase of the chain and its events carry no `phase`. The chain is set when the threshold is
-confirmed. A later phase may refine the plan; a change to the declarations is a new `declared` event, a new match
-of the floor rules and a new proposal, confirmed in the same way.
+confirmed. A later phase may refine the plan; a change to the declarations is a new `declared` event and a new
+match of the floor rules. While the chain has not started, it is also a new proposal, confirmed in the same way.
 
 Automatic confirmation covers the proposals of intake only. A proposal to raise the threshold of a task whose
-chain has started, from a reassessment or an undeclared diff, always goes to a person.
+chain has started, from a reassessment, an undeclared diff or changed declarations, always goes to a person.
 
 ### Treatment fields
 
@@ -281,8 +282,8 @@ Rules:
 
 ## 2. Task header
 
-File: `status.md` in the task's folder. The header holds the current state; the body is free text for notes that
-people add.
+File: `status.md` in the task's folder. The header holds the current state; the body is a short summary for readers,
+which the tool writes with the header.
 
 The header is a projection of the event log: the tool rewrites it after every event it appends. When the two
 disagree, the event log is right and the header is rebuilt from it. `id` and `branch` come from the folder name;
@@ -351,7 +352,7 @@ suspended_for: []
 | `declares.canonical` | list of entry references | The patterns whose canonical files the plan says the task touches. |
 | `declares.paths` | list of globs | The paths the plan says the task touches. |
 | `declares.size` | integer | The number of changed lines the plan expects. |
-| `declares.changes_line` | boolean | Whether the task changes the `filierai/` folder outside `work/`. The entries it changes are listed in `declares.paths`. |
+| `declares.changes_line` | boolean | Whether the task changes the `filierai/` folder. The entries it changes are listed in `declares.paths`. |
 | `branch` | string | The task's branch: `task/` and the folder name. It starts from the integration branch, and each round continues on it. |
 | `suspended_for` | list of divergence IDs | The open divergences that suspend the task or a part of it. A divergence ID is `dv-` and a number, unique in the task. |
 
@@ -364,7 +365,7 @@ The status is computed from the log. The first row that applies, from the top, i
 | `closed` | A `closed` event exists. Final. |
 | `abandoned` | An `abandoned` event exists. Final. It may follow any other status. |
 | `escalated` | An `escalated` event is not yet followed by a `phase-started` event. A person restarts the task, with `cause: person`, or abandons it. |
-| `waiting` | A request to a person is open: a `threshold-proposed` without the `threshold-confirmed` that follows it (never the case with `confirm: auto`, where the tool records both together), a `reassessment-proposed` without its `threshold-reassessed`, or an `approval-requested` without its `approval`. |
+| `waiting` | A request to a person is open: a `threshold-proposed` without the `threshold-confirmed` that follows it (never the case with `confirm: auto`, where the tool records both in one commit), a `reassessment-proposed` without its `threshold-reassessed`, or an `approval-requested` without its `approval`. |
 | `suspended` | A `suspended` event with `scope: task` has no `resumed` event for the same divergence. |
 | `blocked` | A `blocked` event has no `unblocked` event after it. |
 | `active` | A phase has started and not ended. |
@@ -402,8 +403,8 @@ Rules:
 ## 3. Task events
 
 File: `events.yml` in the task's folder. A plain YAML sequence, one item per event, in the order they happened.
-Each task has its own file, so two tasks never write the same one. Each event is one commit on the state branch,
-together with the header rebuilt from it.
+Each task has its own file, so two tasks never write the same one. The events that one call of the tool records are one commit on the
+state branch, together with the header rebuilt from them.
 
 - The file is append-only. The tool adds items at the end and never rewrites or removes one.
 - `seq` starts at 1 and grows by one. A gap or a repeated number is a form error.
@@ -525,10 +526,10 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | Type | Records | `outcome` | `reason` | `data` |
 |------|---------|-----------|----------|--------|
 | `task-entered` | A person put the task on the line. | – | – | `title`, `source`, `category`, `depends_on` |
-| `declared` | The plan's declarations were recorded or changed. Always followed by a `threshold-proposed` event. | – | – | `decisions`, `canonical`, `paths`, `size`, `changes_line` |
+| `declared` | The plan's declarations were recorded or changed. While the chain has not started, it is always followed by a `threshold-proposed` event. | – | – | `decisions`, `canonical`, `paths`, `size`, `changes_line` |
 | `threshold-proposed` | The floor was computed from the declarations and the intake station proposed a threshold. | – | required when `proposed` is above `floor` | `floor`, `rules`, `proposed` |
 | `threshold-confirmed` | The proposal was confirmed. With `confirm: person`, a person confirmed it or chose another threshold, not below the floor. With `confirm: auto`, the actor is `tool` and the threshold is the proposed one. | `approved` | required when it differs from the proposal | `threshold` |
-| `reassessment-proposed` | The line proposed a higher threshold for a running task. | – | required | `from`, `to`, `trigger`: `escalation`, `friction` or `undeclared-diff` |
+| `reassessment-proposed` | The line proposed a higher threshold for a running task. | – | required | `from`, `to`, `trigger`: `escalation`, `friction`, `undeclared-diff` or `declarations` |
 | `threshold-reassessed` | A person answered the proposal. The actor is always a person. | `approved` or `rejected` | required when `rejected` | `threshold`: the one in force after the answer |
 | `chain-changed` | The chain was set or changed. | – | required | `chain` |
 | `phase-started` | A phase began. | – | required unless `cause` is `chain` | `cause`: `chain`, `rework`, `merge-conflict`, `rejected-approval`, `spec-change` or `person` |
@@ -546,7 +547,7 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | `merge-queued` | The task entered the merge queue. | – | – | – |
 | `merge-conflict` | The merge found a conflict. | – | required | `with`: task IDs, when known |
 | `merged` | The task's change is on the integration branch. | – | – | `commit`: the commit on the integration branch |
-| `closed` | The task is done. It follows `merged` with nothing in between. | – | – | – |
+| `closed` | The task is done. It follows `merged` and the end of the `merge` phase, with nothing else in between. | – | – | – |
 | `abandoned` | The task left the line unfinished. | – | required | – |
 
 ### Rules on the path of a task
@@ -566,15 +567,17 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   the decisions, before the merge queue. The pull request is the hosting platform's permission to merge; with
   `merge: pull-request` or `pull-request-codeowners`, the `merge` phase records it as an `approval-requested`
   and `approval` pair with `subject: pull-request`.
-- **Merge conflict.** A conflict starts a new round in `implementation` with `cause: merge-conflict`. It does not
-  count against `max_reworks`; a second conflict for the same task escalates it with `limit: conflict`.
+- **Merge conflict.** A conflict ends the `merge` phase `failed` and starts a new round in `implementation` with
+  `cause: merge-conflict`. It does not count against `max_reworks`; a second conflict for the same task escalates
+  it with `limit: conflict`. A `merge-queue` gate that holds because the merged code fails its checks is a
+  conflict too, recorded with a `merge-conflict` event whose reason says so.
 - **Undeclared diff.** An `undeclared-diff` event whose floor is above the confirmed threshold is followed by a
   `reassessment-proposed` event with `trigger: undeclared-diff`. If the person rejects it, the task goes back to
   implementation, as a rework, to take out of the diff what it did not declare: such a diff never reaches review.
   With a floor that is not above the threshold, the event is followed, under `decision-locks`, by an
   `approval-requested` event with `subject: declarations`: an approval records the new declarations with a
   `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
-- **Closing.** When the `merge` phase ends `passed`, the tool records `closed`, writes `closure.md` and moves the
+- **Closing.** After `merged`, the `merge` phase ends `passed` and the tool records `closed`, writes `closure.md` and moves the
   folder to `work/archive/`.
 - **Chain.** Every change of the chain is a `chain-changed` event with its reason: the first treatment, or a
   reassessment that adds phases. A phase is never removed from the chain; a phase that will not run is recorded
@@ -681,7 +684,7 @@ platform hold each role, so a change of people is a change to one file.
 ---
 roles:
   - id: orders-owner
-    handles: ["@maria-rossi"]
+    handles: ["@example-user"]
     areas: [orders]
   - id: architecture-owner
     handles: ["@example-org/architecture"]
