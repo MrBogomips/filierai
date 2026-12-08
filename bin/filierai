@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// The line's command-line tool. Claude Code puts this folder on the command path while the plugin is enabled.
+
+const io = {
+  stdout: (text) => process.stdout.write(text),
+  stderr: (text) => process.stderr.write(text),
+};
+
+import("../line/cli.mjs")
+  .then(({ run }) => run(process.argv.slice(2), io))
+  .then((status) => {
+    process.exitCode = status;
+  })
+  .catch((error) => {
+    if (error?.code === "ERR_MODULE_NOT_FOUND") {
+      io.stderr(`filierai: ${error.message}\nIf a dependency is missing, run "npm ci" in the plugin's folder.\n`);
+    } else {
+      io.stderr(`filierai: unexpected error\n${error?.stack ?? error}\n`);
+    }
+    process.exitCode = 70;
+  });
