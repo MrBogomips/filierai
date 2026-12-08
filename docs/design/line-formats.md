@@ -7,7 +7,7 @@ specification, implementation, review, review by a person, merge. This document 
 reads and writes:
 
 1. the [line configuration](#1-line-configuration): risk thresholds and the treatment each one gets;
-2. the [task header](#2-task-header): the current state of one task;
+2. the [task header](#2-task-header): the current state of one task, with the declarations of its plan;
 3. the [task events](#3-task-events): the history of one task;
 4. the [specification criteria](#4-specification-criteria): what "done" means for one task, and how each
    criterion is proved;
@@ -258,7 +258,7 @@ chain has started, from a reassessment, an undeclared diff or changed declaratio
 | Field | Type | Meaning |
 |-------|------|---------|
 | `confirm` | enum | Who confirms a threshold proposed at intake. `person`: a person. `auto`: the tool, without waiting. Default `person`. |
-| `chain` | list of phases | The chain a task of this threshold starts with. Phases: `analysis`, `specification`, `implementation`, `review`, `human-review`, `merge`. Every chain ends with `merge`. |
+| `chain` | list of phases | The chain a task of this threshold starts with. Phases, always in this order and each at most once: `analysis`, `specification`, `implementation`, `review`, `human-review`, `merge`. Every chain has `implementation` and ends with `merge`. |
 | `max_reworks` | integer ≥ 0 | How many reworks a task may have. The failure after the last one escalates the task to a person. |
 | `reviewers` | list | Who reviews. `checks`: the checks the map selects for the diff. `independent`: a read-only reviewer that has not seen the implementation. `domain`: the domain reviewers the diff selects. `area-owner`: the owner of the area. |
 | `approvals` | list of phases | Phases a person must approve before the task leaves them. |
@@ -400,6 +400,32 @@ Rules:
 - A reassessment only raises the threshold. It recomputes the chain from the new treatment. Phases already passed
   stay passed; a phase the new chain has before the current one, and the old chain did not have, is recorded as
   `skipped`.
+
+### Declarations in the plan
+
+File: `plan.md` in the task's folder. The header holds what the task declares it will touch; the body is the plan.
+The tool copies the declarations into a `declared` event each time a station hands it the plan.
+
+```yaml
+---
+task: t-0042
+declares:
+  decisions: [dh-0027]
+  canonical: [patterns/aggregate-access]
+  paths: ["src/Orders/**", "Directory.Packages.props"]
+  size: 180
+  changes_line: false
+---
+```
+
+| Field | Type | Required | Meaning |
+|-------|------|----------|---------|
+| `task` | task ID | yes | The task this plan belongs to. |
+| `declares.decisions` | list of decision IDs | yes, may be empty | As in the task header. |
+| `declares.canonical` | list of entry references | yes, may be empty | As in the task header. |
+| `declares.paths` | list of globs | yes, at least one | As in the task header. |
+| `declares.size` | integer ≥ 0 | yes | As in the task header. |
+| `declares.changes_line` | boolean | no | As in the task header. Default `false`. |
 
 ## 3. Task events
 
