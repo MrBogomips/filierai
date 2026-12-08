@@ -7,6 +7,10 @@ import Version from '../../components/Version.astro';
 
 You want the agents that work on your project to know its decisions, copy the right code and run the right checks. The setup skill collects those decisions from the people who own the project, and writes them into one folder of the repository, `filierai/`. This page describes FilierAI <Version />.
 
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
+:::
+
 ## <a id="start" />Start the setup
 
 Open Claude Code in the project, on a branch, and ask for it in your words, for example "set up FilierAI on this project". The skill then:
@@ -42,4 +46,4 @@ Before asking for an approval, the skill runs `filierai project check` and shows
 
 - [The filierai/ folder](/filierai/project-folder/): the format of each file.
 - [Close a change](/filierai/close/): how the checks map is used.
-- [V1, the laboratory equipment register](/filierai/cases/v1/): a setup that skips most branches.
+- [V1, the laboratory equipment register](/filierai/cases/v1/): a setup that skips the branches it does not need.

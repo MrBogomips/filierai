@@ -7,6 +7,10 @@ import Version from '../../components/Version.astro';
 
 The skills call a command-line tool, `filierai`, through its `project` group, for everything that must come out the same on every run. Claude Code puts it on the command path while the plugin is enabled. This page describes FilierAI <Version />.
 
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
+:::
+
 Every command accepts `--json`, which prints the same result as JSON, and `--root <dir>`, the project's root, by default the current folder. The exit status is 0 when the command succeeded, 1 when it failed or refused, 2 when the call was malformed.
 
 ## <a id="check" />`filierai project check`

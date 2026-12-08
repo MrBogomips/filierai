@@ -7,6 +7,10 @@ import Version from '../../../components/Version.astro';
 
 Gli skill chiamano uno strumento a riga di comando, `filierai`, con il suo gruppo `project`, per tutto ciò che deve uscire uguale a ogni esecuzione. Claude Code lo mette nel percorso dei comandi mentre il plugin è attivo. Questa pagina descrive FilierAI <Version />.
 
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
+:::
+
 Ogni comando accetta `--json`, che stampa lo stesso risultato in JSON, e `--root <cartella>`, la radice del progetto, per default la cartella corrente. Il codice di uscita è 0 quando il comando è riuscito, 1 quando è fallito o ha rifiutato, 2 quando la chiamata era malformata.
 
 ## <a id="check" />`filierai project check`

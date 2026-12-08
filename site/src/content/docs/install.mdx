@@ -7,6 +7,10 @@ import Version from '../../components/Version.astro';
 
 You want FilierAI in Claude Code, ready to set up a project. These steps install FilierAI <Version /> and its required domain plugin, eng-skills.
 
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
+:::
+
 ## <a id="requirements" />Requirements
 
 - Claude Code with plugin dependency support.
@@ -33,6 +37,8 @@ You want FilierAI in Claude Code, ready to set up a project. These steps install
    ops-skills -        not-installed
    WARNING eng-skills 0.9.0 has no filierai.yml: which nodes it covers is unknown
    WARNING ui-skills is not installed: its nodes keep only their guiding question
+   WARNING sec-skills is not installed: its nodes keep only their guiding question
+   WARNING ops-skills is not installed: its nodes keep only their guiding question
    ```
 
    Warnings never stop FilierAI. A missing plugin, or one that does not declare what it covers, only means that its topics get the guiding question and no method.

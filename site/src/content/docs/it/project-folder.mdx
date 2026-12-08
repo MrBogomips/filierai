@@ -7,6 +7,10 @@ import Version from '../../../components/Version.astro';
 
 Tutto ciò che FilierAI sa di un progetto sta in una cartella alla sua radice, `filierai/`, in file semplici che le persone rivedono nelle pull request e che gli agenti leggono prima di scrivere codice. Questa pagina descrive i formati di FilierAI <Version />.
 
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
+:::
+
 ```text
 filierai/
   README.md                            indice: copertura, fasi, plugin letti
@@ -17,7 +21,7 @@ filierai/
   checks.md                            quali controlli girano per quali percorsi
 ```
 
-Fuori dalla cartella FilierAI scrive solo una sezione di `AGENTS.md`, le righe dei code owner e la configurazione della CI.
+Fuori dalla cartella FilierAI scrive solo una sezione di `AGENTS.md`, le righe dei code owner, la configurazione della CI e la chiave `pattern_refs` dei file di tailoring dei plugin di dominio.
 
 ## <a id="rules" />Regole per ogni file
 
@@ -27,6 +31,10 @@ Fuori dalla cartella FilierAI scrive solo una sezione di `AGENTS.md`, le righe d
 - Chi legge ignora un campo che non conosce, e chi scrive lo conserva.
 - Ogni tipo di voce ha un budget di righe per il corpo. Superarlo è un segnale per la revisione, non un errore.
 - `filierai project check` valida tutto: un errore di forma fa fallire il controllo.
+
+## <a id="index" />Indice
+
+`README.md` è l'indice della cartella. La sua intestazione contiene la versione del formato (`format`), la versione della tassonomia (`taxonomy`), i plugin di dominio come li ha riportati `filierai project plugins` (`plugins`) e le fasi del setup con il loro stato e la loro approvazione (`phases`). Il corpo dice che cosa FilierAI copre nel progetto ed elenca ogni artefatto con le decisioni o le risposte che realizza, in al più 80 righe.
 
 ## <a id="references" />Rimandi
 
