@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSpec } from "./documents.mjs";
-import { Refusal } from "./git.mjs";
+import { Refusal, git, tryGit } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { NEW_ROUND_CAUSES, nextInChain } from "./log.mjs";
 import { statusOf } from "./projection.mjs";
@@ -14,9 +14,8 @@ import { listTasks, readTask, readTasksOnLine, recordEvents, storeDocument } fro
 import { PHASES } from "./vocabulary.mjs";
 
 const SPEC_FILE = "spec.md";
+const EVENTS_FILE = "events.yml";
 const STATION_OF = { analysis: "analysis", specification: "specification", implementation: "implementation", review: "reviewer" };
-// A task holds one of the places of max_parallel from its first implementation until its review has passed.
-const HOLDS_A_PLACE = ["active", "passed", "failed"];
 // A person always answers for this phase, whatever the treatment's approvals say.
 const ALWAYS_APPROVED = ["human-review"];
 // Phases that end through a command of their own.
@@ -48,12 +47,11 @@ export function upcoming(state) {
   const failure = `${failed} failed in round ${state.round}`;
   if (failed === "merge") return after("implementation", "merge-conflict", failure);
   if (failed === "review" || failed === "human-review") return after("implementation", "rework", failure);
-  // An implementation that fails after a person's rejection takes out what was rejected; otherwise a criterion
-  // could not stand, and the specification is written again.
-  if (failed === "implementation") {
-    return state.lastEnded.rejected ? after("implementation", "rework", failure) : after("specification", "spec-change", "a criterion must change");
-  }
-  return after(failed, "rejected-approval", `the approval of ${failed} was rejected`);
+  const { rejected } = state.lastEnded;
+  if (failed !== "implementation" || rejected === "phase") return after(failed, "rejected-approval", `the approval of ${failed} was rejected`);
+  // A person rejected what the implementation asked, and it takes that out; otherwise a criterion could not
+  // stand, and the specification is written again.
+  return rejected ? after("implementation", "rework", failure) : after("specification", "spec-change", "a criterion must change");
 }
 
 /**
@@ -120,13 +118,13 @@ export function next(line, id) {
  */
 export function start(line, id, phase, options) {
   let held = null;
-  // Read before the lock: the sources are the integration branch's, and do not change with the state.
   let sources = null;
   const result = recordEvents(
     line,
     id,
     (state, task, work) => {
       if (state.phase) throw new Refusal(`${id} is in ${state.phase}: the phase ends first`);
+      refuseWhileWaiting(state, id);
       if (!state.confirmed || state.chain.length === 0) throw new Refusal(`${id} has no confirmed threshold yet: its chain is not set`);
       const next = upcoming(state);
       if (!next) throw new Refusal(`${id} has no phase left to start`);
@@ -156,17 +154,34 @@ export function start(line, id, phase, options) {
   return { ...result, started: held === null, held };
 }
 
+/** A task that waits for a person starts nothing, and records no hold either. */
+function refuseWhileWaiting(state, id) {
+  const waits = [
+    [state.escalated, `is escalated: a person restarts it with restart ${id} <phase>, or abandons it`],
+    [state.reassessmentOpen, "has a proposed raise that waits for a person's answer"],
+    [state.approvalOpen, "has a request that waits for a person's answer"],
+    [[...state.suspended.values()].includes("task"), "is suspended by a divergence"],
+  ];
+  const wait = waits.find(([holds]) => holds);
+  if (wait) throw new Refusal(`${id} ${wait[1]}`);
+}
+
 const sameMembers = (one, other) => one.length === other.length && one.every((member) => other.includes(member));
 
 /** What holds a task that is about to start a phase, or null. */
 function holdOn(line, state, task, work, next, sources) {
   if (!state.chainStarted) {
-    const closed = new Set(
+    const left = new Map(
       listTasks(work)
-        .filter((other) => other.archived && readTask(line, other.id, work).header.status === "closed")
-        .map((other) => other.id),
+        .filter((other) => other.archived)
+        .map((other) => [other.id, readTask(line, other.id, work).header.status]),
     );
-    const open = (state.entered.depends_on ?? []).filter((other) => !closed.has(other));
+    const needed = state.entered.depends_on ?? [];
+    const abandoned = needed.filter((other) => left.get(other) === "abandoned");
+    if (abandoned.length > 0) {
+      throw new Refusal(`${task.id} depends on ${abandoned.join(", ")}, abandoned: a person abandons ${task.id}, or enters it again without that dependency`);
+    }
+    const open = needed.filter((other) => left.get(other) !== "closed");
     if (open.length > 0) return { cause: "depends-on", by: open, reason: `${open.join(", ")} must be on the integration branch first` };
   }
   if (next.phase !== "implementation") return null;
@@ -175,17 +190,12 @@ function holdOn(line, state, task, work, next, sources) {
     const unconfirmed = (state.declares?.decisions ?? []).filter((decision) => sources.decisions.get(decision)?.status !== "confirmed");
     if (unconfirmed.length > 0) return { cause: "decision", by: unconfirmed, reason: `${unconfirmed.join(", ")} must be confirmed before implementation starts` };
   }
-  const atWork = readTasksOnLine(line, work).filter((other) => other.task.id !== task.id && holdsAPlace(other.header));
+  const atWork = readTasksOnLine(line, work).filter((other) => other.task.id !== task.id && other.state.atWork);
   if (atWork.length >= line.config.max_parallel) {
     const who = atWork.map((other) => other.task.id).join(", ");
-    return { cause: "capacity", by: [], reason: `${who} is in implementation or review, and the line runs ${line.config.max_parallel} at a time` };
+    return { cause: "capacity", by: [], reason: `${who} is between its implementation and a passed review, and the line runs ${line.config.max_parallel} at a time` };
   }
   return null;
-}
-
-function holdsAPlace(header) {
-  const stateOf = (phase) => header.steps.find((step) => step.phase === phase)?.state;
-  return HOLDS_A_PLACE.includes(stateOf("implementation")) && stateOf("review") !== "passed";
 }
 
 /**
@@ -213,20 +223,27 @@ export function end(line, id, phase, { specChange = false, reason, ...options } 
       if (needsApproval(line, state, phase) && !state.phaseApproved) {
         throw new Refusal(`a person approves the ${phase} of ${id} before it ends: run request ${id} phase`);
       }
-      if (phase === "specification") requireSpec(task, id);
+      if (phase === "specification") requireSpec(line, task, id);
       return [{ ...ended, outcome: "passed" }];
     },
     options,
   );
 }
 
-function requireSpec(task, id) {
+function requireSpec(line, task, id) {
+  const handIt = `hand the tool the file with store ${id} spec <file>`;
   try {
     storedSpec(task, id);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    throw new Refusal(`${id} has no specification yet: hand the tool the file with store ${id} spec <file>`);
+    throw new Refusal(`${id} has no specification yet: ${handIt}`);
   }
+  // A specification that starts again is written again: the one of the run before does not end this one.
+  const lastCommit = (...search) => git(line.work, ["log", "-1", "--format=%H", ...search]).trim();
+  const started = lastCommit("-G", "^ *type: phase-started$", "--", `${task.folder}/${EVENTS_FILE}`);
+  const stored = lastCommit("--", `${task.folder}/${SPEC_FILE}`);
+  const since = started !== stored && tryGit(line.work, ["merge-base", "--is-ancestor", started, stored]).ok;
+  if (!since) throw new Refusal(`the specification of ${id} has not changed since the phase started again: ${handIt}`);
 }
 
 function storedSpec(task, id) {
@@ -249,6 +266,8 @@ export function store(line, id, kind, text) {
   if (spec.task !== id) throw new Refusal(`the specification is of ${spec.task}, not of ${id}`);
   const stored = storeDocument(line, id, SPEC_FILE, text, (state) => {
     if (state.phase !== "specification") throw new Refusal(`a specification is stored while ${id} is in the specification phase`);
+    if (state.approvalOpen) throw new Refusal(`the specification of ${id} waits for a person's answer: it does not change meanwhile`);
+    if (state.phaseApproved) throw new Refusal(`the specification of ${id} is approved: a change goes back through a new specification phase`);
   });
   return { id, criteria: spec.criteria.length, ...stored };
 }
@@ -267,6 +286,9 @@ export function request(line, id, subject, options) {
     id,
     (state) => {
       if (!state.phase) throw new Refusal(`${id} is in no phase`);
+      if (ENDED_BY[state.phase] || !needsApproval(line, state, state.phase)) {
+        throw new Refusal(`the ${state.phase} of ${id} does not take a person's approval`);
+      }
       if (state.phaseApproved) throw new Refusal(`the ${state.phase} of ${id} is already approved`);
       return [{ type: "approval-requested", actor: "supervisor", ...where(state), data: { subject } }];
     },
@@ -332,7 +354,9 @@ function raiseAnswer(line, state, id, { actor, approve, reason }) {
   // The chain only grows: the phases of the new treatment are added to those the task already has.
   const added = line.config.treatments[raise.to].chain.filter((phase) => !state.chain.includes(phase));
   const chain = PHASES.filter((phase) => state.chain.includes(phase) || added.includes(phase));
-  const here = PHASES.indexOf(state.phase ?? upcoming(state)?.phase ?? PHASES.at(-1));
+  // A phase the raise adds is skipped only when the task has run a later one: a task between two phases still
+  // goes through what comes after the last it ended.
+  const here = PHASES.indexOf(state.phase ?? state.lastEnded?.phase ?? PHASES[0]);
   const passedBy = added.filter((phase) => PHASES.indexOf(phase) < here);
   return [
     reassessed,
@@ -370,7 +394,8 @@ export function restart(line, platform, id, phase, { role, reason, newRound = fa
     (state) => {
       if (!state.escalated) throw new Refusal(`${id} is not escalated: only an escalated task is restarted by a person`);
       if (!state.chain.includes(phase)) throw new Refusal(`"${phase ?? ""}" is not a phase of the chain of ${id}: ${state.chain.join(", ")}`);
-      return [{ type: "phase-started", actor, phase, round: state.round + (newRound ? 1 : 0), reason, data: { cause: "person" } }];
+      const started = { type: "phase-started", actor, phase, round: state.round + (newRound ? 1 : 0), reason, data: { cause: "person" } };
+      return state.blocked ? [{ type: "unblocked", actor: "tool", round: state.round }, started] : [started];
     },
     options,
   );

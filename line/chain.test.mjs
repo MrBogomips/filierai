@@ -177,7 +177,7 @@ describe("start", () => {
 
     const held = start(line, second, "implementation");
     assert.deepEqual([held.held.cause, held.held.by], ["capacity", []]);
-    assert.match(held.held.reason, /t-0001 is in implementation or review, and the line runs 1 at a time/);
+    assert.match(held.held.reason, /t-0001 is between its implementation and a passed review, and the line runs 1 at a time/);
     assert.deepEqual([held.header.status, held.header.blocked_by], ["blocked", []]);
 
     record(line, first, gatePassed(1));
@@ -336,7 +336,7 @@ describe("review by a person", () => {
     assert.deepEqual(rejected.events[2].data, { limit: "max-reworks" });
     assert.equal(rejected.header.status, "escalated");
     assert.deepEqual([next(line, id).waits_for, next(line, id).command], ["person", "restart t-0001 <phase> | abandon t-0001"]);
-    assert.throws(() => start(line, id), refuses(/escalated: only a person restarts it/));
+    assert.throws(() => start(line, id), refuses(/is escalated: a person restarts it/));
   });
 
   it("lets a person restart an escalated task, in the same round or in a new one", (t) => {
@@ -408,5 +408,156 @@ describe("abandon", () => {
     assert.equal(listTasks(line.work)[0].archived, true);
     assert.deepEqual([next(line, id).waits_for, next(line, id).action], ["nobody", "the task is abandoned"]);
     assert.throws(() => start(line, id), refuses(/has left the line/));
+  });
+});
+
+describe("a task that waits or goes back", () => {
+  const second = { ...TASK, title: "Export orders as CSV" };
+  const noReworks = (files) => ({ ...files, "filierai/line.md": files["filierai/line.md"].replaceAll("max_reworks: 3", "max_reworks: 0") });
+  const change = (from, to) => (files) => {
+    assert.ok(files["filierai/line.md"].includes(from), from);
+    return { ...files, "filierai/line.md": files["filierai/line.md"].replace(from, to) };
+  };
+  const LOW = "chain: [specification, implementation, review, merge]\n    max_reworks: 2\n    reviewers: [checks, independent]\n    approvals: []";
+
+  function approvedSpecification(line, id) {
+    start(line, id, "specification");
+    store(line, id, "spec", spec(id));
+    request(line, id, "phase");
+    answer(line, owner, id, "phase", { ...AS_OWNER, approve: true });
+  }
+
+  it("records no hold on an escalated task, which a person restarts even when it was blocked", (t) => {
+    const line = lineOf(t, noReworks);
+    const id = ready(line, { threshold: "high" });
+    run(line, id, "analysis");
+    approvedSpecification(line, id);
+    end(line, id, "specification");
+    implement(line, id);
+    review(line, id);
+    start(line, id, "human-review");
+    request(line, id, "phase");
+    answer(line, owner, id, "phase", { ...AS_OWNER, approve: false, reason: "the message is wrong" });
+    const other = ready(line, { task: second });
+    run(line, other, "specification");
+    start(line, other, "implementation");
+
+    assert.throws(() => start(line, id), refuses(/is escalated/));
+    record(line, id, { type: "blocked", actor: "tool", round: 1, reason: "held by hand", data: { cause: "capacity", by: [] } });
+    const restarted = restart(line, owner, id, "implementation", { ...AS_OWNER, reason: "one more round" });
+    assert.deepEqual(types(restarted), ["unblocked", "phase-started"]);
+    assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("does not start a phase, or record a hold, while a proposed raise waits for its answer", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    run(line, id, "specification");
+    record(line, id, { type: "reassessment-proposed", actor: "tool", round: 1, reason: "for the test", data: { from: "low", to: "high", trigger: "declarations" } });
+    assert.throws(() => start(line, id), refuses(/has a proposed raise that waits for a person's answer/));
+  });
+
+  it("keeps the specification a person is asked about, or has approved, as it is", (t) => {
+    const line = lineOf(t);
+    const id = ready(line, { threshold: "high" });
+    run(line, id, "analysis");
+    start(line, id, "specification");
+    store(line, id, "spec", spec(id));
+    request(line, id, "phase");
+    assert.throws(() => store(line, id, "spec", `${spec(id)}\nMore.\n`), refuses(/waits for a person's answer/));
+    answer(line, owner, id, "phase", { ...AS_OWNER, approve: true });
+    assert.throws(() => store(line, id, "spec", `${spec(id)}\nMore.\n`), refuses(/is approved/));
+  });
+
+  it("goes back to the specification after a raise was rejected in the implementation", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    run(line, id, "specification");
+    start(line, id, "implementation");
+    declare(line, id, plan(id, { paths: ["Directory.Packages.props"] }));
+    answer(line, owner, id, "raise", { ...AS_OWNER, approve: false, reason: "the package stays out" });
+    end(line, id, "implementation", { specChange: true, reason: "ac-1 cannot stand" });
+    const again = start(line, id);
+    assert.deepEqual(again.events.map(({ phase, round, data }) => [phase, round, data.cause]), [["specification", 2, "spec-change"]]);
+    assert.equal(again.header.reworks ?? 0, 0);
+  });
+
+  it("ends a specification that started again only with a specification stored since", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    run(line, id, "specification");
+    start(line, id, "implementation");
+    end(line, id, "implementation", { specChange: true, reason: "ac-1 cannot stand" });
+    start(line, id, "specification");
+    assert.throws(() => end(line, id, "specification"), refuses(/has not changed since the phase started again/));
+    assert.match(store(line, id, "spec", `${spec(id)}\nThe criterion as it stands now.\n`).commit, /^[0-9a-f]+$/);
+    assert.deepEqual(types(end(line, id, "specification")), ["phase-ended"]);
+  });
+
+  it("keeps its place while its specification is written again", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    const other = ready(line, { task: second });
+    run(line, id, "specification");
+    run(line, other, "specification");
+    start(line, id, "implementation");
+    end(line, id, "implementation", { specChange: true, reason: "ac-1 cannot stand" });
+    start(line, id, "specification");
+    assert.equal(start(line, other, "implementation").held.cause, "capacity");
+  });
+
+  it("gives its place back after implementation when its chain has no review", (t) => {
+    const line = lineOf(t, change(LOW, LOW.replace("review, ", "")));
+    const id = ready(line);
+    const other = ready(line, { task: second });
+    run(line, id, "specification");
+    run(line, other, "specification");
+    implement(line, id);
+    assert.equal(start(line, other, "implementation").started, true);
+  });
+
+  it("refuses to start when a task it depends on was abandoned", (t) => {
+    const line = lineOf(t);
+    const first = ready(line);
+    const { id } = enter(line, owner, { ...second, dependsOn: [first] });
+    declare(line, id, plan(id));
+    propose(line, id, "low");
+    abandon(line, owner, first, { ...AS_OWNER, reason: "withdrawn" });
+    assert.throws(() => start(line, id), refuses(/depends on t-0001, abandoned/));
+  });
+
+  it("asks a person only about the phases that take an approval", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    start(line, id, "specification");
+    assert.throws(() => request(line, id, "phase"), refuses(/the specification of t-0001 does not take a person's approval/));
+    store(line, id, "spec", spec(id));
+    end(line, id, "specification");
+    implement(line, id);
+    start(line, id, "review");
+    assert.throws(() => request(line, id, "phase"), refuses(/the review of t-0001 does not take a person's approval/));
+  });
+
+  it("starts an implementation again in the same round when its approval was rejected", (t) => {
+    const line = lineOf(t, change(LOW, LOW.replace("approvals: []", "approvals: [implementation]")));
+    const id = ready(line);
+    run(line, id, "specification");
+    start(line, id, "implementation");
+    request(line, id, "phase");
+    answer(line, owner, id, "phase", { ...AS_OWNER, approve: false, reason: "not this way" });
+    const again = start(line, id);
+    assert.deepEqual(again.events.map(({ phase, round, data }) => [phase, round, data.cause]), [["implementation", 1, "rejected-approval"]]);
+  });
+
+  it("keeps the review by a person that a raise adds between the review and the merge", (t) => {
+    const line = lineOf(t);
+    const id = ready(line);
+    run(line, id, "specification");
+    implement(line, id);
+    review(line, id);
+    record(line, id, { type: "reassessment-proposed", actor: "tool", round: 1, reason: "for the test", data: { from: "low", to: "high", trigger: "declarations" } });
+    const answered = answer(line, owner, id, "raise", { ...AS_OWNER, approve: true });
+    assert.deepEqual(answered.events.filter((event) => event.outcome === "skipped").map((event) => event.phase), ["analysis"]);
+    assert.equal(next(line, id).command, `start ${id} human-review`);
   });
 });

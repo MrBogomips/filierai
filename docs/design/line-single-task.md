@@ -179,14 +179,18 @@ same.
 
 With `max_parallel: 1`, a task whose next phase is `implementation` while another task holds the place gets a
 `blocked` event with `cause: capacity`. A task holds the place from its first `implementation` until its `review`
-has passed, reworks included, or until it leaves the line; a task that goes back to `implementation` after its
-review, from a rejected review by a person or a merge conflict, holds it again. Tasks in intake, in the phases
+has passed, reworks and a specification written again included, or until it leaves the line; where the chain has
+no `review`, until its `implementation` has passed. A task that goes back to `implementation` after its review,
+from a rejected review by a person or a merge conflict, holds it again. Tasks in intake, in the phases
 before their first implementation, or in the merge queue do not count.
 
 After a failure the tool derives where the task goes: a failed `review` or `human-review` is a rework; a failed
 `merge` goes back to `implementation` as a merge conflict; a phase whose approval was rejected starts again in
 the same round; an `implementation` that failed after a person rejected what it asked is a rework, and one the
 supervisor ended with `--spec-change` goes back to `specification`.
+
+A task that is escalated, or waits for a person's answer, starts nothing and records no hold. A task that depends
+on an abandoned task does not start: a person abandons it too, or enters it again without that dependency.
 
 ## Gates and hooks
 

@@ -423,7 +423,7 @@ Rules:
   floor rules.
 - A reassessment only raises the threshold. It recomputes the chain from the new treatment. Phases already passed
   stay passed; a phase the new chain has before the current one, and the old chain did not have, is recorded as
-  `skipped`.
+  `skipped`. Between two phases the current one is the last that ended: a phase added after it still runs.
 
 ### Declarations in the plan
 
@@ -610,10 +610,16 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 - **Rework.** A failed review, or a rejected `human-review`, starts a new round in `implementation` with
   `cause: rework`. It counts against `max_reworks`.
 - **Rejected approval.** When a person rejects a phase listed in `approvals`, the phase ends `failed` and starts
-  again with `cause: rejected-approval`. The round does not change.
+  again with `cause: rejected-approval`. The round does not change. Only a phase listed in `approvals`, and
+  `human-review`, takes an `approval-requested` with `subject: phase`.
+- **Ended by a rejection.** A phase that ends because a person rejected something is ended by the tool, with the
+  `phase-ended` event right after the answer. A rejection that leaves the phase open, such as a rejected raise the
+  declarations asked for, does not change where the task goes when the phase later fails.
 - **Changed criterion.** When a criterion must change during implementation, the phase ends `failed` and
   `specification` starts again with `cause: spec-change`. The chain continues from there in a new round, which
-  does not count against `max_reworks`.
+  does not count against `max_reworks`. A specification that starts again ends only with a specification stored
+  after it started, and the stored specification does not change while a person is asked about it or after the
+  approval.
 - **Human review and pull request.** In `human-review` a person judges the change against the specification and
   the decisions, before the merge queue. The pull request is the hosting platform's permission to merge; with
   `merge: pull-request` or `pull-request-codeowners`, the `merge` phase records it as an `approval-requested`
