@@ -5,7 +5,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 
-const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
+export const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
 
 /**
  * Replays a log from its first event.
@@ -58,7 +58,10 @@ function initialState() {
     round: 1,
     steps: new Map(), // phase -> pending | active | passed | failed | skipped
     lastEnded: null, // { phase, outcome, rejected }: rejected when a person rejected an approval in the phase
-    rejected: false, // a person rejected an approval in the running phase
+    rejected: false, // a person rejected an approval or a proposed raise in the running phase
+    phaseApproved: false, // a person approved the running phase
+    reworks: 0, // phases started with the cause rework
+    conflicts: 0, // phases started with the cause merge-conflict
     approvalOpen: null, // the subject
     blocked: null, // the ids that hold the task
     suspended: new Map(), // divergence -> scope
@@ -79,7 +82,7 @@ const isDone = (state, phase) => ["passed", "skipped"].includes(step(state, phas
 const rank = (thresholds, name) => (thresholds ? thresholds.indexOf(name) : -1);
 
 /** The first phase of the chain that still has to run, when every phase before it is done. */
-function nextInChain(state) {
+export function nextInChain(state) {
   return state.chain.find((phase) => !isDone(state, phase)) ?? null;
 }
 
@@ -282,7 +285,10 @@ const APPLY = {
   "reassessment-proposed": (state, event) => (state.reassessmentOpen = { from: event.data.from, to: event.data.to }),
   "threshold-reassessed"(state, event) {
     state.reassessmentOpen = null;
-    if (event.outcome !== "approved") return;
+    if (event.outcome !== "approved") {
+      state.rejected = state.phase !== null;
+      return;
+    }
     state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };
     state.reassessments += 1;
   },
@@ -292,6 +298,9 @@ const APPLY = {
     state.round = event.round ?? state.round;
     state.chainStarted = true;
     state.rejected = false;
+    state.phaseApproved = false;
+    if (event.data.cause === "rework") state.reworks += 1;
+    if (event.data.cause === "merge-conflict") state.conflicts += 1;
     state.escalated = false;
     state.exitGatePassed = false;
     state.mergeQueued = false;
@@ -320,6 +329,7 @@ const APPLY = {
   approval(state, event) {
     state.approvalOpen = null;
     if (event.outcome === "rejected") state.rejected = true;
+    else if (event.data.subject === "phase") state.phaseApproved = true;
   },
   blocked: (state, event) => (state.blocked = [...event.data.by]),
   unblocked: (state) => (state.blocked = null),

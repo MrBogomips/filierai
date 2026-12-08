@@ -1,12 +1,10 @@
 // The commands of the tool that set the line up and look after its state. Each returns a text for a person and
 // the same result as data.
 
-import { read } from "./commands-intake.mjs";
+import { read, withNotes } from "./command-helpers.mjs";
 import { initLine, openLine, stateCommit } from "./state.mjs";
 import { Refusal } from "./git.mjs";
 import { checkState, rebuildHeader } from "./tasks.mjs";
-
-const withNotes = (lines, notes) => [...lines, ...notes.map((note) => `note: ${note}`)].join("\n");
 
 export const init = {
   summary: "Sets this checkout up for the line: init <integration branch>",

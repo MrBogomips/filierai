@@ -1,25 +1,9 @@
 // The commands of intake: enter, declare, propose, confirm. Each reads its arguments, calls intake.mjs and says
 // what was recorded.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
-import { parseArgs } from "node:util";
-import { Refusal } from "./git.mjs";
+import { TEXT, read, readHandedFile, recorded, withNotes as text } from "./command-helpers.mjs";
 import * as intake from "./intake.mjs";
 import { openLine } from "./state.mjs";
-
-/** Reads a command's options and positional arguments; an unknown option is a refusal, not a crash. */
-export function read(args, options = {}) {
-  try {
-    return parseArgs({ args, options, allowPositionals: true, strict: true });
-  } catch (error) {
-    throw new Refusal(error.message);
-  }
-}
-
-const TEXT = { type: "string" };
-const recorded = (result) => `recorded ${result.events.map((event) => event.type).join(", ")} (state ${result.commit})`;
-const text = (lines, notes) => [...lines, ...notes.map((note) => `note: ${note}`)].join("\n");
 
 export const enter = {
   summary: "Enters a task: enter --title <title> --source <source> --category <area> --role <role> [--depends-on <task>]...",
@@ -35,10 +19,8 @@ export const declare = {
   async run({ args, cwd }) {
     const { positionals } = read(args);
     const [task, file] = positionals;
-    if (!file) throw new Refusal("name the plan file: declare <task> <plan file>");
-    const path = resolve(cwd, file);
-    if (!existsSync(path) || !statSync(path).isFile()) throw new Refusal(`there is no file ${file}`);
-    const result = intake.declare(openLine(cwd), task, readFileSync(path, "utf8"));
+    const plan = readHandedFile(cwd, file, "name the plan file: declare <task> <plan file>");
+    const result = intake.declare(openLine(cwd), task, plan);
     const raise = result.events.find((event) => event.type === "reassessment-proposed");
     const lines = [recorded(result), ...(raise ? [`the declarations raise the floor to ${raise.data.to}: a person answers the proposed raise`] : [])];
     return { text: text(lines, result.notes), data: result };
