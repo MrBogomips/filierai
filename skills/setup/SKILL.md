@@ -8,14 +8,19 @@ description: Sets up FilierAI on a project - an interview over the suite's taxon
 The person decides; you recommend, record and write. Every file you write follows
 [formats.md](references/formats.md), and `filierai project check` must pass before you ask for an approval.
 
+Write the files with your file tools, inside the project. The only commands the setup needs are `filierai project`
+and git on the project's branch: no helper scripts, no temporary files, no calls to the hosting platform.
+
 ## Before the interview
 
 1. Work on a branch of the project, never on its integration branch.
-2. Run `filierai project plugins`. Show the person the table and every warning as it is; a missing plugin or an
-   unknown contract does not stop the setup. Its nodes keep only their guiding question, recorded with
+2. Run `filierai project plugins`. It sees the plugins installed and those the session loads with `--plugin-dir`.
+   When it says it cannot see the latter, tell the person, and use `--from <file>` only with a plugin list they give
+   you. Show the person the table and every warning as it is; a missing plugin or an unknown contract does not stop
+   the setup. Its nodes keep only their guiding question, recorded with
    `method: none`.
 3. Ask who the person is in the project: their role (lowercase, with dashes) and the areas they own. Write
-   `filierai/roles.md` with their handle on the hosting platform. An answer from someone who does not own the area
+   `filierai/roles.md` with the handle on the hosting platform they give you; do not look it up. An answer from someone who does not own the area
    becomes a `proposed` decision.
 4. Read what the project already has (README, instruction files, ADRs, build script, CI) so you do not ask what the
    files answer. Propose those answers instead, as answers to confirm.

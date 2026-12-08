@@ -8,7 +8,7 @@ import { readFrontMatter } from "../line/front-matter.mjs";
 import { compareMaps, mapShapeProblem, runChecks, selectChecks } from "./checks.mjs";
 import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
-import { listInstalled, readDeclarations } from "./plugins.mjs";
+import { listInstalled, listSessionDirs, readDeclarations } from "./plugins.mjs";
 import { coverage, readTaxonomy } from "./taxonomy.mjs";
 import { validateFolder } from "./validate.mjs";
 
@@ -194,7 +194,13 @@ async function commandPlugins({ from }) {
       throw refuse(`cannot read the plugin list ${from}: ${error.message}`);
     }
   } else {
-    ({ plugins, error: listError } = listInstalled());
+    const installed = listInstalled();
+    const session = listSessionDirs();
+    plugins = [...session.plugins, ...installed.plugins];
+    const unseen = session.error
+      ? `${session.error}: plugins loaded with --plugin-dir are not seen; list them with --from <file>`
+      : null;
+    listError = [installed.error, unseen].filter(Boolean).join("; ") || null;
   }
   const declarations = readDeclarations(plugins);
   const lines = declarations.map((d) => {
