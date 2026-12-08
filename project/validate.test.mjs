@@ -102,6 +102,13 @@ describe("decisions", () => {
     assert.match(errors(findingsFor(replaceIn(path, "[filierai/checks.md]", "[]"))).join(), /realized_by must list/);
   });
 
+  it("name the model of a minimum-model decision", () => {
+    const changes = replaceIn(path, "type: check", "type: minimum-model");
+    assert.match(errors(findingsFor(changes)).join(), /model is required/);
+    const named = replaceIn(path, "type: check", "type: minimum-model\nmodel: sonnet");
+    assert.deepEqual(errors(findingsFor(named)), []);
+  });
+
   it("signal a body over the budget", () => {
     const changes = replaceIn(path, "Every change runs the build and the tests.", "line\n".repeat(16));
     assert.match(signals(findingsFor(changes)).join(), /over the budget of 15/);
@@ -123,6 +130,14 @@ describe("patterns", () => {
 
   it("need a name that matches the file name", () => {
     assert.match(errors(findingsFor(replaceIn(path, "pattern: endpoint", "pattern: handler"))).join(), /file name/);
+  });
+
+  it("may wait for their code while proposed", () => {
+    const changes = replaceIn(path, "reference: src/Api/InstrumentsEndpoints.cs:3\ncommit: abc1234\n", "");
+    const proposed = { [path]: changes[path].replace("status: confirmed", "status: proposed").replace(
+      "verification: [tests/Architecture/LayerTests.cs:3]\n", "") };
+    assert.deepEqual(errors(findingsFor(proposed)), []);
+    assert.match(errors(findingsFor(changes)).join(), /reference is required/);
   });
 
   it("signal a reference whose file changed since its commit", () => {

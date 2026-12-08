@@ -25,10 +25,16 @@ describe("skip_if conditions", () => {
 });
 
 describe("coverage", () => {
-  it("leaves every node unanswered before the interview", () => {
+  it("leaves every node unanswered before the interview, and every branch applying", () => {
     const rows = coverage(nodes, []);
     assert.equal(rows.length, nodes.size);
-    assert.ok(rows.every((row) => row.state === "unanswered"));
+    for (const row of rows) assert.equal(row.state, nodes.get(row.node).level === 1 ? "applies" : "unanswered");
+  });
+
+  it("reads a skipped node as the answer none in a condition", () => {
+    const conditioned = [...nodes.values()].find((node) => (node.skip_if ?? []).includes("frontend == none"));
+    const rows = coverage(nodes, [{ node: "frontend", outcome: "skipped" }]);
+    assert.equal(stateOf(rows, conditioned.id).state, "skipped");
   });
 
   it("lists each first-level branch before its own nodes", () => {

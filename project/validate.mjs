@@ -95,6 +95,7 @@ function validateDecision(ctx, entry) {
   f.structural();
   f.refs("sources", { required: true });
   f.refs("realized_by", { required: header.status === "confirmed" });
+  if (header.type === "minimum-model") f.string("model");
   f.budget("decision");
 }
 
@@ -105,8 +106,11 @@ function validatePattern(ctx, entry) {
   if (!ID.name.test(String(header.pattern ?? ""))) f.error("pattern must be lowercase with dashes");
   else if (header.pattern !== stem) f.error(`pattern "${header.pattern}" must match the file name "${stem}"`);
   f.list("rules");
-  f.refs("reference", { single: true, required: true });
-  if (!ID.commit.test(String(header.commit ?? ""))) f.error("commit must be the abbreviated or full hash");
+  // A proposed pattern may wait for code that does not exist yet; once it has a reference, it has its commit.
+  f.refs("reference", { single: true, required: header.status !== "proposed" });
+  if (header.reference != null && !ID.commit.test(String(header.commit ?? ""))) {
+    f.error("commit must be the abbreviated or full hash the reference was read at");
+  }
   f.string("area");
   f.oneOf("status", PATTERN_STATUSES);
   f.refs("adr", { required: false });

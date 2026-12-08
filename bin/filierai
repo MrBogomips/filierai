@@ -9,6 +9,16 @@ const io = {
 
 const GROUPS = { line: "../line/cli.mjs", project: "../project/cli.mjs" };
 
+if (process.argv[2] === "--help") {
+  io.stdout(
+    "usage: filierai <group> <command> [--json] [options]\n\n" +
+      "Groups:\n  line     the line: tasks through their phases\n" +
+      "  project  the project's filierai/ folder: check, coverage, checks, plugins, frictions\n\n" +
+      'Run "filierai <group> --help" for the commands of a group.\n',
+  );
+  process.exit(0);
+}
+
 // An unknown group goes to the line's entry, which reports the usage error.
 import(GROUPS[process.argv[2]] ?? GROUPS.line)
   .then(({ run }) => run(process.argv.slice(2), io))

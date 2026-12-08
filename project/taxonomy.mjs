@@ -47,12 +47,15 @@ export function parseCondition(condition) {
  * Says how far an interview has reached every node of the taxonomy.
  *
  * A node is covered by its own answer, by a skipped ancestor, or by a `skip_if` condition that the answers make
- * true. A condition on a node that has no answer yet is undecided, and does not skip.
+ * true. A condition on a node that has no answer yet is undecided, and does not skip; a skipped node reads as the
+ * answer `none`, so that `frontend == none` holds when the frontend branch is skipped. A first-level node is a
+ * branch, not a question: without an answer of its own it is `applies`, and only its nodes need answers.
  *
  * @param {Map<string, TaxonomyNode>} nodes - The taxonomy.
  * @param {{ node: string, outcome: string, answer?: string | null }[]} answers - The interview's answers.
  * @returns {{ node: string, state: string, by: string | null }[]} One row per node, in taxonomy order. `state` is
- *   an answer's outcome, `skipped` for a node covered by an ancestor or a condition, or `unanswered`.
+ *   an answer's outcome, `skipped` for a node covered by an ancestor or a condition, `applies` for a branch that
+ *   is not skipped, or `unanswered`.
  */
 export function coverage(nodes, answers) {
   const byNode = new Map(answers.map((answer) => [answer.node, answer]));
@@ -64,7 +67,7 @@ export function coverage(nodes, answers) {
     if (ancestor) return { node: node.id, state: "skipped", by: ancestor };
     const condition = (node.skip_if ?? []).find((text) => conditionHolds(byNode, text));
     if (condition) return { node: node.id, state: "skipped", by: condition };
-    return { node: node.id, state: "unanswered", by: null };
+    return { node: node.id, state: node.level === 1 ? "applies" : "unanswered", by: null };
   });
 }
 
@@ -79,8 +82,12 @@ function conditionHolds(byNode, text) {
   const condition = parseCondition(text);
   if (!condition) return false;
   const answer = byNode.get(condition.node);
-  if (!answer || answer.outcome !== "decided" || answer.answer == null) return false;
-  const equal = String(answer.answer) === condition.value;
+  if (!answer) return false;
+  let value = null;
+  if (answer.outcome === "skipped") value = "none";
+  else if (answer.outcome === "decided" && answer.answer != null) value = String(answer.answer);
+  if (value === null) return false;
+  const equal = value === condition.value;
   return condition.op === "==" ? equal : !equal;
 }
 

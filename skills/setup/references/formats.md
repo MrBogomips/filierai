@@ -49,6 +49,7 @@ the role and the date. Body: what FilierAI covers and what it does not, then the
 | Artifact | Realizes |
 |---|---|
 | filierai/checks.md | dh-0001, dh-0002 |
+| filierai/patterns/endpoint.md | interviews/2026-12-08-start/code.layering |
 ```
 
 Budget: 80 lines.
@@ -86,7 +87,8 @@ realized_by: [filierai/checks.md]
 ---
 ```
 
-`proposed`: chosen by someone who does not own the area, applied but flagged until the owner confirms. `open`: not
+A `minimum-model` decision names the model in a `model` field. `proposed`: chosen by someone who does not own the
+area, applied but flagged until the owner confirms. `open`: not
 reached, or in conflict with another decision. `sources` is required; `realized_by` is required once confirmed.
 Body: the decision in two or three sentences and its reason. Budget: 15 lines.
 
@@ -114,7 +116,8 @@ last_reviewed: 2026-12-08
 ```
 
 Body, three fixed sections: `## When`, `## When not`, `## Notes`. Budget: 20 lines; what does not fit is a skill or
-an ADR. `verification` is required once confirmed.
+an ADR. `verification` is required once confirmed. A `proposed` pattern whose code does not exist yet leaves out
+`reference` and `commit`: never point them at unrelated code.
 
 ## Interview answer, `interviews/<date>-<slug>/<node>.md`
 
@@ -134,7 +137,8 @@ date: 2026-12-08
 ---
 ```
 
-A skipped first-level node skips its whole branch. `reason` is required for `skipped` and `open`. A later session
+A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
+other nodes. A first-level node that applies needs no answer file: only its nodes do. `reason` is required for `skipped` and `open`. A later session
 replaces an earlier answer to the same node. Body: the recommendation with its pros and cons, and the person's
 comment. Budget: 25 lines.
 

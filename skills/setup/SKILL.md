@@ -26,13 +26,14 @@ Run `filierai project coverage` to see what is left, at the start and after each
 
 1. **Branches first.** For each first-level branch, ask once whether it applies. A branch that does not apply is one
    answer file on the first-level node, `outcome: skipped`, with the reason in the person's words. Do not ask its
-   nodes one by one.
+   nodes one by one. A branch that applies needs no file of its own.
 2. **Then the nodes, in order of the cost of a wrong answer**: nodes with a structural category first, then the
    rest. Up to four questions per round, each with the node's guiding question and options.
 3. **Each question carries a recommendation** with pros, cons and, where it helps, a short snippet. When a skill of
    an installed plugin carries the node's method (the `nodes` of its declaration), follow that skill for the
    recommendation and record it as `method`. When none does, say that the suite has no method for the node yet.
-4. **Record every answer** as it comes, one file per node, with the author. The person may delegate a node, leave it
+4. **Record every answer** as it comes, one file per node, with the author. Record only what the person said or
+   confirmed: a node with no answer stays unanswered, never filled with a guess. The person may delegate a node, leave it
    open or skip it: each needs its reason. A choice outside the node's options is allowed: record it as said.
 5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
    keeps the project's decision register, and link the ADR from the answer. Without it, the answer is the record.
@@ -48,7 +49,8 @@ Write, from the answers:
 - `checks.md`: the project's own build and test command, and the reviewers of the installed plugins for the paths
   they cover; the paths of each structural category the project has;
 - `README.md`: the plugins as reported, the phases, what FilierAI covers and what it does not, and the index of
-  artifacts and the decisions they realize. Every artifact realizes a decision;
+  artifacts, each with the decision, ADR or interview answer it realizes. An artifact that realizes none has no
+  reason to exist;
 - a short `## FilierAI` section in `AGENTS.md`: the folder, `filierai project check`, and that an agent reads the
   decisions and patterns that concern its change before writing code.
 
@@ -58,7 +60,7 @@ When eng-skills' tailoring has a key for the folder of pattern references, set i
 
 For each construct of the backend's reference feature (endpoint, data access, validation, test), write a pattern
 that points at the canonical code with the commit it was read at, and the test that verifies it. Code that does not
-exist yet leaves its pattern `proposed` without `verification`, and the phase open. Do not write product code here.
+exist yet leaves its pattern `proposed`, without `reference`, `commit` and `verification`, and the phase open. Do not write product code here.
 
 ## Closing a phase
 
