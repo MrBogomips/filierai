@@ -607,6 +607,8 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   With a floor that is not above the threshold, the event is followed, under `decision-locks`, by an
   `approval-requested` event with `subject: declarations`: an approval records the new declarations with a
   `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
+  While either answer is pending the `implementation` phase stays open and the task is `waiting`: the phase ends
+  `passed` after an approval and `failed` after a rejection.
 - **Closing.** After `merged`, the `merge` phase ends `passed` and the tool records `closed`, writes `closure.md` and moves the
   folder to `work/archive/`.
 - **Chain.** Every change of the chain is a `chain-changed` event with its reason: the first treatment, or a

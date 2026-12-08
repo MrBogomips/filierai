@@ -1,0 +1,325 @@
+// Replays a task's event log: what state the task is in after its events, and whether each event was allowed
+// where it stands. The rules are those of docs/design/line-formats.md ("Rules on the path of a task", "Gates and
+// hooks"). The form of a single event is checked in events.mjs; limits that come from the configuration, such as
+// the number of reworks, belong to the commands.
+
+const NEW_ROUND_CAUSES = ["rework", "merge-conflict", "spec-change"];
+
+/**
+ * Replays a log from its first event.
+ *
+ * @param {object[]} events - The events, each already valid in form.
+ * @param {{ thresholds?: string[] }} [options] - The thresholds from lowest to highest, to compare a threshold with
+ *   a floor. Without them those comparisons are skipped.
+ * @returns {{ state: object, problems: string[] }} The state after the last event, and one sentence for every
+ *   event the log should not hold where it does.
+ */
+export function replay(events, options = {}) {
+  const state = initialState();
+  const problems = [];
+  for (const event of events) {
+    for (const problem of refusals(state, event, options)) problems.push(`event ${event.seq} (${event.type}) ${problem}`);
+    apply(state, event);
+  }
+  return { state, problems };
+}
+
+/**
+ * Says why an event cannot follow a log.
+ *
+ * @param {object} state - The state `replay` returned for the log.
+ * @param {object} event - The event to add.
+ * @param {{ thresholds?: string[] }} [options]
+ * @returns {string[]} The reasons; empty when the event is allowed.
+ */
+export function refusals(state, event, options = {}) {
+  if (state.closed || state.abandoned) return ["comes after the task left the line"];
+  if (event.type === "task-entered") return state.entered ? ["repeats the entry of the task"] : [];
+  if (!state.entered) return ["comes before task-entered"];
+  return RULES[event.type]?.(state, event, options) ?? [];
+}
+
+function initialState() {
+  return {
+    entered: null, // the task-entered event's data
+    declares: null,
+    proposal: null, // { floor, rules, proposed, reason }
+    proposalOpen: false,
+    confirmed: null, // { threshold, by, at }
+    reassessments: 0,
+    reassessmentOpen: null, // { from, to }
+    chain: [],
+    chainStarted: false,
+    phase: null,
+    round: 1,
+    steps: new Map(), // phase -> pending | active | passed | failed | skipped
+    lastEnded: null, // { phase, outcome, rejected }: rejected when a person rejected an approval in the phase
+    rejected: false, // a person rejected an approval in the running phase
+    approvalOpen: null, // the subject
+    blocked: null, // the ids that hold the task
+    suspended: new Map(), // divergence -> scope
+    escalated: false,
+    exitGatePassed: false,
+    verdicts: new Map(), // reviewer -> outcome, in the current round
+    mergeQueued: false,
+    mergeGatePassed: false,
+    merged: false,
+    closed: false,
+    abandoned: false,
+    recent: [], // the last two events, as type and outcome
+  };
+}
+
+const step = (state, phase) => state.steps.get(phase) ?? "pending";
+const isDone = (state, phase) => ["passed", "skipped"].includes(step(state, phase));
+const rank = (thresholds, name) => (thresholds ? thresholds.indexOf(name) : -1);
+
+/** The first phase of the chain that still has to run, when every phase before it is done. */
+function nextInChain(state) {
+  return state.chain.find((phase) => !isDone(state, phase)) ?? null;
+}
+
+const AFTER_MERGE = "comes after the change was merged";
+
+const RULES = {
+  "threshold-proposed"(state) {
+    if (state.declares === null) return ["comes before any declared event"];
+    if (state.chainStarted) return ["proposes a threshold after the chain has started: a raise is a reassessment"];
+    return [];
+  },
+
+  "threshold-confirmed"(state, event, { thresholds }) {
+    if (!state.proposalOpen) return ["answers no proposal"];
+    const problems = [];
+    const { threshold } = event.data;
+    const differs = threshold !== state.proposal.proposed;
+    if (thresholds && rank(thresholds, threshold) < rank(thresholds, state.proposal.floor)) problems.push("confirms a threshold below the floor");
+    if (differs && event.actor === "tool") problems.push("is an automatic confirmation of a threshold that was not proposed");
+    if (differs && !event.reason) problems.push("needs a reason, because the threshold differs from the proposal");
+    return problems;
+  },
+
+  "chain-changed"(state, event) {
+    if (state.confirmed === null) return ["sets a chain before the threshold is confirmed"];
+    // Before the chain starts nothing has run, and the chain is simply that of the confirmed threshold.
+    if (!state.chainStarted) return [];
+    const removed = state.chain.filter((phase) => !event.data.chain.includes(phase));
+    return removed.length > 0 ? [`removes ${removed.join(", ")} from the chain: a phase that will not run is skipped`] : [];
+  },
+
+  "reassessment-proposed"(state, event) {
+    if (!state.chainStarted) return ["proposes a raise before the chain has started"];
+    if (state.reassessmentOpen) return ["proposes a raise while another waits for its answer"];
+    return event.data.from === state.confirmed.threshold ? [] : ["starts from a threshold that is not the one in force"];
+  },
+
+  "threshold-reassessed"(state, event) {
+    if (!state.reassessmentOpen) return ["answers no proposed raise"];
+    const expected = event.outcome === "approved" ? state.reassessmentOpen.to : state.reassessmentOpen.from;
+    return event.data.threshold === expected ? [] : [`must leave the threshold at ${expected}`];
+  },
+
+  "phase-started": phaseStarted,
+  "phase-ended": phaseEnded,
+
+  "gate-checked"(state, event) {
+    if (event.data.gate === "implementation-exit") {
+      return state.phase === "implementation" ? [] : ["checks the end of an implementation that is not running"];
+    }
+    return state.phase === "merge" && state.mergeQueued ? [] : ["checks a merge that is not queued"];
+  },
+
+  "review-verdict"(state, event) {
+    if (state.phase !== "review") return ["is a verdict outside the review phase"];
+    return state.verdicts.has(event.data.reviewer) ? [`is a second verdict of ${event.data.reviewer} in the round`] : [];
+  },
+
+  "approval-requested"(state, event) {
+    if (state.approvalOpen) return ["asks while another request waits for its answer"];
+    const needs = { phase: state.phase !== null, "pull-request": state.phase === "merge", declarations: state.phase === "implementation" };
+    return needs[event.data.subject] ? [] : [`asks about ${event.data.subject} in a phase that does not have it`];
+  },
+
+  approval(state, event) {
+    return state.approvalOpen === event.data.subject ? [] : ["answers no request"];
+  },
+
+  "undeclared-diff"(state) {
+    return state.phase === "implementation" ? [] : ["reports a diff outside the implementation phase"];
+  },
+
+  blocked: (state) => (state.blocked ? ["blocks a task that is already blocked"] : []),
+  unblocked: (state) => (state.blocked ? [] : ["unblocks a task that is not blocked"]),
+
+  suspended(state, event) {
+    return state.suspended.has(event.data.divergence) ? ["repeats an open divergence"] : [];
+  },
+
+  resumed(state, event) {
+    return state.suspended.has(event.data.divergence) ? [] : ["settles a divergence that is not open"];
+  },
+
+  escalated(state) {
+    if (state.escalated) return ["escalates a task that is already escalated"];
+    return state.phase === null ? [] : ["escalates while a phase is running: the phase ends first"];
+  },
+
+  "merge-queued"(state) {
+    if (state.merged) return [AFTER_MERGE];
+    if (state.phase !== "merge") return ["queues a merge outside the merge phase"];
+    return state.approvalOpen ? ["queues a merge while a request waits for its answer"] : [];
+  },
+
+  "merge-conflict"(state) {
+    if (state.merged) return [AFTER_MERGE];
+    return state.phase === "merge" && state.mergeQueued ? [] : ["reports a conflict of a merge that is not queued"];
+  },
+
+  merged(state) {
+    if (state.merged) return [AFTER_MERGE];
+    if (state.phase !== "merge" || !state.mergeQueued) return ["merges a task that is not queued"];
+    return state.mergeGatePassed ? [] : ["merges without a passed merge-queue gate of the tool after the task was queued"];
+  },
+
+  closed(state) {
+    const [merged, ended] = state.recent;
+    const sound = merged?.type === "merged" && ended?.type === "phase-ended" && ended.phase === "merge" && ended.outcome === "passed";
+    return sound ? [] : ["must follow merged and the end of the merge phase, with nothing in between"];
+  },
+};
+
+function phaseStarted(state, event) {
+  const { phase } = event;
+  const cause = event.data.cause;
+  if (state.phase !== null) return [`starts ${phase} while ${state.phase} is running`];
+  if (state.chain.length === 0) return ["starts a phase before the chain is set"];
+  if (!state.chain.includes(phase)) return [`starts ${phase}, which is not in the chain`];
+
+  const waits = [
+    [state.proposalOpen, "a proposed threshold waits for its confirmation"],
+    [state.reassessmentOpen, "a proposed raise waits for its answer"],
+    [state.approvalOpen, "a request waits for its answer"],
+    [state.blocked, "the task is blocked"],
+    [[...state.suspended.values()].includes("task"), "a divergence suspends the task"],
+    [state.escalated && cause !== "person", "the task is escalated: only a person restarts it"],
+    [!state.escalated && cause === "person", "the task is not escalated"],
+  ];
+  const problems = waits.filter(([holds]) => holds).map(([, text]) => `starts a phase while ${text}`);
+
+  const failed = state.lastEnded?.outcome === "failed" ? state.lastEnded.phase : null;
+  const allowed = {
+    chain: failed === null && phase === nextInChain(state),
+    rework: phase === "implementation" && ["implementation", "review", "human-review"].includes(failed),
+    "merge-conflict": phase === "implementation" && failed === "merge",
+    "rejected-approval": phase === failed && state.lastEnded.rejected,
+    "spec-change": phase === "specification" && failed === "implementation",
+    person: true,
+  };
+  if (!allowed[cause]) problems.push(`cannot start ${phase} with the cause ${cause} here`);
+
+  const expected = NEW_ROUND_CAUSES.includes(cause) ? state.round + 1 : state.round;
+  const personMayAdvance = cause === "person" && event.round === state.round + 1;
+  if (event.round !== expected && !personMayAdvance) problems.push(`must be in round ${expected}`);
+  return problems;
+}
+
+function phaseEnded(state, event) {
+  const { phase, outcome } = event;
+  if (outcome === "skipped") {
+    if (!state.chain.includes(phase)) return [`skips ${phase}, which is not in the chain`];
+    return step(state, phase) === "pending" && state.phase !== phase ? [] : [`skips ${phase}, which has already run`];
+  }
+  if (state.phase !== phase) return [`ends ${phase}, which is not running`];
+
+  const problems = [];
+  if (state.approvalOpen) problems.push("ends a phase while a request waits for its answer");
+  if (state.reassessmentOpen) problems.push("ends a phase while a proposed raise waits for its answer");
+  if (outcome !== "passed") {
+    if (phase === "merge" && state.merged) problems.push("fails merge after the change was merged");
+    return problems;
+  }
+
+  if (phase === "implementation" && !state.exitGatePassed) {
+    problems.push("passes implementation without a passed implementation-exit gate of the tool in the round");
+  }
+  if (phase === "review") {
+    const outcomes = [...state.verdicts.values()];
+    if (outcomes.length === 0) problems.push("passes review without a verdict");
+    if (outcomes.includes("failed")) problems.push("passes review with a failed verdict");
+  }
+  if (phase === "merge" && !state.merged) problems.push("passes merge before the change is merged");
+  return problems;
+}
+
+const APPLY = {
+  // The state holds copies: whoever changes it does not change the events.
+  "task-entered": (state, event) => (state.entered = structuredClone(event.data)),
+  declared: (state, event) => (state.declares = { changes_line: false, ...structuredClone(event.data) }),
+  "threshold-proposed"(state, event) {
+    state.proposal = { ...structuredClone(event.data), reason: event.reason ?? null };
+    state.proposalOpen = true;
+  },
+  "threshold-confirmed"(state, event) {
+    state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };
+    state.proposalOpen = false;
+  },
+  "reassessment-proposed": (state, event) => (state.reassessmentOpen = { from: event.data.from, to: event.data.to }),
+  "threshold-reassessed"(state, event) {
+    state.reassessmentOpen = null;
+    if (event.outcome !== "approved") return;
+    state.confirmed = { threshold: event.data.threshold, by: event.actor, at: event.at };
+    state.reassessments += 1;
+  },
+  "chain-changed": (state, event) => (state.chain = [...event.data.chain]),
+  "phase-started"(state, event) {
+    state.phase = event.phase;
+    state.round = event.round ?? state.round;
+    state.chainStarted = true;
+    state.rejected = false;
+    state.escalated = false;
+    state.exitGatePassed = false;
+    state.mergeQueued = false;
+    state.mergeGatePassed = false;
+    state.merged = false;
+    if (event.phase === "review") state.verdicts.clear();
+    // The phases after the one that starts will run again, unless they are skipped.
+    const later = state.chain.slice(state.chain.indexOf(event.phase) + 1);
+    for (const phase of later) if (step(state, phase) !== "skipped") state.steps.set(phase, "pending");
+    state.steps.set(event.phase, "active");
+  },
+  "phase-ended"(state, event) {
+    state.steps.set(event.phase, event.outcome);
+    if (event.outcome === "skipped") return;
+    state.phase = null;
+    state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: state.rejected };
+  },
+  "gate-checked"(state, event) {
+    if (event.actor !== "tool") return;
+    const passed = event.outcome === "passed";
+    if (event.data.gate === "implementation-exit") state.exitGatePassed = passed;
+    else state.mergeGatePassed = passed;
+  },
+  "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),
+  "approval-requested": (state, event) => (state.approvalOpen = event.data.subject),
+  approval(state, event) {
+    state.approvalOpen = null;
+    if (event.outcome === "rejected") state.rejected = true;
+  },
+  blocked: (state, event) => (state.blocked = [...event.data.by]),
+  unblocked: (state) => (state.blocked = null),
+  suspended: (state, event) => state.suspended.set(event.data.divergence, event.data.scope),
+  resumed: (state, event) => state.suspended.delete(event.data.divergence),
+  escalated: (state) => (state.escalated = true),
+  "merge-queued"(state) {
+    state.mergeQueued = true;
+    state.mergeGatePassed = false;
+  },
+  merged: (state) => (state.merged = true),
+  closed: (state) => (state.closed = true),
+  abandoned: (state) => (state.abandoned = true),
+};
+
+function apply(state, event) {
+  APPLY[event.type]?.(state, event);
+  state.recent = [state.recent.at(-1), { type: event.type, phase: event.phase, outcome: event.outcome }].filter(Boolean);
+}
