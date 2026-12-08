@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { INHERITED } from "../git.mjs";
 import { docExample } from "./doc-examples.mjs";
 
 Object.assign(process.env, {
@@ -16,13 +17,16 @@ Object.assign(process.env, {
   GIT_COMMITTER_EMAIL: "line@example.com",
 });
 
+// A test run started by a git hook inherits the variables that point git at the hook's repository.
+for (const name of INHERITED) delete process.env[name];
+
 export const INTEGRATION = "dev";
 export const STATE = "filierai-line";
 
 /** Runs git in a folder and returns what it printed; fails the test when git fails. */
 export function gitIn(cwd, ...args) {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} in ${cwd}: ${result.stderr}`);
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")} in ${cwd}: ${result.error?.message ?? result.stderr}`);
   return result.stdout.trim();
 }
 

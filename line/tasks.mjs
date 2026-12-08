@@ -3,6 +3,7 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { stringify } from "yaml";
 import { checkEvents, parseEventLog } from "./events.mjs";
 import { Refusal } from "./git.mjs";
@@ -89,7 +90,11 @@ export function recordEvents(line, id, drafts, { now = () => new Date(), folder 
     const { header } = projectHeader(task.folder, events, { thresholds });
     mkdirSync(task.dir, { recursive: true });
     // The log is append-only: what is already in the file is never written again.
-    writeFileSync(join(task.dir, EVENTS_FILE), log.text + stringify(added, { lineWidth: 0 }));
+    const text = `${log.text}${log.text === "" || log.text.endsWith("\n") ? "" : "\n"}${stringify(added, { lineWidth: 0 })}`;
+    if (!isDeepStrictEqual(parseEventLog(text, `${task.folder}/${EVENTS_FILE}`, { thresholds }), events)) {
+      throw new Error(`${task.folder}/${EVENTS_FILE} would not read back as the events it should hold`);
+    }
+    writeFileSync(join(task.dir, EVENTS_FILE), text);
     writeFileSync(join(task.dir, STATUS_FILE), formatStatus(header));
     if (LEFT_THE_LINE.includes(header.status)) {
       mkdirSync(join(work, ARCHIVE), { recursive: true });

@@ -203,8 +203,10 @@ Provisional:
 - **Creation.** `init` creates the state branch as a branch with no parent, with an empty `filierai/work/` (git
   keeps the folder through a `.gitkeep` file), and a worktree for it at `.filierai/line/` in the main checkout. It
   adds that path to the checkout's local exclude file, so that it never shows up in a diff or a commit of the
-  project. Where the remote already has a state branch, `init` takes that one. It refuses a missing or invalid
-  `line.md` or `roles.md` before it creates anything, and running it again changes nothing.
+  project. Where the remote already has a state branch, `init` takes that one; when the remote cannot be reached
+  it creates none, because a second state branch would share no history with the first. It refuses a missing or
+  invalid `line.md` or `roles.md` before it creates anything. Running it again changes nothing, and puts back a
+  state worktree whose folder was deleted.
 - **Remote.** The state goes to the remote the integration branch tracks, or to `origin`. The tool reads `line.md`
   and `roles.md` from the remote's copy of the integration branch as the checkout last fetched it, and from the
   local branch where there is no remote copy.
@@ -212,6 +214,8 @@ Provisional:
   commits and pushes. The commit message names the task and the events:
   `t-0042 phase-started implementation round 2 (seq 24)`, or
   `t-0042 threshold-confirmed, chain-changed (seq 4-5)` when one call records several.
+- **Hooks of the project.** None of the project's git hooks runs for the tool's commits and pushes of the state:
+  they are for the project's code.
 - **Lock.** The lock is a file in the repository's git folder that names the process that holds it. A second
   command that finds it fails and asks to be run again; the lock of a process that is gone is taken over.
 - **One writer.** The line has one writer at a time. If the remote state branch has commits the local one lacks,

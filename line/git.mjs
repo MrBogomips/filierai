@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 
 // A hook or another git command may have set these for its own repository.
-const INHERITED = [
+export const INHERITED = Object.freeze([
   "GIT_DIR",
   "GIT_WORK_TREE",
   "GIT_INDEX_FILE",
@@ -13,7 +13,10 @@ const INHERITED = [
   "GIT_COMMON_DIR",
   "GIT_PREFIX",
   "GIT_NAMESPACE",
-];
+]);
+
+// The project's git hooks are for the project's own commits and pushes: none runs for what the tool does.
+const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 /** A request the tool refuses: the message says what is missing. The command line reports it without a trace. */
 export class Refusal extends Error {
@@ -50,7 +53,7 @@ function environment() {
  * @throws {GitError} When git cannot be started.
  */
 export function tryGit(cwd, args, { input } = {}) {
-  const result = spawnSync("git", args, { cwd, env: environment(), input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync("git", [...NO_HOOKS, ...args], { cwd, env: environment(), input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw new GitError(args, { ...result, stderr: "" });
   return { ok: result.status === 0, stdout: result.stdout.replace(/\r?\n$/, ""), stderr: result.stderr };
 }

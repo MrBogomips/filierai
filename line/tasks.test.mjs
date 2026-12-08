@@ -95,6 +95,17 @@ describe("recording events", () => {
     });
   });
 
+  it("adds after a log whose last line was left open", (t) => {
+    const line = lineOf(t);
+    const events = lowTaskLog();
+    play(line, events.slice(0, 2));
+    tamper(line, `${FOLDER}/events.yml`, (text) => text.trimEnd());
+
+    recordEvents(line, ID, [draft(events[2])], { now: NOW });
+    assert.equal(parseEventLog(readFileSync(join(line.work, FOLDER, "events.yml"), "utf8")).length, 3);
+    assert.deepEqual(checkState(line), { tasks: 1, problems: [] });
+  });
+
   it("keeps the header in step with the log through a whole task", (t) => {
     const line = lineOf(t);
     const events = highTaskInRework();

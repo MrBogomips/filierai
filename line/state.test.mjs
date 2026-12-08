@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { INTEGRATION_KEY, STATE_WORKTREE, initLine, isDirty, openLine, writeState } from "./state.mjs";
@@ -103,6 +103,26 @@ describe("init", () => {
     return makeProject(t, { files: { ...files, "filierai/line.md": files["filierai/line.md"].replace(/^thresholds:.*$/m, "thresholds: []") } });
   });
 
+  it("refuses to start a second state when the remote cannot be reached", (t) => {
+    const { checkout, clone, remote } = makeProject(t);
+    initLine(checkout, INTEGRATION);
+    const other = clone("other");
+    gitIn(other, "update-ref", "-d", `refs/remotes/origin/${STATE}`);
+    renameSync(remote, `${remote}.away`);
+
+    assert.throws(() => initLine(other, INTEGRATION), refuses(/could not be reached.*run init again/));
+    assert.equal(spawnSync("git", ["rev-parse", "--verify", "--quiet", STATE], { cwd: other }).status, 1);
+  });
+
+  it("puts the state worktree back when its folder was deleted", (t) => {
+    const { checkout } = makeProject(t);
+    initLine(checkout, INTEGRATION);
+    rmSync(join(checkout, ".filierai"), { recursive: true });
+
+    assert.equal(initLine(checkout, INTEGRATION).created, false);
+    assert.equal(openLine(checkout).stateBranch, STATE);
+  });
+
   it("refuses a folder that is not in a repository", (t) => {
     const { root } = makeProject(t);
     assert.throws(() => initLine(root, INTEGRATION), refuses(/not inside a git repository/));
@@ -119,6 +139,12 @@ describe("opening the line", () => {
     const { checkout } = initialised(t);
     gitIn(checkout, "worktree", "remove", "--force", STATE_WORKTREE);
     assert.throws(() => openLine(checkout), refuses(/state worktree .* is missing/));
+  });
+
+  it("refuses when the state worktree is on another branch", (t) => {
+    const { checkout, line } = initialised(t);
+    gitIn(line.worktree, "switch", "--quiet", "-c", "elsewhere");
+    assert.throws(() => openLine(checkout), refuses(/not on the branch filierai-line/));
   });
 
   it("finds the main checkout from a subfolder and from another worktree", (t) => {
@@ -193,6 +219,16 @@ describe("a change of state", () => {
     assert.match(result.notes.join("\n"), /interrupted before its commit/);
     assert.equal(existsSync(join(line.work, "interrupted.txt")), false);
     assert.deepEqual(log(line.worktree), ["write a.txt", "start the line's state"]);
+  });
+
+  it("runs none of the project's git hooks", (t) => {
+    const { line, checkout, remote } = initialised(t);
+    for (const hook of ["prepare-commit-msg", "pre-commit", "post-commit", "pre-push"]) {
+      writeFileSync(join(checkout, ".git/hooks", hook), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    }
+    const result = writeState(line, note("a.txt"));
+    assert.deepEqual(result.notes, []);
+    assert.equal(gitIn(remote, "rev-parse", STATE), gitIn(line.worktree, "rev-parse", "HEAD"));
   });
 
   it("works in a project with no remote", (t) => {

@@ -2,7 +2,7 @@
 // those of "The state branch" in docs/design/line-single-task.md: one writer at a time, one commit per call of the
 // tool, never a merge or a forced push.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseLineConfig, unsupportedSettings } from "./config.mjs";
 import { parseRoleMap } from "./documents.mjs";
@@ -44,17 +44,25 @@ export function initLine(cwd, branch) {
 
   let created = false;
   if (!hasRef(checkout, `refs/heads/${stateBranch}`)) {
-    if (remote) fetchState(checkout, remote, stateBranch, notes);
     const tracking = `refs/remotes/${remote}/${stateBranch}`;
+    const reached = remote ? fetchState(checkout, remote, stateBranch) : null;
     if (remote && hasRef(checkout, tracking)) git(checkout, ["branch", "--quiet", "--no-track", stateBranch, tracking]);
-    else {
+    else if (reached && !reached.ok) {
+      // The remote may hold a state branch already: a second one would share no history with it.
+      throw new Refusal(`the remote ${remote} could not be reached, so the tool cannot tell whether the project has a state branch: run init again when it can (${reached.detail})`);
+    } else {
       createStateBranch(checkout, stateBranch);
       created = true;
     }
   }
 
   if (existsSync(join(worktree, ".git"))) requireOnBranch(worktree, stateBranch);
-  else git(checkout, ["worktree", "add", "--quiet", worktree, stateBranch]);
+  else {
+    // A worktree whose folder was deleted is still on git's list until it is pruned.
+    git(checkout, ["worktree", "prune"]);
+    const added = tryGit(checkout, ["worktree", "add", "--quiet", worktree, stateBranch]);
+    if (!added.ok) throw new Refusal(`the state worktree ${STATE_WORKTREE} could not be created (${lastLine(added.stderr)})`);
+  }
 
   exclude(commonDir);
   git(checkout, ["config", "--local", INTEGRATION_KEY, branch]);
@@ -81,6 +89,7 @@ export function openLine(cwd) {
   if (!existsSync(join(worktree, ".git"))) {
     throw new Refusal(`the state worktree ${STATE_WORKTREE} is missing: run filierai line init ${integration}`);
   }
+  requireOnBranch(worktree, config.state_branch);
   return Object.freeze({
     checkout,
     commonDir,
@@ -223,17 +232,23 @@ function discard(worktree) {
   git(worktree, ["clean", "--quiet", "--force", "-d"]);
 }
 
-/** Fetches the remote state branch. A remote that has no such branch yet is not a problem; one out of reach is a note. */
-function fetchState(checkout, remote, stateBranch, notes) {
+const lastLine = (text) => text.trim().split("\n").at(-1) ?? "";
+
+/**
+ * Fetches the remote state branch. A remote that has no such branch yet has answered: only one out of reach is
+ * not ok.
+ */
+function fetchState(checkout, remote, stateBranch) {
   const refspec = `+refs/heads/${stateBranch}:refs/remotes/${remote}/${stateBranch}`;
   const fetched = tryGit(checkout, ["fetch", "--quiet", remote, refspec]);
-  if (fetched.ok || /couldn't find remote ref/i.test(fetched.stderr)) return;
-  notes.push(`the remote ${remote} could not be reached: the state was not brought up to date`);
+  const ok = fetched.ok || /couldn't find remote ref/i.test(fetched.stderr);
+  return { ok, detail: ok ? "" : lastLine(fetched.stderr) };
 }
 
 function bringUpToDate(line, notes) {
   const { worktree, remote, stateBranch } = line;
-  fetchState(worktree, remote, stateBranch, notes);
+  const reached = fetchState(worktree, remote, stateBranch);
+  if (!reached.ok) notes.push(`the remote ${remote} could not be reached, and the state was not brought up to date (${reached.detail})`);
   const theirs = `refs/remotes/${remote}/${stateBranch}`;
   if (!hasRef(worktree, theirs)) return;
   const isAncestor = (older, newer) => tryGit(worktree, ["merge-base", "--is-ancestor", older, newer]).ok;
@@ -247,10 +262,11 @@ function bringUpToDate(line, notes) {
   git(worktree, ["merge", "--quiet", "--ff-only", theirs]);
 }
 
-/** Pushes the state. A push that fails undoes nothing: the commit stays and the next command pushes again. */
+/** Pushes the state. A push that fails undoes nothing: the commit stays and the next command tries again. */
 function push(worktree, remote, stateBranch, notes) {
   const pushed = tryGit(worktree, ["push", "--quiet", remote, `refs/heads/${stateBranch}:refs/heads/${stateBranch}`]);
-  if (!pushed.ok) notes.push(`the state could not be pushed to ${remote}: the commit stays, and the next command pushes again`);
+  if (pushed.ok) return;
+  notes.push(`the state could not be pushed to ${remote}: the commit stays, and the next command tries again (${lastLine(pushed.stderr)})`);
 }
 
 function lock(commonDir) {
@@ -267,11 +283,31 @@ function lock(commonDir) {
     if (isRunning(holder.pid)) {
       throw new Refusal(`another command is writing the line's state (process ${holder.pid}, since ${holder.at}): run this one again when it has finished`);
     }
-    // The command that held the lock is gone without releasing it.
-    rmSync(file, { force: true });
+    takeOver(file, holder);
     take();
   }
   return () => rmSync(file, { force: true });
+}
+
+/**
+ * Removes the lock of a command that is gone without releasing it. The lock is moved aside first, so that of two
+ * commands that find it only one removes it, and a lock that another command took in the meantime is put back.
+ */
+function takeOver(file, holder) {
+  const aside = `${file}.${process.pid}`;
+  const busy = new Refusal("another command has just taken the lock of the line's state: run this one again when it has finished");
+  try {
+    renameSync(file, aside);
+  } catch (error) {
+    if (error.code === "ENOENT") throw busy;
+    throw error;
+  }
+  const moved = readLock(aside);
+  if (moved?.pid !== holder.pid || moved?.at !== holder.at) {
+    renameSync(aside, file);
+    throw busy;
+  }
+  rmSync(aside, { force: true });
 }
 
 function readLock(file) {
