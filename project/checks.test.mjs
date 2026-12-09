@@ -53,6 +53,37 @@ describe("selecting checks", () => {
   });
 });
 
+describe("matching the paths of a change", () => {
+  const map = (glob) => ({
+    checks: [{ id: "c-any", when_touching: [glob], runs: "./check.sh", type: "computational" }],
+    structural: [{ category: "public-contracts", when_touching: [glob] }],
+  });
+  const selected = (glob, path) => {
+    const selection = selectChecks(map(glob), [path], []);
+    return [selection.computational.length, selection.structural.length];
+  };
+
+  it("matches names that start with a dot, like the line", () => {
+    assert.deepEqual(selected("**/*.yml", ".github/workflows/ci.yml"), [1, 1]);
+    assert.deepEqual(selected("web/**", "web/.storybook/main.ts"), [1, 1]);
+    assert.deepEqual(selected("*", ".env"), [1, 1]);
+  });
+
+  it("counts case, on every system", () => {
+    assert.deepEqual(selected("**/*.csproj", "src/Foo.CSPROJ"), [0, 0]);
+    assert.deepEqual(selected("src/**", "SRC/a.cs"), [0, 0]);
+  });
+
+  it("matches a path written exactly as it is, whatever its characters", () => {
+    assert.deepEqual(selected("app/[slug]/page.tsx", "app/[slug]/page.tsx"), [1, 1]);
+  });
+
+  it("keeps a wildcard within a name, and takes choices", () => {
+    assert.deepEqual(selected("src/*.cs", "src/Orders/Order.cs"), [0, 0]);
+    assert.deepEqual(selected("**/package{,-lock}.json", "web/package-lock.json"), [1, 1]);
+  });
+});
+
 describe("running checks", () => {
   const checks = [
     { id: "c-ok", runs: "ok" },

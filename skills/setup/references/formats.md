@@ -165,8 +165,10 @@ structural:
 ---
 ```
 
-`checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, without
-`./`, `..` or a leading slash. `runs` is one command from the project root, or `reviewer: <agent>` for an inferential check. `structural` lists the
+`checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, with
+forward slashes, without `./`, `..`, a leading slash or an empty segment. In a glob `*` and `?` stay within a name,
+`**` as a whole name spans folders, `[...]` is a set and `{a,b}` a choice; case counts, and a wildcard also matches a
+name that starts with a dot. `runs` is one command from the project root, or `reviewer: <agent>` for an inferential check. `structural` lists the
 paths of each structural category; a change there with no confirmed structural decision of that category gets a
 candidate decision at closure. An agent may add checks to a change, never remove them.
 
