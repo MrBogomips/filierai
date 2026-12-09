@@ -2,6 +2,7 @@
 // here writes.
 
 import { nextStep, upcoming } from "./chain.mjs";
+import { Refusal } from "./git.mjs";
 import { stateCommit } from "./state.mjs";
 import { listTasks, readTask } from "./tasks.mjs";
 
@@ -13,16 +14,22 @@ const LEFT = { closed: "closed today", abandoned: "abandoned today" };
 const last = (events, type) => events.findLast((event) => event.type === type);
 const sameDay = (one, other) => one.toDateString() === other.toDateString();
 const firstLine = (text) => String(text ?? "").split("\n")[0];
+/** Why a log could not be read, on one line: its first problem, or the error's own words. */
+const reasonOf = (error) => firstLine(error?.problems?.[0] ?? String(error?.message ?? error).split("\n").map((part) => part.trim()).filter(Boolean).join(" "));
 
 /** Where a task is on the line: its running phase, else the one it starts next, else the intake. */
 function placeOf(state) {
   if (state.phase) return state.phase;
-  if (!state.confirmed) return INTAKE;
+  // In the intake until the threshold is confirmed, also when new declarations ask for a new proposal.
+  if (!state.confirmed || (!state.chainStarted && (state.proposalOpen || state.proposalStale))) return INTAKE;
+  // An escalated task stays where it stopped: a person chooses where it starts again.
+  if (state.escalated) return state.lastEnded?.phase ?? INTAKE;
   return upcoming(state)?.phase ?? state.lastEnded?.phase ?? INTAKE;
 }
 
 /** What a task's status is about, in a few words. */
 function detailOf(state, header, events) {
+  if (["closed", "abandoned"].includes(header.status)) return `round ${state.round}`;
   if (state.proposalOpen) return "threshold proposed";
   if (state.reassessmentOpen) return "raise proposed";
   if (state.approvalOpen) return `approval of the ${state.approvalOpen}`;
@@ -36,8 +43,9 @@ function detailOf(state, header, events) {
 }
 
 /** The threshold as the board shows it: confirmed, or proposed in brackets. */
-function thresholdOf(header) {
+function thresholdOf(state, header) {
   const { confirmed, proposed } = header.threshold;
+  if (state.proposalOpen && proposed) return `(${proposed})`;
   return confirmed ?? (proposed ? `(${proposed})` : "–");
 }
 
@@ -48,7 +56,8 @@ function thresholdOf(header) {
  * @param {{ now?: () => Date }} [options]
  * @returns {{ state: string, integration: string, max_parallel: number, groups: { name: string, tasks: { id:
  *   string, threshold: string, status: string, detail: string, title: string }[] }[], problems: string[] }}
- *   The groups that hold a task, in the order they are shown. `problems`: tasks whose log cannot be read.
+ *   The groups that hold a task, in the order they are shown. `problems`: tasks on the line whose log cannot
+ *   be read; `check` reports those of the archive.
  */
 export function board(line, { now = () => new Date() } = {}) {
   const today = now();
@@ -58,15 +67,16 @@ export function board(line, { now = () => new Date() } = {}) {
     let read;
     try {
       read = readTask(line, id);
+      if (read.events.length === 0) throw new Refusal("has no events");
     } catch (error) {
-      if (!error?.expected && error?.name !== "FormatError") throw error;
-      problems.push(`${id}: ${firstLine(error.message)}`);
+      // One log that cannot be read, whatever the reason, never hides the other tasks.
+      if (!archived) problems.push(`${id}: ${reasonOf(error)}`);
       continue;
     }
     const { state, header, events } = read;
-    if (archived && !(events.length > 0 && sameDay(new Date(events.at(-1).at), today))) continue;
+    if (archived && !sameDay(new Date(events.at(-1).at), today)) continue;
     const group = archived ? (LEFT[header.status] ?? LEFT.closed) : placeOf(state);
-    rows.get(group).push({ id, threshold: thresholdOf(header), status: header.status, detail: detailOf(state, header, events), title: header.title ?? "" });
+    rows.get(group).push({ id, threshold: thresholdOf(state, header), status: header.status, detail: detailOf(state, header, events), title: header.title ?? "" });
   }
   const groups = [...rows].filter(([, tasks]) => tasks.length > 0).map(([name, tasks]) => ({ name, tasks }));
   return { state: stateCommit(line), integration: line.integration, max_parallel: line.config.max_parallel, groups, problems };
@@ -100,24 +110,29 @@ export function formatBoard(shown) {
  */
 export function show(line, id) {
   const { task, state, header, events } = readTask(line, id);
-  const approvals = events.filter((event) => event.type === "approval" && event.outcome === "approved" && event.data.subject === "phase");
+  if (events.length === 0) throw new Refusal(`the task ${id} has no events: filierai line check says what its folder holds`);
   const steps = header.steps.map((step) => {
-    const approval = approvals.findLast((event) => event.phase === step.phase);
-    return { ...step, ...(approval && step.state !== "pending" ? { approved_by: approval.actor.replace(/^person:/, "") } : {}) };
+    // Only an approval of the phase's last run counts: one of an earlier round says nothing of this one.
+    const started = events.findLastIndex((event) => event.type === "phase-started" && event.phase === step.phase);
+    const approval = started === -1 ? undefined : events.slice(started).findLast((event) => event.type === "approval" && event.phase === step.phase && event.outcome === "approved" && event.data.subject === "phase");
+    return { ...step, ...(approval ? { approved_by: approval.actor.replace(/^person:/, "") } : {}) };
   });
   const failures = events
     .filter((event) => event.type === "phase-ended" && event.outcome === "failed")
     .map((event) => ({ round: event.round, phase: event.phase, reason: firstLine(event.reason) }));
-  return { header, folder: task.dir, steps, failures, next: task.archived ? null : nextStep(line, state, id) };
+  return { header, folder: task.dir, steps, failures, proposal_open: state.proposalOpen === true, next: task.archived ? null : nextStep(line, state, id) };
 }
 
 const when = (timestamp) => new Date(timestamp).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
 
 /** One task as text. */
-export function formatTask({ header, steps, failures, next }) {
+export function formatTask({ header, steps, failures, next, proposal_open: proposalOpen }) {
   const { threshold } = header;
   const floor = threshold.floor ? ` (floor ${threshold.floor}${threshold.rules.length > 0 ? `: ${threshold.rules.join(", ")}` : ""})` : "";
-  const level = threshold.confirmed
+  const was = threshold.confirmed ? `, ${threshold.confirmed} until then` : "";
+  const level = proposalOpen && threshold.proposed
+    ? `${threshold.proposed} proposed${floor} · not confirmed${was}`
+    : threshold.confirmed
     ? `${threshold.confirmed}${floor} · confirmed by ${String(threshold.confirmed_by).replace(/^person:/, "")}, ${when(threshold.confirmed_at)}`
     : threshold.proposed
       ? `${threshold.proposed} proposed${floor} · not confirmed`

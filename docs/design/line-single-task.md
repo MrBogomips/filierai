@@ -372,7 +372,9 @@ CLOSED TODAY
   t-0041  low       closed   round 1             Fix the typo in the invoice footer
 ```
 
-A task whose log cannot be read is listed at the end, under `NOT READABLE`, and the others are shown.
+A task on the line whose log cannot be read is listed at the end, under `NOT READABLE`, with the reason, and
+the others are shown. `check` reports the unreadable logs of the archive. An escalated task stays in the group
+of the phase it stopped in.
 
 `show` prints one task: its steps with the state of each, the threshold with who confirmed it, the phases
 that failed with the reason, and what the task needs now. `show --path` prints only the task's folder in the

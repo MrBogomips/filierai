@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { board, formatBoard, formatTask, show } from "./board.mjs";
-import { answer, end, start } from "./chain.mjs";
+import { abandon, answer, end, start } from "./chain.mjs";
 import { run } from "./cli.mjs";
 import { enter, propose, declare } from "./intake.mjs";
 import { merge } from "./merge.mjs";
@@ -73,10 +73,13 @@ describe("the board", () => {
   it("lists a task whose log cannot be read, and still shows the others", (t) => {
     const { line, checkout } = implementing(t);
     const broken = enter(line, owner, { title: "Broken", source: "github#140", category: "orders", role: OWNER.role }).id;
+    const empty = enter(line, owner, { title: "Empty", source: "github#141", category: "orders", role: OWNER.role }).id;
     writeFileSync(join(checkout, `.filierai/line/filierai/work/${broken}-broken/events.yml`), "- not: an event\n");
+    writeFileSync(join(checkout, `.filierai/line/filierai/work/${empty}-empty/events.yml`), "");
     const shown = board(line);
-    assert.deepEqual([groupsOf(shown).map(([name]) => name), shown.problems.length], [["implementation"], 1]);
-    assert.match(formatBoard(shown), new RegExp(`NOT READABLE\\n {2}${broken}: `));
+    assert.deepEqual([groupsOf(shown).map(([name]) => name), shown.problems.length], [["implementation"], 2]);
+    assert.match(formatBoard(shown), new RegExp(`NOT READABLE\\n {2}${broken}: .*[a-z]{4}.*\\n {2}${empty}: has no events$`));
+    assert.throws(() => show(line, empty), /has no events/);
   });
 });
 
@@ -99,7 +102,28 @@ describe("the view of one task", () => {
     assert.equal(shown.folder.endsWith(`.filierai/line/filierai/work/${id}-cancel-an-order-twice`), true);
   });
 
-  it("shows the round a review failed in, and a closed task without a next step", (t) => {
+  it("names who approved a phase, for the run that was approved and no other", (t) => {
+    const { line, id } = implementing(t, { files: change("approvals: []\n    merge: pull-request", "approvals: [specification]\n    merge: pull-request") });
+    const specification = () => show(line, id).steps.find((step) => step.phase === "specification");
+    assert.equal(specification().approved_by, OWNER.role);
+    assert.match(formatTask(show(line, id)), /\n {2}specification {3}passed {3}approved by orders-owner\n/);
+    end(line, id, "implementation", { specChange: true, reason: "ac-2 cannot stand" });
+    start(line, id);
+    assert.deepEqual(specification(), { phase: "specification", state: "active" });
+  });
+
+  it("puts an escalated task where it stopped, and an abandoned one among those that left today", (t) => {
+    const { line, id, worktree } = implementing(t, { files: change("max_holds: 3", "max_holds: 1") });
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    end(line, id, "implementation");
+    end(line, id, "implementation");
+    assert.deepEqual(groupsOf(board(line)), [["implementation", [[id, "low", "escalated", "max-holds"]]]]);
+    abandon(line, owner, id, { ...AS_OWNER, reason: "not needed" });
+    assert.deepEqual(groupsOf(board(line)), [["abandoned today", [[id, "low", "abandoned", "round 1"]]]]);
+    assert.equal(show(line, id).next, null);
+  });
+
+  it("shows the phases that failed, with the round and the reason", (t) => {
     const { line, id, platform, worktree } = merging(t, { files: AUTO });
     merge(line, platform, id, { check: () => ["the tests of Billing fail"] });
     start(line, id);
@@ -125,5 +149,10 @@ describe("the view of one task", () => {
     assert.equal(JSON.parse(out.join("")).header.id, id);
     assert.equal(await run(["line", "show", "t-0099"], io), 1);
     assert.equal(stateCommit(line), before);
+
+    // A write that was interrupted is not theirs to discard.
+    writeFileSync(join(checkout, ".filierai/line/left-by-a-write.txt"), "x\n");
+    assert.equal(await run(["line", "board"], io), 0);
+    assert.equal(existsSync(join(checkout, ".filierai/line/left-by-a-write.txt")), true);
   });
 });
