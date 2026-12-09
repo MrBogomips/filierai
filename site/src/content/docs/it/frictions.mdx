@@ -28,6 +28,8 @@ Filierai-Cause: reference-not-followed
 | `supervisor-expectation` | la persona si aspettava qualcosa che nessuna voce dice |
 | `other` | altro, spiegato nel corpo del commit |
 
+Un commit che corregge più di una deviazione porta una coppia di trailer per ciascuna, la divergenza seguita dalla sua causa. Un merge squash dei commit del task raccoglie allo stesso modo le loro coppie in un solo commit.
+
 `filierai project frictions --message-file <file>` controlla un messaggio prima del commit. La pull request ripete gli stessi fatti in una sezione fissa, così sopravvivono a un merge squash:
 
 ```markdown

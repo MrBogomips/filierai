@@ -190,4 +190,12 @@ describe("frictions", () => {
     assert.equal(result.status, EXIT.failed);
     assert.match(result.out, /Filierai-Cause must be one of/);
   }));
+
+  it("lists each friction of a message that carries several", withProject({}, async ({ root }) => {
+    const file = join(root, "MSG");
+    writeFileSync(file, "feat: x\n\nFilierai-Divergence: patterns/endpoint\nFilierai-Cause: missing-rule\nFilierai-Divergence: dh-0001\nFilierai-Cause: other\n");
+    const result = await runIn(["project", "frictions", "--message-file", file]);
+    assert.equal(result.status, EXIT.ok);
+    assert.match(result.out, /Friction: patterns\/endpoint \(missing-rule\)\nFriction: dh-0001 \(other\)/);
+  }));
 });

@@ -220,11 +220,13 @@ async function commandPlugins({ from }) {
 
 async function commandFrictions({ root, range, messageFile }) {
   if (messageFile) {
-    const { divergence, cause, problems } = readTrailers(readFileSync(messageFile, "utf8"));
+    const { frictions, problems } = readTrailers(readFileSync(messageFile, "utf8"));
     const text = problems.length
       ? problems.map((problem) => `ERROR   ${problem}`).join("\n")
-      : divergence ? `Friction: ${divergence} (${cause})` : "No friction in this message.";
-    return { text, data: { divergence, cause, problems }, failed: problems.length > 0 };
+      : frictions.length > 0
+        ? frictions.map(({ divergence, cause }) => `Friction: ${divergence} (${cause})`).join("\n")
+        : "No friction in this message.";
+    return { text, data: { frictions, problems }, failed: problems.length > 0 };
   }
   const result = gatherFrictions(readCommits(root, range ?? "HEAD"));
   const lines = result.byEntry.map((entry) => {

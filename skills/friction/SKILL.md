@@ -23,6 +23,7 @@ the signals and let the person decide.
    Filierai-Cause: reference-not-followed
    ```
 
+   A commit that corrects two departures carries two pairs, each divergence followed by its cause.
 3. Check the message before committing: `filierai project frictions --message-file <file>`.
 4. In the pull request, add or extend this section; it stands on its own when the commits are squashed:
 
