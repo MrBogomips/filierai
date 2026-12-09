@@ -1,0 +1,63 @@
+---
+title: "Verificare l'installazione con il doctor"
+description: "Come il doctor di FilierAI verifica Node, il comando filierai, git, gh, i plugin di dominio, il contratto, gli hook e la cartella filierai/, e propone i rimedi."
+---
+
+import Version from '../../../components/Version.astro';
+
+Hai installato o aggiornato FilierAI, oppure uno dei suoi comandi fallisce e non capisci perché. Il doctor verifica in un solo passaggio ciò che serve a FilierAI e, per ogni problema, propone il comando che lo risolve. Non lancia nessun rimedio da solo: decidi tu. Questa pagina descrive FilierAI <Version />.
+
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
+:::
+
+## <a id="run" />Lanciarlo
+
+Chiedi a Claude di lanciare lo skill doctor, `/filierai:doctor`, nel progetto. Lo skill lancia il comando `filierai doctor`, mostra il suo rapporto ed elenca i rimedi. Puoi anche lanciare il comando tu:
+
+```sh
+filierai doctor               # il progetto nella cartella corrente
+filierai doctor --root <dir>  # un altro progetto
+filierai doctor --json        # lo stesso rapporto in JSON
+```
+
+## <a id="checks" />Che cosa verifica
+
+| Controllo | Che cosa guarda |
+|---|---|
+| `node` | Node.js 24 o successivo |
+| `tool` | il comando `filierai` parte, con la sua unica dipendenza installata |
+| `git` | git è sul percorso dei comandi, e il progetto è in un repository Git |
+| `gh` | la CLI di GitHub è sul percorso dei comandi e ha un accesso attivo. Ne legge solo l'esito, mai l'account |
+| `plugin:<nome>` | ogni plugin di dominio della suite: installato, abilitato, con versione e dichiarazione, come li legge `filierai project plugins` |
+| `contract` | le versioni di tassonomia e principi che i plugin dichiarano, confrontate con le copie di FilierAI, e la versione di eng-skills confrontata con l'intervallo che FilierAI accetta |
+| `hooks` | il file degli hook del plugin è valido e nomina comandi che esistono, e nessun file di impostazioni ha `disableAllHooks`. Se la sessione in corso ha caricato gli hook lo sa solo Claude Code |
+| `folder` | la cartella `filierai/` del progetto, tramite `filierai project check` |
+
+## <a id="outcomes" />Esiti
+
+Ogni controllo ha uno di quattro esiti:
+
+- **ok**: niente da fare;
+- **avviso** (`warning`): FilierAI funziona, con meno. Un plugin di dominio facoltativo assente, per esempio, fa sì che i suoi argomenti abbiano solo la domanda guida;
+- **errore** (`error`): FilierAI non può lavorare come deve finché non lo correggi;
+- **non eseguito** (`not run`): il controllo non è potuto partire, e il rapporto dice perché. Un controllo che usa il comando `filierai` non parte quando il comando non si avvia, e i controlli dei plugin non partono quando `claude plugin list` non si può leggere.
+
+L'esecuzione passa solo quando nessun controllo ha trovato un errore e tutti sono stati eseguiti. Un'esecuzione con un controllo non eseguito non è un successo, anche senza errori. Il codice di uscita è 0 quando l'esecuzione passa, 1 altrimenti.
+
+```text
+OK       node                 Node 24.22.2
+ERROR    tool                 filierai does not start: a dependency is not installed
+                              fix: cd "<plugin folder>" && npm ci --ignore-scripts
+OK       git                  git version 2.50.0
+OK       gh                   gh is signed in
+NOT RUN  plugins              not run: tool failed
+NOT RUN  contract             not run: tool failed
+OK       hooks                2 hooks declared, none turned off by the settings
+NOT RUN  folder               not run: tool failed
+FilierAI doctor: not passed (4 ok, 0 warnings, 1 errors, 3 not run)
+```
+
+## <a id="next" />Poi
+
+Quando il doctor passa, [configura un progetto](/filierai/it/setup/).

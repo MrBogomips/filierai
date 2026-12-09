@@ -45,3 +45,7 @@ Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostr
 ## <a id="frictions" />`filierai project frictions`
 
 Raccoglie le frizioni registrate nei commit di `--range <intervallo>` (per default tutta la storia), contate per voce e per causa, ed elenca i trailer malformati. Con `--message-file <file>` controlla invece un solo messaggio di commit, e fallisce su una frizione malformata.
+
+## <a id="doctor" />`filierai doctor`
+
+Verifica l'installazione di FilierAI e ciò che le serve: Node, la dipendenza del comando, git, gh, i plugin di dominio, le versioni del contratto, gli hook e la cartella `filierai/`. Ogni controllo è ok, un avviso, un errore o non eseguito, e ogni problema arriva con il comando che lo risolve, che il doctor non lancia. Per i controlli dei plugin e della cartella lancia `filierai project plugins` e `filierai project check`. Importa solo i moduli di Node, quindi risponde anche quando manca la dipendenza. Accetta `--json` e `--root <dir>`, ed esce con 0 solo quando nessun controllo ha trovato un errore e tutti sono stati eseguiti. Vedi [Verificare l'installazione](/filierai/it/doctor/).

@@ -19,6 +19,8 @@ checks its changes:
 - `close`: closes a change with the checks the folder's checks map selects and the domain plugins' reviewers, and
   reports every deviation to the person;
 - `friction`: records an agent's departure from a pattern or a decision as commit trailers, and shows the signals;
+- `doctor`: checks the installation of FilierAI and what it needs, from Node to the domain plugins and the hooks, and
+  proposes the command that fixes each problem;
 - `filierai project`, the command the skills rely on: it validates the folder, shows the interview's coverage,
   selects and runs checks, reads the domain plugins' declarations and gathers frictions.
 

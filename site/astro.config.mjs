@@ -21,6 +21,7 @@ export default defineSiteConfig("filierai", {
         label: "Guides",
         translations: { it: "Guide" },
         items: [
+          { label: "Check the installation", translations: { it: "Verificare l'installazione" }, slug: "doctor" },
           { label: "Set up a project", translations: { it: "Configurare un progetto" }, slug: "setup" },
           { label: "Close a change", translations: { it: "Chiudere una modifica" }, slug: "close" },
           { label: "Record frictions", translations: { it: "Registrare le frizioni" }, slug: "frictions" },
