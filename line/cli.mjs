@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { hook } from "./commands-hooks.mjs";
 import { abandon, answer, end, gate, next, request, restart, start, store } from "./commands-chain.mjs";
 import { confirm, declare, enter, propose } from "./commands-intake.mjs";
+import { merge } from "./commands-merge.mjs";
 import { checks, verdict } from "./commands-review.mjs";
 import { check, init, rebuild } from "./commands.mjs";
 import { github } from "./platform.mjs";
@@ -32,6 +33,7 @@ export const COMMANDS = Object.freeze({
   gate,
   hook,
   init,
+  merge,
   next,
   propose,
   rebuild,

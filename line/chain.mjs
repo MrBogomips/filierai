@@ -5,11 +5,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSpec } from "./documents.mjs";
-import { Refusal, git, tryGit } from "./git.mjs";
+import { Refusal, git, tryGit, GitError } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { escalation, needsApproval, treatmentOf, where } from "./chain-rules.mjs";
 import { answerAboutDiff, declarationsAnswer, endImplementation } from "./implementation.mjs";
 import { NEW_ROUND_CAUSES, nextInChain } from "./log.mjs";
+import { publish, pullRequestAnswer } from "./merge.mjs";
 import { statusOf } from "./projection.mjs";
 import { stillToAnswer } from "./review.mjs";
 import { readRuleSources } from "./sources.mjs";
@@ -43,9 +44,10 @@ export function upcoming(state) {
     return phase ? after(phase, "chain") : null;
   }
   const failure = `${failed} failed in round ${state.round}`;
-  if (failed === "merge") return after("implementation", "merge-conflict", failure);
-  if (failed === "review" || failed === "human-review") return after("implementation", "rework", failure);
   const { rejected } = state.lastEnded;
+  // A person who rejects the pull request asks for a rework; any other failed merge is a conflict.
+  if (failed === "merge") return rejected ? after("implementation", "rework", "the pull request was rejected") : after("implementation", "merge-conflict", failure);
+  if (failed === "review" || failed === "human-review") return after("implementation", "rework", failure);
   if (failed !== "implementation" || rejected === "phase") return after(failed, "rejected-approval", `the approval of ${failed} was rejected`);
   // A person rejected what the implementation asked, and it takes that out; otherwise a criterion could not
   // stand, and the specification is written again.
@@ -69,6 +71,13 @@ export function nextStep(line, state, id) {
   if (state.escalated) return step("person", "a person restarts the task or abandons it", { command: `restart ${id} <phase> | abandon ${id}` });
   if (state.reassessmentOpen) {
     return step("person", `a person answers the proposed raise to ${state.reassessmentOpen.to}`, { command: `answer ${id} raise` });
+  }
+  if (state.approvalOpen === "pull-request") {
+    // The approval may be on the platform, where only merge reads it.
+    if (treatmentOf(line, state).merge === "pull-request-codeowners") {
+      return step("person", "the code owners approve the pull request on the platform; answer only rejects it", { command: `merge ${id}` });
+    }
+    return step("person", "a person approves the pull request, on the platform or with answer", { command: `merge ${id} | answer ${id} pull-request` });
   }
   if (state.approvalOpen) return step("person", `a person answers the request about the ${state.approvalOpen}`, { command: `answer ${id} ${state.approvalOpen}` });
   if (!state.chainStarted) {
@@ -232,7 +241,7 @@ function holdOn(line, state, task, work, next, sources) {
  */
 export function end(line, id, phase, { specChange = false, reason, ...options } = {}) {
   // An implementation ends through its gate and the comparison of its diff, unless a criterion must change.
-  if (phase === "implementation" && !specChange) return endImplementation(line, id, options);
+  if (phase === "implementation" && !specChange) return published(line, options.platform, id, endImplementation(line, id, options));
   return recordEvents(
     line,
     id,
@@ -335,9 +344,11 @@ export function answer(line, platform, id, subject, { approve, role, reason, ...
   const actor = personActing(line, platform, role);
   if (typeof approve !== "boolean") throw new Refusal("say what the answer is: --approve or --reject");
   if (!approve && !reason) throw new Refusal("a rejection says why: --reason <text>");
-  const answers = { phase: phaseAnswer, raise: raiseAnswer, declarations: declarationsAnswer };
-  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase, raise or declarations`);
-  return recordEvents(line, id, (state) => answers[subject](line, state, id, { actor, approve, reason }), options);
+  const forPullRequest = (given, state, task, choice) => pullRequestAnswer(given, platform, state, task, choice);
+  const answers = { phase: phaseAnswer, raise: raiseAnswer, declarations: declarationsAnswer, "pull-request": forPullRequest };
+  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase, raise, declarations or pull-request`);
+  const result = recordEvents(line, id, (state) => answers[subject](line, state, id, { actor, approve, reason }), options);
+  return published(line, platform, id, result);
 }
 
 function phaseAnswer(line, state, id, { actor, approve, reason }) {
@@ -390,6 +401,21 @@ function raiseAnswer(line, state, id, { actor, approve, reason }) {
     })),
     ...ends,
   ];
+}
+
+/**
+ * After a call that let an implementation pass: pushes the task's branch and opens its draft pull request, where
+ * reviewers and people read the change. The merge phase does it again, so a failure here is only a note.
+ */
+function published(line, platform, id, result) {
+  const passed = result.events.some((event) => event.type === "phase-ended" && event.phase === "implementation" && event.outcome === "passed");
+  if (!passed || !platform) return result;
+  try {
+    return { ...result, pullRequest: publish(line, platform, id) };
+  } catch (error) {
+    if (!error?.expected && !(error instanceof GitError)) throw error;
+    return { ...result, notes: [...result.notes, `the branch is not published yet: ${error.message}`] };
+  }
 }
 
 /** `abandon`: a person takes the task off the line, with the reason. */

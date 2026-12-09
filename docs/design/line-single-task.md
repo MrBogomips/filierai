@@ -85,7 +85,7 @@ events.
 | `checks <task>` | supervisor | Runs the checks the map selects for the diff, in the task's worktree; the `review-verdict` of the `checks` reviewer. Where the treatment has `domain` reviewers and the map selects none for the diff, their verdict too, `passed`; otherwise it names the domain reviewers to start. When these are the last verdicts, the end of the phase, as `verdict` does. |
 | `verdict <task> <verdict file> [--role]` | supervisor, for a reviewer; a person, for `area-owner`, under the role that owns the task's area | Stores the verdict file and the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`, and `escalated` when a failure is past `max_reworks`. |
 | `request <task> phase` | supervisor | `approval-requested` for the running phase. |
-| `answer <task> <subject> --approve\|--reject [--reason]` | a person | For `phase`: `approval`; a rejection, which gives its reason, also ends the phase `failed`, and escalates the task when it is past `max_reworks`. For `raise`, a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. For `declarations`, what a diff touches beyond them: `approval`. An answer about a diff beyond the task, `declarations` or the `raise` it asked for, also ends `implementation`: when approved, `declared` with what the diff touches added and `phase-ended` with `passed`; when rejected, `failed`, and `escalated` when the task has had the reworks its treatment allows. |
+| `answer <task> <subject> --approve\|--reject [--reason]` | a person | For `phase`: `approval`; a rejection, which gives its reason, also ends the phase `failed`, and escalates the task when it is past `max_reworks`. For `raise`, a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. For `pull-request`, in the `merge` phase: `approval`; a rejection also ends the phase `failed`. For `declarations`, what a diff touches beyond them: `approval`. An answer about a diff beyond the task, `declarations` or the `raise` it asked for, also ends `implementation`: when approved, `declared` with what the diff touches added and `phase-ended` with `passed`; when rejected, `failed`, and `escalated` when the task has had the reworks its treatment allows. |
 | `merge <task>` | supervisor, after `start` of the `merge` phase; run again until the task leaves the phase | The merge queue, below: `approval-requested` and `approval` where the treatment asks for a pull request; `merge-queued`, `gate-checked`; then `merged`, `phase-ended` and `closed`, or `merge-conflict`, `phase-ended` and, at the second conflict, `escalated`. |
 | `abandon <task> --reason` | a person | `abandoned`. The folder moves to the archive. |
 | `restart <task> <phase> --reason [--new-round]` | a person, on an escalated task | `phase-started` with `cause: person`, in the current round or in a new one. |
@@ -295,15 +295,26 @@ Provisional:
 
 One task at a time goes through it. The hosting platform is GitHub, through its command-line client.
 
-1. When round 1 of implementation passes its gate, the tool pushes the task's branch and opens a draft pull
-   request to the integration branch. Reviewers and people read the change there.
+1. When an implementation passes, the tool pushes the task's branch and, the first time, opens a draft pull
+   request to the integration branch. Reviewers and people read the change there. The project's git hooks run
+   for this push, in the task's worktree, as for any push of the project's code. The branch on the remote is
+   the line's: the push replaces what is there, so a rework may rebase the branch. A pull request that was
+   merged or closed at another commit is left aside, and the task gets a new one. A push or a platform that fails here is a note: `merge`
+   publishes again, and there a failure stops the command.
 2. `merge` starts the phase. With `merge: pull-request` or `pull-request-codeowners` the tool marks the pull
    request ready, records the `approval-requested` event, and the task waits. The approval comes in one of two
    ways, and the tool records the `approval` event with the role of who gave it: an approving review of the pull
    request, which the tool reads from the platform, or `answer <task> pull-request` from a person who holds a
    role. The second is what a project with one maintainer uses, since the platform does not let the author of a
    pull request approve it. With `pull-request-codeowners` the tool also waits for the reviews the code owners
-   file requires, and `answer` alone is not enough.
+   file requires, and `answer` alone is not enough: the platform must report its required reviews as given,
+   which it does only where the integration branch is protected with required reviews of the code owners.
+   An approving review counts when it is the account's last review, it is on the commit the implementation
+   ended on, and the account holds a role. A person who rejects with `answer` ends the phase `failed`, and the task goes back to `implementation`
+   as a rework, which counts against `max_reworks`.
+
+   Everything in this phase is about that one commit: the branch is pushed at it, the pull request must show
+   it, and the task's worktree must hold it and nothing else.
 3. The tool records `merge-queued`, merges the integration branch into a local copy of the task's branch and
    runs the gate on the result.
 4. If the gate passes, the tool merges the pull request with the configured method, records `merged` with the

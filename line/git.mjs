@@ -48,14 +48,16 @@ function environment() {
  *
  * @param {string} cwd - The folder git runs in.
  * @param {string[]} args - The arguments.
- * @param {{ input?: string }} [options] - `input`: what git reads from its standard input.
+ * @param {{ input?: string, hooks?: boolean }} [options] - `input`: what git reads from its standard input.
+ *   `hooks`: let the project's git hooks run, as for a push of the project's own code; the tool's commits and
+ *   pushes of the state run none.
  * @returns {{ ok: boolean, stdout: string, stderr: string }} The output, without the final line break.
  * @throws {GitError} When git cannot be started.
  */
-export function tryGit(cwd, args, { input } = {}) {
+export function tryGit(cwd, args, { input, hooks = false } = {}) {
   // Without an input git gets no standard input at all: the session's own, a hook's for one, is never git's to read.
   const stdio = [input === undefined ? "ignore" : "pipe", "pipe", "pipe"];
-  const result = spawnSync("git", [...NO_HOOKS, ...args], { cwd, env: environment(), input, stdio, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync("git", [...(hooks ? [] : NO_HOOKS), ...args], { cwd, env: environment(), input, stdio, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw new GitError(args, { ...result, stderr: "" });
   return { ok: result.status === 0, stdout: result.stdout.replace(/\r?\n$/, ""), stderr: result.stderr };
 }

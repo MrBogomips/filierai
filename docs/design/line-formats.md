@@ -627,6 +627,8 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   the decisions, before the merge queue. The pull request is the hosting platform's permission to merge; with
   `merge: pull-request` or `pull-request-codeowners`, the `merge` phase records it as an `approval-requested`
   and `approval` pair with `subject: pull-request`.
+- **Rejected pull request.** When a person rejects the pull request, the `merge` phase ends `failed` and a new
+  round starts in `implementation` with `cause: rework`. It counts against `max_reworks`.
 - **Merge conflict.** A conflict ends the `merge` phase `failed` and starts a new round in `implementation` with
   `cause: merge-conflict`. It does not count against `max_reworks`; a second conflict for the same task escalates
   it with `limit: conflict`. A `merge-queue` gate that holds because the merged code fails its checks is a

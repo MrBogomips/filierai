@@ -63,6 +63,7 @@ function initialState() {
     lastEnded: null,
     atWork: false, // from the start of an implementation until the review after it has passed
     phaseApproved: false, // a person approved the running phase
+    pullRequestApproved: false, // a person approved the pull request in the running merge
     reworks: 0, // phases started with the cause rework
     conflicts: 0, // phases started with the cause merge-conflict
     approvalOpen: null, // the subject
@@ -231,8 +232,8 @@ function phaseStarted(state, event) {
   const failed = state.lastEnded?.outcome === "failed" ? state.lastEnded.phase : null;
   const allowed = {
     chain: failed === null && phase === nextInChain(state),
-    rework: phase === "implementation" && (["review", "human-review"].includes(failed) || (failed === "implementation" && Boolean(state.lastEnded.rejected))),
-    "merge-conflict": phase === "implementation" && failed === "merge",
+    rework: phase === "implementation" && (["review", "human-review"].includes(failed) || (["implementation", "merge"].includes(failed) && Boolean(state.lastEnded.rejected))),
+    "merge-conflict": phase === "implementation" && failed === "merge" && !state.lastEnded.rejected,
     "rejected-approval": phase === failed && state.lastEnded.rejected === "phase",
     "spec-change": phase === "specification" && failed === "implementation" && !state.lastEnded.rejected,
     person: true,
@@ -310,6 +311,7 @@ const APPLY = {
     state.round = event.round ?? state.round;
     state.chainStarted = true;
     state.phaseApproved = false;
+    state.pullRequestApproved = false;
     if (event.phase === "implementation") state.atWork = true;
     if (event.data.cause === "rework") state.reworks += 1;
     if (event.data.cause === "merge-conflict") state.conflicts += 1;
@@ -357,6 +359,7 @@ const APPLY = {
   approval(state, event) {
     state.approvalOpen = null;
     if (event.outcome !== "rejected" && event.data.subject === "phase") state.phaseApproved = true;
+    if (event.outcome !== "rejected" && event.data.subject === "pull-request") state.pullRequestApproved = true;
   },
   blocked: (state, event) => (state.blocked = [...event.data.by]),
   unblocked: (state) => (state.blocked = null),
