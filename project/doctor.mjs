@@ -250,8 +250,11 @@ function checkFolder(ctx, tool) {
   } catch {
     return finding("folder", OUTCOME.notRun, `filierai project check did not print JSON: ${firstLine(result)}`);
   }
-  const errors = (data.findings ?? []).filter((f) => f.level === "error").length;
-  const signals = (data.findings ?? []).filter((f) => f.level === "signal").length;
+  if (!Array.isArray(data?.findings)) {
+    return finding("folder", OUTCOME.notRun, `filierai project check did not check the folder: ${data?.error ?? firstLine(result)}`);
+  }
+  const errors = data.findings.filter((f) => f.level === "error").length;
+  const signals = data.findings.filter((f) => f.level === "signal").length;
   const detail = `filierai/: ${errors} errors, ${signals} signals`;
   if (errors) return finding("folder", OUTCOME.error, detail, "filierai project check");
   if (signals) return finding("folder", OUTCOME.warning, detail, "filierai project check");

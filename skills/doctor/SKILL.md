@@ -10,8 +10,8 @@ You report; the person fixes. Never run a fix yourself, and never report a check
 1. Run `filierai doctor` from the project root. Add `--root <dir>` when the person names another project.
 2. If `filierai` itself does not start (command not found, or an error before any report), say so. Report that no
    check ran, and propose the fix for that one case:
-   - command not found: the plugin is not enabled in this session (`claude plugin list`, then
-     `claude plugin enable filierai@mrbogomips`);
+   - `node` not found, or `env: node: No such file or directory`: Node is not on the command path; install Node 24
+     or later and start Claude Code again;
    - a missing package or module: `npm ci --ignore-scripts` in the plugin's folder.
 3. Otherwise show the report as it is. Then list the problems, errors first, each with the command under `fix:`,
    for the person to run.

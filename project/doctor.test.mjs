@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -154,6 +154,8 @@ describe("the doctor", () => {
     assert.equal(byId(diagnose(context({ "project check --json": findings(["error", "signal"]) })), "folder").outcome, "error");
     assert.equal(byId(diagnose(context({ "project check --json": findings(["signal"]) })), "folder").outcome, "warning");
     assert.equal(byId(diagnose(context({ "project check --json": fail("boom", 70) })), "folder").outcome, "not-run");
+    const refused = byId(diagnose(context({ "project check --json": { status: 1, stdout: '{"error":"cannot read roles.md"}', stderr: "" } })), "folder");
+    assert.deepEqual([refused.outcome, /cannot read roles\.md/.test(refused.detail)], ["not-run", true]);
   });
 });
 
@@ -171,6 +173,30 @@ describe("a version range", () => {
 });
 
 describe("filierai doctor, run for real", () => {
+  it("imports only Node's own modules, so it answers when the dependency is missing", () => {
+    const source = readFileSync(join(PLUGIN_ROOT, "project", "doctor.mjs"), "utf8");
+    const imports = [...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((match) => match[1]);
+    assert.ok(imports.length > 0);
+    assert.deepEqual(imports.filter((name) => !name.startsWith("node:")), []);
+  });
+
+  it("finds the missing dependency in a copy of the plugin without node_modules", () => {
+    const copy = temp();
+    for (const part of ["bin", "project", "line", "taxonomy", "hooks", ".claude-plugin", "PRINCIPLES.md"]) {
+      cpSync(join(PLUGIN_ROOT, part), join(copy, part), { recursive: true });
+    }
+    const root = temp();
+    spawnSync("git", ["init", "-q", root]);
+    mkdirSync(join(root, "filierai"));
+    const result = spawnSync(process.execPath, [join(copy, "bin", "filierai"), "doctor", "--json", "--root", root], { encoding: "utf8" });
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(result.stdout);
+    const tool = report.checks.find((check) => check.id === "tool");
+    assert.deepEqual([tool.outcome, tool.remedy], ["error", `cd "${realpathSync(copy)}" && npm ci --ignore-scripts`]);
+    assert.deepEqual(["plugins", "contract", "folder"].map((id) => report.checks.find((check) => check.id === id).outcome),
+      ["not-run", "not-run", "not-run"]);
+  });
+
   it("reports what it could not run when claude and gh are not on the command path", () => {
     const bin = temp();
     const git = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
