@@ -79,6 +79,7 @@ function initialState() {
     verdicts: new Map(), // reviewer -> outcome, in the current round
     reviewRun: 0, // how many times the review has started in the current round
     mergeAttempts: 0, // runs of the merge-queue gate since the merge started
+    mergeGateBase: null, // the commit of the integration branch that the last passed merge-queue gate checked
     mergeQueued: false,
     mergeGatePassed: false,
     merged: false,
@@ -325,6 +326,7 @@ const APPLY = {
     state.mergeQueued = false;
     state.mergeGatePassed = false;
     state.mergeAttempts = 0;
+    state.mergeGateBase = null;
     state.merged = false;
     if (event.phase === "review") state.verdicts.clear();
     // The phases after the one that starts will run again, unless they are skipped.
@@ -353,7 +355,10 @@ const APPLY = {
     if (event.data.gate === "implementation-exit") {
       state.exitGatePassed = passed;
       state.exitHead = passed ? (event.data.head ?? null) : null;
-    } else state.mergeGatePassed = passed;
+    } else {
+      state.mergeGatePassed = passed;
+      state.mergeGateBase = passed ? (event.data.base ?? null) : null;
+    }
   },
   "undeclared-diff": (state, event) => (state.undeclared = structuredClone(event.data)),
   "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),
@@ -371,6 +376,7 @@ const APPLY = {
   "merge-queued"(state) {
     state.mergeQueued = true;
     state.mergeGatePassed = false;
+    state.mergeGateBase = null;
   },
   merged: (state) => (state.merged = true),
   closed: (state) => (state.closed = true),

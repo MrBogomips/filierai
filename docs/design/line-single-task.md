@@ -333,11 +333,19 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
 `merge` is run again after anything that stops it, and goes on from what the log and the platform show:
 
 - A merge that the platform made and the tool did not record, because the command was interrupted, is recorded
-  at the next run, with no new checks.
-- A pull request that a person merged on the platform is not checked before its merge. The tool runs the
-  checks on the integration branch as it is. When they pass it records the merge and closes the task; when
+  at the next run, with no new checks. The tool knows it by the commit it was merged onto: the one the last
+  gate that passed had checked.
+- Any other merge of the pull request on the platform, by a person or by the platform's own queue, was not
+  checked before it happened. The tool runs the checks on the integration branch as it is, for everything
+  that came in since the task's branch left it. When they pass it records the merge and closes the task; when
   they fail the task waits in the phase until the integration branch is fixed, or a person abandons it.
 - A pull request that was closed without a merge gets a new one.
+- A worktree that holds uncommitted work when the task closes stays, with its branch, and the command says
+  so. `merge` on a closed task removes what the task left in the checkout.
+
+The tool asks the platform for an immediate merge. A repository whose integration branch has a merge queue of
+its own, or required checks that are still running, merges later or not at all: `merge` then says that the
+pull request is not merged yet, and is run again.
 
 With `merge: auto`, step 2 has no request and no wait.
 

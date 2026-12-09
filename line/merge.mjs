@@ -7,7 +7,7 @@
 import { pastReworks, treatmentOf } from "./chain-rules.mjs";
 import { rolesOf } from "./documents.mjs";
 import { GitError, Refusal, git } from "./git.mjs";
-import { land } from "./queue.mjs";
+import { cleanUp, land, leftBehind } from "./queue.mjs";
 import { readTask, recordEvents } from "./tasks.mjs";
 import { branchOf, headOf, requireWorkspace, uncommittedIn } from "./workspace.mjs";
 
@@ -92,8 +92,12 @@ function describe(id, header) {
  *   words, or null; `failed` when the task did not merge; `merged`, the commit on the integration branch.
  */
 export function merge(line, platform, id, { check, ...options } = {}) {
-  const { state: before, task } = readTask(line, id);
-  if (task.archived) throw new Refusal(`the task ${id} has left the line`);
+  const { state: before, task, header } = readTask(line, id);
+  if (task.archived) {
+    // A run that stopped after the task closed left its worktree and branch: this one removes them.
+    if (header.status !== "closed" || !leftBehind(line, task)) throw new Refusal(`the task ${id} has left the line`);
+    return { events: [], header, notes: cleanUp(line, task), pullRequest: null, waits: null, cleaned: true };
+  }
   if (before.phase !== PHASE) throw new Refusal(`${id} is not in ${PHASE}: start ${id} ${PHASE} comes first`);
   const request = publish(line, platform, id);
   const mode = treatmentOf(line, before).merge;

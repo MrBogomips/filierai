@@ -11,7 +11,8 @@ export const merge = {
     const result = queue.merge(openLine(cwd), platform, task);
     const of = (type) => result.events.find((event) => event.type === type);
     const lines = [
-      `pull request: ${result.pullRequest.url}`,
+      ...(result.pullRequest ? [`pull request: ${result.pullRequest.url}`] : []),
+      ...(result.cleaned ? [`${task} is closed: what it left in the checkout is removed`] : []),
       ...(of("approval") ? [`approved by ${of("approval").actor}`] : []),
       ...(of("merge-conflict") ? [`${task} did not merge: ${of("merge-conflict").reason}`] : []),
       ...(of("escalated") ? [`${task} is escalated: ${of("escalated").reason}`] : []),

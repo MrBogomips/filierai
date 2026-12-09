@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { answer, end, next, start } from "./chain.mjs";
 import { merge } from "./merge.mjs";
 import { checks, verdict } from "./review.mjs";
 import { checkState, readTask } from "./tasks.mjs";
-import { AS_OWNER, change, commit } from "./testing/implementing.mjs";
+import { AS_OWNER, addTask, change, commit } from "./testing/implementing.mjs";
 import { BRANCH, merging, passedVerdict } from "./testing/merging.mjs";
-import { INTEGRATION, gitIn } from "./testing/repos.mjs";
+import { INTEGRATION, OWNER, gitIn } from "./testing/repos.mjs";
 
 const refuses = (pattern) => (error) => error.name === "Refusal" && pattern.test(error.message);
 const types = (result) => result.events.map((event) => event.type);
@@ -34,7 +34,7 @@ describe("the merge queue", () => {
     assert.deepEqual(types(result), ["merge-queued", "gate-checked", "merged", "phase-ended", "closed"]);
     const tip = gitIn(bare, "rev-parse", INTEGRATION);
     assert.deepEqual([result.merged, result.events[2].data.commit, result.header.status], [tip, tip, "closed"]);
-    assert.deepEqual(result.events[1].data, { gate: "merge-queue", attempt: 1, head });
+    assert.deepEqual(result.events[1].data, { gate: "merge-queue", attempt: 1, head, base: gitIn(checkout, "rev-parse", INTEGRATION) });
     assert.equal(seen.length, 1);
     assert.equal(seen[0][0], true);
     assert.equal(gitIn(bare, "show", `${INTEGRATION}:src/Billing/Refund.cs`), "class Refund {}");
@@ -46,6 +46,18 @@ describe("the merge queue", () => {
     assert.equal(gitIn(checkout, "rev-parse", `origin/${INTEGRATION}`), tip);
     assert.deepEqual(checkState(line).problems, []);
     assert.throws(() => merge(line, platform, id), refuses(/has left the line/));
+  });
+
+  it("leaves a worktree that holds uncommitted work, and removes it at a later run", (t) => {
+    const { line, id, platform, worktree, checkout } = ready(t);
+    const result = merge(line, platform, id, { check: () => (writeFileSync(join(worktree, "notes.txt"), "mine\n"), []) });
+    assert.equal(result.header.status, "closed");
+    assert.match(result.notes.join("\n"), /holds work that is not committed \(notes.txt\): it stays/);
+    assert.equal(readFileSync(join(worktree, "notes.txt"), "utf8"), "mine\n");
+
+    rmSync(join(worktree, "notes.txt"));
+    const cleaned = merge(line, platform, id);
+    assert.deepEqual([cleaned.cleaned, cleaned.events, existsSync(worktree), gitIn(checkout, "branch", "--list", BRANCH)], [true, [], false, ""]);
   });
 
   it("runs the project's own checks on the merge of the two branches", (t) => {
@@ -105,7 +117,46 @@ describe("the merge queue", () => {
     assert.equal(gitIn(bare, "show", `${INTEGRATION}:docs/notes.md`), "a note");
   });
 
+  it("gives up, without failing the task, when the integration branch keeps moving", (t) => {
+    const { line, id, platform, checkout } = ready(t);
+    let moves = 0;
+    const result = merge(line, platform, id, { check: () => (moveIntegration(checkout, { [`docs/${(moves += 1)}.md`]: "a note\n" }), []) });
+    assert.deepEqual([types(result), result.failed, moves], [["merge-queued", "gate-checked", "gate-checked", "gate-checked"], undefined, 3]);
+    assert.match(result.waits, /dev to stay still/);
+    assert.deepEqual(types(merge(line, platform, id, { check: () => [] })), ["gate-checked", "merged", "phase-ended", "closed"]);
+  });
+
+  it("checks the integration branch when a person merged after a gate that passed on an older commit", (t) => {
+    const { line, id, platform, checkout } = ready(t);
+    const stuck = { ...platform, mergePullRequest: () => { throw Object.assign(new Error("HTTP 502"), { name: "Refusal", expected: true }); } };
+    assert.throws(() => merge(line, stuck, id, { check: () => [] }), refuses(/HTTP 502/));
+    moveIntegration(checkout, { "docs/notes.md": "a note\n" });
+    platform.settle(BRANCH, "merged");
+    let ran = 0;
+    const result = merge(line, platform, id, { check: () => ((ran += 1), []) });
+    assert.deepEqual([ran, types(result)], [1, ["gate-checked", "merged", "phase-ended", "closed"]]);
+  });
+
   it("takes one task at a time", (t) => {
+    const { line, id, platform } = ready(t);
+    const stuck = { ...platform, mergePullRequest: () => { throw Object.assign(new Error("GitHub did not merge the pull request 1: HTTP 502"), { name: "Refusal", expected: true }); } };
+    assert.throws(() => merge(line, stuck, id, { check: () => [] }), refuses(/HTTP 502/));
+
+    const other = addTask(line, { title: "Refund an order", source: "github#129", category: "orders", role: OWNER.role }, { paths: ["src/Shipping/**"] });
+    commit(other.worktree, { "src/Shipping/Label.cs": "class Label {}\n" });
+    end(line, other.id, "implementation", { platform });
+    start(line, other.id, "review");
+    checks(line, other.id);
+    const { dir, file } = passedVerdict(t, other.id);
+    verdict(line, platform, other.id, file, { dir });
+    start(line, other.id, "merge");
+    assert.throws(() => merge(line, platform, other.id, { check: () => [] }), refuses(/t-0001 is in the merge queue, which takes one task at a time: run merge t-0001 first/));
+
+    merge(line, platform, id, { check: () => [] });
+    assert.equal(merge(line, platform, other.id, { check: () => [] }).header.status, "closed");
+  });
+
+  it("goes on with a new run of the checks after the platform failed to merge", (t) => {
     const { line, id, platform } = ready(t);
     const stuck = { ...platform, mergePullRequest: () => { throw Object.assign(new Error("GitHub did not merge the pull request 1: HTTP 502"), { name: "Refusal", expected: true }); } };
     assert.throws(() => merge(line, stuck, id, { check: () => [] }), refuses(/HTTP 502/));
@@ -126,7 +177,7 @@ describe("the merge queue", () => {
     assert.deepEqual([types(held), held.failed], [["merge-queued", "gate-checked"], true]);
     assert.match(held.waits, /was merged on the platform and the code fails them; fix dev and run merge t-0001 again/);
     const tip = gitIn(bare, "rev-parse", INTEGRATION);
-    assert.deepEqual(bases, [`${tip}^`]);
+    assert.deepEqual(bases, [gitIn(bare, "rev-parse", `${tip}^`)]);
 
     const closed = merge(line, platform, id, { check: () => [] });
     assert.deepEqual([types(closed), closed.merged], [["gate-checked", "merged", "phase-ended", "closed"], tip]);

@@ -29,7 +29,13 @@ export function implementing(t, { files = (given) => given, threshold = "low", d
   if (remote) gitIn(checkout, "push", "--quiet");
   initLine(checkout, INTEGRATION);
   const line = openLine(checkout);
-  const { id } = enter(line, owner, TASK);
+  const added = addTask(line, TASK, declares, threshold);
+  return { line, checkout, root, bare, ...added };
+}
+
+/** Enters a task and takes it to its implementation. */
+export function addTask(line, task, declares = {}, threshold = "low") {
+  const { id } = enter(line, owner, task);
   const fields = { decisions: [], canonical: [], paths: ["src/Billing/**"], size: 10, ...declares };
   declare(line, id, `---\ntask: ${id}\ndeclares: ${JSON.stringify(fields)}\n---\n`);
   const proposed = propose(line, id, threshold, threshold === "low" ? {} : { reason: "for the test" });
@@ -38,7 +44,7 @@ export function implementing(t, { files = (given) => given, threshold = "low", d
   store(line, id, "spec", docExample("4. Specification criteria").replace("t-0042", id));
   end(line, id, "specification");
   const started = start(line, id, "implementation");
-  return { line, id, checkout, root, bare, worktree: started.workspace.path, started };
+  return { id, worktree: started.workspace.path, started };
 }
 
 /** Writes files in the task's worktree and commits them. */

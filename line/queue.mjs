@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { projectCheck } from "./gates.mjs";
 import { GitError, Refusal, git, tryGit } from "./git.mjs";
 import { readTask, readTasksOnLine, recordEvents } from "./tasks.mjs";
-import { branchOf, workspaceOf } from "./workspace.mjs";
+import { branchOf, uncommittedIn, workspaceOf } from "./workspace.mjs";
 
 const PHASE = "merge";
 const GATE = "merge-queue";
@@ -61,6 +61,8 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
   if (!before.mergeQueued) {
     record((state, _task, work) => {
       const ahead = readTasksOnLine(line, work).filter((other) => other.task.id !== id && other.state.phase === PHASE && other.state.mergeQueued);
+      // Another run of this command may have queued the task meanwhile.
+      if (state.mergeQueued) return [];
       if (ahead.length > 0) throw new Refusal(`${ahead.map((other) => other.task.id).join(", ")} is in the merge queue, which takes one task at a time: run merge ${ahead[0].task.id} first`);
       return [{ type: "merge-queued", actor: "tool", ...at(state) }];
     });
@@ -68,8 +70,11 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
 
   if (request.state === "merged") {
     if (!request.mergeCommit) throw new Refusal(`the platform does not show yet the commit ${request.url} was merged as: run merge ${id} again`);
-    if (before.mergeQueued && before.mergeGatePassed) return close(request.mergeCommit);
-    return afterAMergeOnThePlatform();
+    // Only a merge onto the commit the gate checked is the one this tool asked for and did not record.
+    const tip = integrationTip(line);
+    const onto = tryGit(line.checkout, ["rev-parse", "--verify", "--quiet", `${request.mergeCommit}^^{commit}`]);
+    if (before.mergeGatePassed && before.mergeGateBase !== null && onto.ok && onto.stdout === before.mergeGateBase) return close(request.mergeCommit);
+    return afterAMergeOnThePlatform(tip);
   }
 
   for (let moves = 0; moves < MAX_MOVES; moves += 1) {
@@ -85,7 +90,7 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
     if (problems.length > 0) {
       return conflict(`merged with ${line.integration} at ${short(tip)}, the code fails its checks:\n${problems.join("\n")}`, problems.join("\n"));
     }
-    record((state) => [gateChecked(state, "passed")]);
+    record((state) => [gateChecked(state, "passed", undefined, tip)]);
     if (integrationTip(line) !== tip) continue;
     platform.mergePullRequest(request.number, { method: line.config.integration.method, head });
     const merged = platform.pullRequest(branchOf(task));
@@ -94,8 +99,9 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
   }
   return { ...done, waits: `${line.integration} to stay still: it moved ${MAX_MOVES} times while the merged code was checked; run merge ${id} again` };
 
-  function gateChecked(state, outcome, reason) {
-    return { type: "gate-checked", actor: "tool", ...at(state), outcome, ...(reason ? { reason } : {}), data: { gate: GATE, attempt: state.mergeAttempts + 1, head } };
+  function gateChecked(state, outcome, reason, base) {
+    const data = { gate: GATE, attempt: state.mergeAttempts + 1, head, ...(base ? { base } : {}) };
+    return { type: "gate-checked", actor: "tool", ...at(state), outcome, ...(reason ? { reason } : {}), data };
   }
 
   /** The task does not merge: it goes back to implementation, or to a person the second time. */
@@ -110,15 +116,18 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
   }
 
   /** A person merged the pull request on the platform: the checks run on the integration branch as it is. */
-  function afterAMergeOnThePlatform() {
-    const tip = integrationTip(line);
+  function afterAMergeOnThePlatform(tip) {
     if (!tryGit(line.checkout, ["merge-base", "--is-ancestor", request.mergeCommit, tip]).ok) {
       throw new Refusal(`${request.url} was merged as ${short(request.mergeCommit)}, which is not on ${line.integration}: the tool cannot check the merged code`);
     }
     const trial = trialWorktree(line, task, tip);
     let problems;
     try {
-      problems = check(trial.path, `${request.mergeCommit}^`);
+      // From where the task's branch left the integration branch: everything the merge brought, whatever the
+      // method, and never less.
+      const fork = tryGit(line.checkout, ["merge-base", head, request.mergeCommit]);
+      if (!fork.ok) throw new Refusal(`the tool cannot tell what ${request.url} brought to ${line.integration}: ${short(head)} and ${short(request.mergeCommit)} share no history`);
+      problems = check(trial.path, fork.stdout);
     } finally {
       trial.remove();
     }
@@ -167,7 +176,8 @@ function trialWorktree(line, task, commit) {
  */
 function trialMerge(line, task, head, tip) {
   const trial = trialWorktree(line, task, head);
-  const identity = ["-c", "user.name=filierai line", "-c", "user.email=filierai-line@localhost"];
+  // The commit is thrown away with the worktree: it needs no signature.
+  const identity = ["-c", "user.name=filierai line", "-c", "user.email=filierai-line@localhost", "-c", "commit.gpgsign=false"];
   const merged = tryGit(trial.path, [...identity, "merge", "--quiet", "--no-ff", "--no-edit", "-m", `Trial merge of ${line.integration}`, tip]);
   if (merged.ok) return { ...trial, conflicts: null };
   const unmerged = tryGit(trial.path, ["diff", "--name-only", "--diff-filter=U"]).stdout.split("\n").filter(Boolean);
@@ -178,12 +188,24 @@ function trialMerge(line, task, head, tip) {
   return { ...trial, conflicts: unmerged };
 }
 
-/** After the merge: the task's worktree and local branch go, and the checkout learns the new integration branch. */
-function cleanUp(line, task) {
+/** What a closed task still has in the checkout: its worktree, its local branch. */
+export function leftBehind(line, task) {
+  return existsSync(workspaceOf(line, task)) || tryGit(line.checkout, ["rev-parse", "--verify", "--quiet", `refs/heads/${branchOf(task)}`]).ok;
+}
+
+/**
+ * After the merge: the task's worktree and local branch go, and the checkout learns the new integration branch.
+ * A worktree that holds work nobody committed stays, with its branch.
+ *
+ * @returns {string[]} Notes on what could not be done.
+ */
+export function cleanUp(line, task) {
   const notes = [];
   const path = workspaceOf(line, task);
   const branch = branchOf(task);
-  if (existsSync(path) && !tryGit(line.checkout, ["worktree", "remove", "--force", path]).ok) notes.push(`the worktree ${path} could not be removed: remove it with git worktree remove`);
+  const kept = existsSync(path) ? uncommittedIn(path) : [];
+  if (kept.length > 0) notes.push(`the worktree ${path} holds work that is not committed (${kept.slice(0, 5).join(", ")}): it stays, with the branch ${branch}; remove them when the work is saved, or run merge ${task.id} again`);
+  else if (existsSync(path) && !tryGit(line.checkout, ["worktree", "remove", "--force", path]).ok) notes.push(`the worktree ${path} could not be removed: remove it with git worktree remove`);
   else if (tryGit(line.checkout, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok && !tryGit(line.checkout, ["branch", "--quiet", "-D", branch]).ok) {
     notes.push(`the local branch ${branch} could not be deleted`);
   }
@@ -199,7 +221,8 @@ function cleanUp(line, task) {
 /** `closure.md`: what a reader needs to find the change, and how the task went. */
 function closureReport({ id, header, request, commit, past, state }) {
   const ended = past.filter((event) => event.type === "phase-ended");
-  const count = (cause) => past.filter((event) => event.type === "phase-started" && event.data?.cause === cause).length;
+  const count = (type) => past.filter((event) => event.type === type).length;
+  const failedReviews = ended.filter((event) => event.outcome === "failed" && ["review", "human-review"].includes(event.phase)).length;
   return [
     `# ${id} · ${header.title}`,
     "",
@@ -209,8 +232,9 @@ function closureReport({ id, header, request, commit, past, state }) {
     `- Area: ${header.category}`,
     `- Threshold: ${header.threshold.confirmed}`,
     `- Rounds: ${state.round}`,
-    `- Reworks: ${count("rework")}`,
+    `- Reviews failed: ${failedReviews}`,
     `- Merge conflicts: ${count("merge-conflict")}`,
+    `- Escalations: ${count("escalated")}`,
     "",
     "## Phases",
     "",
