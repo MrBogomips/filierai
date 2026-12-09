@@ -210,7 +210,12 @@ async function commandPlugins({ root, from }) {
     listError = [installed.error, unseen].filter(Boolean).join("; ") || null;
   }
   const sources = readProjectSources(root, SUITE_PLUGINS);
-  const applicable = preferEnabled(applicableInstalls(plugins, root), sources.enabled);
+  // The folders the session loads keep their precedence; among the installs, the project's own come first.
+  const isFolder = (plugin) => String(plugin.id).endsWith("@plugin-dir");
+  const applicable = [
+    ...plugins.filter(isFolder),
+    ...preferEnabled(applicableInstalls(plugins.filter((plugin) => !isFolder(plugin)), root), sources.enabled),
+  ];
   const declarations = readDeclarations(applicable).map((d) => ({
     ...d,
     project: compareSource(sources.enabled.find((entry) => entry.name === d.name),

@@ -114,7 +114,7 @@ describe("the doctor", () => {
         { ...absent("sec-skills"), project: enables("sec-skills", "not-installed") }, declaration("ops-skills")];
       const sec = byId(diagnosePlugins(plugins), "plugin:sec-skills");
       assert.equal(sec.outcome, "warning");
-      assert.match(sec.detail, /the project enables sec-skills@ref \(pinned at 0\.10\.0\), which is not installed/);
+      assert.equal(sec.detail, "the project enables sec-skills@ref (pinned at 0.10.0), which is not installed: its topics keep only their guiding question");
       assert.equal(sec.remedy, "claude plugin install sec-skills@ref --scope project");
     });
 
@@ -156,9 +156,17 @@ describe("the doctor", () => {
       assert.equal(byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills").remedy, "claude plugin enable ui-skills@ref");
     });
 
-    it("warns when the project's settings cannot be read", () => {
+    it("does not run the comparison when the project's settings cannot be read", () => {
       const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins: SUITE, listed: true, sourceProblems: [".claude/settings.json cannot be read"] })) }));
-      assert.equal(byId(result, "plugin-sources").outcome, "warning");
+      assert.equal(byId(result, "plugin-sources").outcome, "not-run");
+      assert.equal(result.passed, false);
+    });
+
+    it("proposes enabling the project's install when it is disabled", () => {
+      const ui = { ...absent("ui-skills"), project: enables("ui-skills", "disabled") };
+      const finding = byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.equal(finding.remedy, "claude plugin enable ui-skills@ref --scope project");
     });
   });
 

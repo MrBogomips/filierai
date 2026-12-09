@@ -102,7 +102,7 @@ function checkPlugins(ctx, data, tool) {
   }
   const rows = data.plugins.map((plugin) => pluginFinding(plugin, data.listed));
   const unread = Array.isArray(data.sourceProblems) && data.sourceProblems.length > 0
-    ? [finding("plugin-sources", OUTCOME.warning, `which plugins the project enables is not known: ${data.sourceProblems.join("; ")}`)]
+    ? [finding("plugin-sources", OUTCOME.notRun, `which plugins the project enables is not known: ${data.sourceProblems.join("; ")}`)]
     : [];
   return [...rows, ...unread, checkContract(ctx, data)];
 }
@@ -113,7 +113,9 @@ function pluginFinding(plugin, listed) {
   if (base.outcome === OUTCOME.notRun || !source || source.state === "installed") return base;
   const issue = sourceIssue(plugin.name, source);
   const outcome = base.outcome === OUTCOME.error ? OUTCOME.error : OUTCOME.warning;
-  const also = base.outcome === OUTCOME.ok ? "" : `; ${base.detail}`;
+  // When nothing of the plugin is installed, the base finding adds only its consequence.
+  const also = base.outcome === OUTCOME.ok ? ""
+    : plugin.status === "not-installed" ? base.detail.replace(/^.*? is not installed/, "") : `; ${base.detail}`;
   return finding(base.id, outcome, issue.detail + also, source.safe ? issue.remedy : undefined);
 }
 

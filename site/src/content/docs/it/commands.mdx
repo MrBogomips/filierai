@@ -40,7 +40,7 @@ STRUCTURAL data-schema: 1 paths, no decision covers it
 
 ## <a id="plugins" />`filierai project plugins`
 
-Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostra la sua versione e le versioni del contratto, dei principi e della tassonomia della suite che segue. Un plugin assente, disattivato, senza dichiarazione o su una versione del contratto che FilierAI non legge riceve un avviso; il comando non fallisce mai per questo. Legge i plugin installati in Claude Code e quelli che la sessione in corso carica con `--plugin-dir`, che hanno la precedenza. `--from <file>` legge invece l'elenco dei plugin da un file.
+Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostra la sua versione e le versioni del contratto, dei principi e della tassonomia della suite che segue. Un plugin assente, disattivato, senza dichiarazione o su una versione del contratto che FilierAI non legge riceve un avviso; il comando non fallisce mai per questo. Legge i plugin installati in Claude Code e quelli che la sessione in corso carica con `--plugin-dir`, che hanno la precedenza. Le installazioni nell'ambito di un altro progetto non contano. Quando le impostazioni del progetto abilitano un plugin come `<plugin>@<marketplace>`, il comando avvisa se non è installato da lì, se è installato da un altro marketplace, o se differisce dalla versione che il marketplace del progetto fissa. `--from <file>` legge invece l'elenco dei plugin da un file.
 
 ## <a id="frictions" />`filierai project frictions`
 

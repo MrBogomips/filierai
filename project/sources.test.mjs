@@ -110,6 +110,11 @@ describe("comparing the source a project enables with the installs", () => {
     assert.equal(compareSource(expected, [{ id: "eng-skills@ref", enabled: false }]).state, "disabled");
   });
 
+  it("names a plugin folder the session loads as such, not as a marketplace", () => {
+    assert.deepEqual(compareSource(expected, [{ id: "eng-skills@plugin-dir", version: "0.12.0" }]).installed,
+      [{ marketplace: "a --plugin-dir folder", version: "0.12.0" }]);
+  });
+
   it("refuses to put an unsafe marketplace name in a command", () => {
     assert.equal(compareSource({ ...expected, id: "eng-skills@a;b", marketplace: "a;b" }, []).safe, false);
   });

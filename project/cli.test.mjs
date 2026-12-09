@@ -203,6 +203,19 @@ describe("plugins", () => {
     assert.equal(rows["sec-skills"].project.state, "not-installed");
     assert.equal(rows["ui-skills"].project, null);
   }));
+
+  it("keeps a plugin folder ahead of the project's own install", withProject({}, async ({ root }) => {
+    mkdirSync(join(root, ".claude"), { recursive: true });
+    writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "eng-skills@ref": true } }));
+    const list = join(root, "plugins.json");
+    writeFileSync(list, JSON.stringify([
+      { id: "eng-skills@plugin-dir", version: "0.12.0", installPath: root },
+      { id: "eng-skills@ref", version: "0.10.0", scope: "user", installPath: root },
+    ]));
+    const result = await runIn(["project", "plugins", "--json", "--from", list, "--root", root]);
+    const eng = JSON.parse(result.out).plugins.find((p) => p.name === "eng-skills");
+    assert.deepEqual([eng.version, eng.source, eng.project.state], ["0.12.0", null, "installed"]);
+  }));
 });
 
 describe("frictions", () => {

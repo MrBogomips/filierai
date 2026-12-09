@@ -73,7 +73,7 @@ export function compareSource(expected, installs) {
   const own = installs.filter((plugin) => plugin.id === expected.id);
   const others = installs
     .filter((plugin) => plugin.id !== expected.id && plugin.enabled !== false)
-    .map((plugin) => ({ marketplace: String(plugin.id).split("@")[1] ?? "", version: plugin.version ?? null }));
+    .map((plugin) => ({ marketplace: sourceName(plugin), version: plugin.version ?? null }));
   const base = { id: expected.id, marketplace: expected.marketplace, pin: expected.pin, safe: MARKETPLACE_NAME.test(expected.marketplace) };
   if (own.length === 0) return { ...base, state: others.length ? "other-source" : "not-installed", installed: others };
   const active = own.find((plugin) => plugin.enabled !== false);
@@ -105,6 +105,12 @@ export function describePin(pin) {
   if (pin.version) return pin.version;
   if (pin.ref) return `ref ${pin.ref}`;
   return pin.sha ? `commit ${pin.sha.slice(0, 7)}` : null;
+}
+
+// A plugin folder the session loads has no marketplace.
+function sourceName(plugin) {
+  const marketplace = String(plugin.id).split("@")[1] ?? "";
+  return marketplace === "plugin-dir" ? "a --plugin-dir folder" : marketplace;
 }
 
 function readPin(root, marketplace, name, problems) {

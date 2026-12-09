@@ -29,7 +29,8 @@ filierai doctor --json        # the same report as JSON
 | `tool` | the `filierai` command starts, with its one dependency installed |
 | `git` | git is on the command path, and the project is in a Git repository |
 | `gh` | the GitHub CLI is on the command path and signed in. Only its exit status is read, never the account |
-| `plugin:<name>` | each domain plugin of the suite: installed, enabled, with its version and declaration, as `filierai project plugins` reads them. When the project enables the plugin as `<plugin>@<marketplace>`, it also checks that the plugin is installed from that marketplace, at the version the project's marketplace pins; when not, it warns, names both sources and proposes `claude plugin install <plugin>@<marketplace> --scope project` |
+| `plugin:<name>` | each domain plugin of the suite: installed, enabled, with its version and declaration, as `filierai project plugins` reads them. When the project enables the plugin as `<plugin>@<marketplace>`, it also checks that the plugin is installed from that marketplace and, when the project's marketplace pins a version or a version tag, at that version; a pin to a commit alone is not compared. When not, it warns, names both sources and proposes `claude plugin install <plugin>@<marketplace> --scope project` |
+| `plugin-sources` | shown only when the project's settings or its marketplace cannot be read: then which plugins the project enables is not known, and the check is not run |
 | `contract` | the taxonomy and principles versions the plugins declare against FilierAI's own copies, and the eng-skills version against the range FilierAI accepts |
 | `hooks` | the plugin's hooks file is valid and names commands that exist, and no settings file sets `disableAllHooks`. Whether the running session loaded the hooks only Claude Code knows |
 | `folder` | the project's `filierai/` folder, through `filierai project check` |
