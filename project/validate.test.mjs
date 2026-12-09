@@ -227,7 +227,7 @@ describe("the checks map", () => {
   });
 
   it("rejects a path pattern that does not start at the project root", () => {
-    for (const glob of ["./src/**", "../src/**", "/src/**", "src/../x/**"]) {
+    for (const glob of ["./src/**", "../src/**", "/src/**", "src/../x/**", "src/", "src//x/**", "src\\\\x/**", " "]) {
       const changes = replaceIn(path, '["src/**/Migrations/**"]', `["${glob}"]`);
       assert.match(errors(findingsFor(changes)).join(), /when_touching must list path patterns from the project root/, glob);
     }

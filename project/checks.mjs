@@ -3,7 +3,7 @@
 // which the closure skill starts, so here they are only listed. A check that did not run never counts as passed.
 
 import { spawnSync } from "node:child_process";
-import { matchesGlob } from "node:path";
+import { matchesGlob } from "../line/globs.mjs";
 import { REVIEWER_PREFIX } from "./formats.mjs";
 
 /** Exit statuses a shell gives when the command itself could not start. */

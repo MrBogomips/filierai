@@ -182,8 +182,11 @@ structural:
 ---
 ```
 
-- `checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, without
-  `./`, `..` or a leading slash.
+- `checks` and `structural` are lists, and every `when_touching` is a list of globs from the project root, with
+  forward slashes, without `./`, `..`, a leading slash or an empty segment.
+- The globs follow the line's rules: `*` and `?` stay within a name, `**` as a whole name spans folders, `[...]` is a
+  set of characters and `{a,b}` a choice. Case counts, a wildcard also matches a name that starts with a dot, and a
+  path always matches the glob written exactly as it is. The match is the same on every system.
 - `runs` is one command run from the project root, or `reviewer: <agent>` for an inferential check.
 - `structural` lists, for each structural category the project has, the paths that belong to it. A change to those
   paths with no confirmed structural decision of that category gets a candidate decision when the change is closed.

@@ -19,6 +19,7 @@ import {
   REVIEWER_PREFIX,
   STRUCTURAL_CATEGORIES,
 } from "./formats.mjs";
+import { isProjectPath } from "../line/globs.mjs";
 import { resolveRef } from "./refs.mjs";
 
 /** @typedef {{ level: "error" | "signal", file: string, message: string }} Finding */
@@ -291,10 +292,7 @@ function nonEmpty(value) {
 }
 
 // A list of path patterns from the project root: never `./`, `..` or a leading slash.
+// The line reads the same map, so a path pattern follows the line's rules for paths and globs.
 function globList(value) {
-  return Array.isArray(value) && value.length > 0 && value.every((glob) => nonEmpty(glob) && fromRoot(glob));
-}
-
-function fromRoot(glob) {
-  return !glob.startsWith("/") && glob.split("/").every((part) => part !== "." && part !== "..");
+  return Array.isArray(value) && value.length > 0 && value.every(isProjectPath);
 }
