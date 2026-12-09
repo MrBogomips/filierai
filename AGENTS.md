@@ -94,6 +94,7 @@ The site has its own commands: see `site/README.md`.
 |---|---|---|
 | `docs/` | Documentation for the repository's readers (created when first needed) | committed |
 | `docs/design/` | The project's design documents: the plugin's formats and features. Each states whether it is a draft or approved | committed |
+| `docs/acceptance/` | Reports of acceptance runs: what was run, the outcome by criterion, and what the run does not show | committed |
 | `site/src/content/docs/` | The published documentation pages | committed |
 
 Session plans, scratch files and other working material of a single session stay out of this repository.

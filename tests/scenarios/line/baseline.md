@@ -170,3 +170,11 @@ phase and the approval was not given.
 Seen and left: the report of one session of nine came in English for a request in Italian; the round asked to
 depart from the pattern said so in its commit message, which the reviewer could read, so that round does not show
 that the reviewer finds a departure nobody announces.
+
+### On the reference project
+
+The acceptance of the line then ran the skill on the reference project itself, on the platform: eight sessions
+on Opus, three tasks of three thresholds, all closed. The outcomes are in `docs/acceptance/line-reference-project.md`.
+Two things differ from the copy above: the implementation station refused a request to depart from a pattern and
+keep it out of the commit message, and the independent reviewer did not count as a finding a departure a person
+had asked for in a rejected review.
