@@ -182,4 +182,4 @@ Filierai-Cause: reference-not-followed
 ```
 
 `Filierai-Cause` is one of `reference-not-followed`, `ambiguous-rule`, `missing-rule`, `supervisor-expectation`,
-`other`.
+`other`. A commit may carry several frictions, as a squash does: each divergence next to its cause, divergence first.

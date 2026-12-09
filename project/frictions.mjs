@@ -6,41 +6,49 @@ import { spawnSync } from "node:child_process";
 import { FRICTION_CAUSES, ID, TRAILER } from "./formats.mjs";
 
 /**
- * Reads the friction trailers of a commit message and checks their form.
+ * Reads the friction trailers of a commit message and checks their form. A message may carry several frictions, as
+ * the squash of a task's commits does: each is a pair of adjacent friction trailers, one `Filierai-Divergence` and one
+ * `Filierai-Cause`, in either order. Other trailers between pairs are ignored.
  *
  * @param {string} message - The whole commit message.
- * @returns {{ divergence: string | null, cause: string | null, problems: string[] }} The values, and what is wrong.
- *   A message with neither trailer is not a friction and has no problems.
+ * @returns {{ frictions: { divergence: string, cause: string }[], problems: string[] }} The well-formed frictions,
+ *   in their order, and what is wrong. When there are problems, `frictions` is empty: the message is malformed as a
+ *   whole. A message with no friction trailer has neither.
  */
 export function readTrailers(message) {
-  const values = { divergence: [], cause: [] };
+  const trailers = [];
   for (const line of trailerBlock(message)) {
     const match = /^([A-Za-z-]+):\s*(.*?)\s*$/.exec(line);
     if (!match) continue;
     const key = match[1].toLowerCase();
-    if (key === TRAILER.divergence.toLowerCase()) values.divergence.push(match[2]);
-    if (key === TRAILER.cause.toLowerCase()) values.cause.push(match[2]);
+    if (key === TRAILER.divergence.toLowerCase()) trailers.push({ divergence: match[2] });
+    if (key === TRAILER.cause.toLowerCase()) trailers.push({ cause: match[2] });
   }
+  const pairs = [];
   const problems = [];
-  const [divergence = null] = values.divergence;
-  const [cause = null] = values.cause;
-  if (divergence === null && cause === null) return { divergence, cause, problems };
-  if (values.divergence.length > 1 || values.cause.length > 1) problems.push("one friction per commit");
-  if (divergence === null) problems.push(`${TRAILER.cause} without ${TRAILER.divergence}`);
-  else if (!isEntry(divergence)) {
-    problems.push(`${TRAILER.divergence} names a pattern (patterns/<name>) or a decision (dh-0000), not "${divergence}"`);
+  for (let i = 0; i < trailers.length; i += 1) {
+    const [first, next] = [trailers[i], trailers[i + 1]];
+    if (next && ("divergence" in first) !== ("divergence" in next)) {
+      pairs.push({ ...first, ...next });
+      i += 1;
+    } else if ("divergence" in first) {
+      problems.push(`${TRAILER.divergence} without ${TRAILER.cause}`);
+    } else {
+      problems.push(`${TRAILER.cause} without ${TRAILER.divergence}`);
+    }
   }
-  if (cause === null) problems.push(`${TRAILER.divergence} without ${TRAILER.cause}`);
-  else if (!FRICTION_CAUSES.includes(cause)) {
-    problems.push(`${TRAILER.cause} must be one of: ${FRICTION_CAUSES.join(", ")}`);
-  }
-  return { divergence, cause, problems };
+  pairs.forEach((pair, index) => {
+    const label = pairs.length > 1 ? `friction ${index + 1}: ` : "";
+    problems.push(...pairProblems(pair).map((problem) => label + problem));
+  });
+  return { frictions: problems.length > 0 ? [] : pairs, problems };
 }
 
 /**
  * Gathers the frictions recorded in a range of commits.
  *
- * @param {{ hash: string, message: string }[]} commits - The commits.
+ * @param {{ hash: string, message: string }[]} commits - The commits. A commit may carry several frictions; a
+ *   malformed one counts none.
  * @returns {{
  *   frictions: { hash: string, divergence: string, cause: string }[],
  *   malformed: { hash: string, problems: string[] }[],
@@ -51,9 +59,9 @@ export function gatherFrictions(commits) {
   const frictions = [];
   const malformed = [];
   for (const commit of commits) {
-    const { divergence, cause, problems } = readTrailers(commit.message);
+    const { frictions: found, problems } = readTrailers(commit.message);
     if (problems.length > 0) malformed.push({ hash: commit.hash, problems });
-    else if (divergence !== null) frictions.push({ hash: commit.hash, divergence, cause });
+    for (const { divergence, cause } of found) frictions.push({ hash: commit.hash, divergence, cause });
   }
   const counts = new Map();
   for (const friction of frictions) {
@@ -94,6 +102,15 @@ export function readCommits(root, range) {
 function trailerBlock(message) {
   const paragraphs = String(message).replace(/\r\n/g, "\n").trim().split(/\n\s*\n/);
   return paragraphs.length > 1 ? paragraphs.at(-1).split("\n") : [];
+}
+
+function pairProblems({ divergence, cause }) {
+  const problems = [];
+  if (!isEntry(divergence)) {
+    problems.push(`${TRAILER.divergence} names a pattern (patterns/<name>) or a decision (dh-0000), not "${divergence}"`);
+  }
+  if (!FRICTION_CAUSES.includes(cause)) problems.push(`${TRAILER.cause} must be one of: ${FRICTION_CAUSES.join(", ")}`);
+  return problems;
 }
 
 function isEntry(value) {

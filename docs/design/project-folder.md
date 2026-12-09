@@ -204,6 +204,10 @@ Filierai-Cause: reference-not-followed
 `Filierai-Divergence` is a reference to a pattern or a decision. `Filierai-Cause` is one of `reference-not-followed`,
 `ambiguous-rule`, `missing-rule`, `supervisor-expectation`, `other`.
 
+A commit may carry several frictions, as the squash of a task's commits does: each `Filierai-Divergence` stands next
+to its `Filierai-Cause`, divergence first. A divergence or a cause without its pair makes the whole commit malformed,
+and none of its frictions is counted.
+
 ## Where the formats are kept
 
 This document is the design. The setup skill carries the same formats in `skills/setup/references/formats.md`, for

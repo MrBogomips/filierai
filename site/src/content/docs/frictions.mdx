@@ -28,6 +28,8 @@ Filierai-Cause: reference-not-followed
 | `supervisor-expectation` | the person expected something no entry says |
 | `other` | anything else, explained in the commit body |
 
+A commit that corrects more than one departure carries one pair of trailers for each, the divergence followed by its cause. A squash merge of the task's commits gathers their pairs in one commit the same way.
+
 `filierai project frictions --message-file <file>` checks a message before the commit. The pull request repeats the same facts in a fixed section, so they survive a squash merge:
 
 ```markdown
