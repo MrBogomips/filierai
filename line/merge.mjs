@@ -29,12 +29,15 @@ function implemented(line, state, task) {
   if (headOf(path) !== state.implementedHead) throw new Refusal(`the branch of ${id} moved after its implementation ended: ${back}`);
   const uncommitted = uncommittedIn(path);
   if (uncommitted.length > 0) throw new Refusal(`the worktree of ${id} holds work that is not committed (${uncommitted.slice(0, 5).join(", ")}): remove it`);
-  return state.implementedHead;
+  return { head: state.implementedHead, path };
 }
 
 /**
  * Pushes a task's branch and makes sure it has an open pull request to the integration branch, a draft when it
  * is new. Running it again pushes what is new and opens nothing.
+ *
+ * The branch on the remote is the line's: the push replaces what is there, so a rework that rebased the branch
+ * is published like any other.
  *
  * @param {object} line - The line, from `openLine`.
  * @param {import("./platform.mjs").Platform} platform
@@ -44,19 +47,21 @@ function implemented(line, state, task) {
  */
 export function publish(line, platform, id) {
   const { state, task, header } = readTask(line, id);
-  const head = implemented(line, state, task);
+  const { head, path } = implemented(line, state, task);
   const branch = branchOf(task);
   if (line.remote) {
     try {
-      // The project's hooks run for this push: it is the project's code, not the line's state.
-      git(line.checkout, ["push", "--quiet", line.remote, `${head}:refs/heads/${branch}`], { hooks: true });
+      // The project's hooks run for this push, in the task's worktree: it is the project's code, not the line's
+      // state, and a hook that tests the working tree must test the task's.
+      git(path, ["push", "--quiet", "--force", line.remote, `${head}:refs/heads/${branch}`], { hooks: true });
     } catch (error) {
       if (!(error instanceof GitError)) throw error;
       throw new Refusal(`the branch ${branch} could not be pushed to ${line.remote}: ${error.message}`);
     }
   }
   const found = platform.pullRequest(branch);
-  if (found?.state === "merged") return found;
+  // A pull request merged on the platform at this commit is the task's; one merged at another is an earlier round's.
+  if (found?.state === "merged" && found.head === head) return found;
   const request = found?.state === "open" ? found : platform.openPullRequest({ branch, base: line.integration, title: header.title, body: describe(id, header) });
   if (request.head !== head) throw new Refusal(`the pull request ${request.url} is at ${request.head.slice(0, 12)}, not at the commit the implementation ended on, ${head.slice(0, 12)}`);
   return request;
@@ -86,7 +91,8 @@ export function merge(line, platform, id, options) {
   const mode = treatmentOf(line, before).merge;
   const needsApproval = mode !== "auto" && !before.pullRequestApproved;
 
-  if (needsApproval && before.approvalOpen !== SUBJECT && request.draft) platform.markReady(request.number);
+  // Ready in every mode: the platform merges no draft.
+  if (request.state === "open" && request.draft) platform.markReady(request.number);
   let waits = null;
   const result = recordEvents(
     line,
@@ -140,7 +146,7 @@ export function pullRequestAnswer(line, platform, state, id, { actor, approve, r
   }
   const { task } = readTask(line, id);
   const request = platform.pullRequest(branchOf(task));
-  const head = implemented(line, state, task);
+  const { head } = implemented(line, state, task);
   if (request?.state !== "open" || request.head !== head) {
     throw new Refusal(`the pull request of ${id} is not open at ${head.slice(0, 12)}, the commit the implementation ended on: run merge ${id}`);
   }

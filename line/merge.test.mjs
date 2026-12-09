@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { answer, end, next, start } from "./chain.mjs";
+import { answer, end, next, restart, start } from "./chain.mjs";
 import { merge, publish } from "./merge.mjs";
 import { github, readPullRequest, standIn } from "./platform.mjs";
 import { checks, verdict } from "./review.mjs";
@@ -18,8 +18,9 @@ const LOW_MERGE = "approvals: []\n    merge: pull-request";
 
 /** A task whose implementation ended on one commit, with the platform that got its branch. */
 function implemented(t, options = {}) {
-  const made = implementing(t, { remote: true, ...options });
-  const platform = standIn(OWNER.account, { repo: made.bare });
+  const { account = OWNER.account, ...rest } = options;
+  const made = implementing(t, { remote: true, ...rest });
+  const platform = standIn(account, { repo: made.bare });
   commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
   const ended = end(made.line, made.id, "implementation", { platform });
   return { ...made, platform, ended };
@@ -51,9 +52,43 @@ describe("a task's branch, once its implementation has passed", () => {
     assert.equal(platform.pullRequest(BRANCH).number, ended.pullRequest.number);
   });
 
-  it("keeps its pull request when it is published again, at the new commit after a rework", (t) => {
+  it("keeps its pull request when it is published again", (t) => {
     const { line, id, platform, ended } = implemented(t);
     assert.equal(publish(line, platform, id).number, ended.pullRequest.number);
+  });
+
+  it("is published again after a rework that rewrote it, in the same pull request", (t) => {
+    const { line, id, platform, worktree, bare } = merging(t);
+    merge(line, platform, id);
+    answer(line, platform, id, "pull-request", { ...AS_OWNER, approve: false, reason: "rebase it" });
+    start(line, id);
+    gitIn(worktree, "commit", "--quiet", "--amend", "-m", "the refund, again");
+    const ended = end(line, id, "implementation", { platform });
+    const head = gitIn(worktree, "rev-parse", "HEAD");
+    assert.deepEqual([ended.notes, ended.pullRequest.number, ended.pullRequest.head, gitIn(bare, "rev-parse", BRANCH)], [[], 1, head, head]);
+  });
+
+  it("is pushed from its own worktree, where the project's hook finds the task's code", (t) => {
+    const made = implementing(t, { remote: true });
+    const platform = standIn(OWNER.account, { repo: made.bare });
+    const hooks = join(made.checkout, ".git", "hooks");
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, "pre-push"), `#!/bin/sh\ngit rev-parse --abbrev-ref HEAD > "${made.root}/pushed-from"\n`, { mode: 0o755 });
+    commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
+    end(made.line, made.id, "implementation", { platform });
+    assert.equal(readFileSync(join(made.root, "pushed-from"), "utf8").trim(), BRANCH);
+  });
+
+  it("gets a new pull request when the one it had was merged or closed at another commit", (t) => {
+    const { line, id, platform, worktree } = merging(t);
+    merge(line, platform, id);
+    platform.settle(BRANCH, "merged");
+    assert.equal(publish(line, platform, id).state, "merged");
+    answer(line, platform, id, "pull-request", { ...AS_OWNER, approve: false, reason: "merged by mistake, and wrong" });
+    start(line, id);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund { }\n" });
+    const ended = end(line, id, "implementation", { platform });
+    assert.deepEqual([ended.pullRequest.number, ended.pullRequest.state, ended.pullRequest.draft], [2, "open", true]);
   });
 
   it("leaves a note, and the phase ended, when the platform cannot be reached", (t) => {
@@ -84,9 +119,11 @@ describe("the approval of the pull request", () => {
   });
 
   it("is read from the platform: a review on the implemented commit, by an account that holds a role", (t) => {
-    const { line, id, platform, worktree } = merging(t);
+    const { line, id, platform, worktree } = merging(t, { account: "the-author" });
     merge(line, platform, id);
     platform.review(BRANCH, "a-passer-by");
+    platform.review(BRANCH, OWNER.account);
+    platform.withdraw(BRANCH, OWNER.account);
     platform.review(BRANCH, OWNER.account, "0000000000000000000000000000000000000000");
     assert.deepEqual(types(merge(line, platform, id)), []);
 
@@ -119,6 +156,7 @@ describe("the approval of the pull request", () => {
   it("with code owners, waits for the reviews the platform requires, and an answer to the tool is not enough", (t) => {
     const { line, id, platform } = merging(t, { files: change(LOW_MERGE, "approvals: []\n    merge: pull-request-codeowners") });
     assert.match(merge(line, platform, id).waits, /the reviews the code owners file requires/);
+    assert.equal(next(line, id).command, `merge ${id}`);
     assert.throws(() => answer(line, platform, id, "pull-request", { ...AS_OWNER, approve: true }), refuses(/approved by the code owners on the platform/));
     platform.review(BRANCH, OWNER.account);
     assert.deepEqual(types(merge(line, platform, id)), []);
@@ -130,12 +168,22 @@ describe("the approval of the pull request", () => {
     const auto = (files) => change(LOW_MERGE, "approvals: []\n    merge: auto")(change("confirm: auto", "confirm: person")(files));
     const { line, id, platform } = merging(t, { files: auto });
     const result = merge(line, platform, id);
-    assert.deepEqual([types(result), result.waits], [[], null]);
+    assert.deepEqual([types(result), result.waits, platform.pullRequest(BRANCH).draft], [[], null, false]);
   });
 
-  it("is refused outside the merge phase, and for a task with no implemented commit", (t) => {
+  it("is refused outside the merge phase", (t) => {
     const { line, id, platform } = implemented(t);
     assert.throws(() => merge(line, platform, id), refuses(/is not in merge/));
+  });
+
+  it("is refused for a task a person restarted into merge with no implemented commit", (t) => {
+    const made = implementing(t, { remote: true, files: change("max_holds: 3", "max_holds: 1") });
+    const platform = standIn(OWNER.account, { repo: made.bare });
+    writeFileSync(join(made.worktree, "left.txt"), "x\n");
+    end(made.line, made.id, "implementation");
+    end(made.line, made.id, "implementation");
+    restart(made.line, platform, made.id, "merge", { ...AS_OWNER, reason: "skip it all" });
+    assert.throws(() => merge(made.line, platform, made.id), refuses(/no implementation of t-0001 has passed its gate/));
   });
 });
 
@@ -152,6 +200,9 @@ describe("GitHub, through its client", () => {
       reviews: [
         { author: { login: "example-user" }, state: "APPROVED", commit: { oid: "b".repeat(40) } },
         { author: { login: "someone" }, state: "CHANGES_REQUESTED", commit: { oid: "b".repeat(40) } },
+        { author: { login: "fickle" }, state: "APPROVED", submittedAt: "2026-01-02T10:00:00Z", commit: { oid: "b".repeat(40) } },
+        { author: { login: "fickle" }, state: "COMMENTED", submittedAt: "2026-01-02T12:00:00Z", commit: { oid: "b".repeat(40) } },
+        { author: { login: "fickle" }, state: "CHANGES_REQUESTED", submittedAt: "2026-01-02T11:00:00Z", commit: { oid: "b".repeat(40) } },
       ],
       reviewDecision: "APPROVED",
     },
@@ -184,5 +235,11 @@ describe("GitHub, through its client", () => {
     assert.throws(() => failing.pullRequest("task/t-0001-x"), refuses(/GitHub did not list the pull requests of task\/t-0001-x: HTTP 401/));
     assert.throws(() => failing.account(), refuses(/cannot tell which GitHub account is signed in/));
     assert.equal(github("/project", () => ({ ok: true, stdout: "[]", detail: "" })).pullRequest("x"), null);
+    assert.throws(() => github("/project", () => ({ ok: true, stdout: "not json", detail: "" })).pullRequest("x"), refuses(/its answer cannot be read/));
+  });
+
+  it("leaves aside the pull request of a fork's branch of the same name", () => {
+    const fromFork = [{ ...listed[1], number: 9, isCrossRepository: true }, { ...listed[0], isCrossRepository: false }];
+    assert.equal(github("/project", () => ({ ok: true, stdout: JSON.stringify(fromFork), detail: "" })).pullRequest("x").number, 4);
   });
 });

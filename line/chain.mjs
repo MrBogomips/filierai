@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSpec } from "./documents.mjs";
-import { Refusal, git, tryGit } from "./git.mjs";
+import { Refusal, git, tryGit, GitError } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { escalation, needsApproval, treatmentOf, where } from "./chain-rules.mjs";
 import { answerAboutDiff, declarationsAnswer, endImplementation } from "./implementation.mjs";
@@ -74,6 +74,9 @@ export function nextStep(line, state, id) {
   }
   if (state.approvalOpen === "pull-request") {
     // The approval may be on the platform, where only merge reads it.
+    if (treatmentOf(line, state).merge === "pull-request-codeowners") {
+      return step("person", "the code owners approve the pull request on the platform; answer only rejects it", { command: `merge ${id}` });
+    }
     return step("person", "a person approves the pull request, on the platform or with answer", { command: `merge ${id} | answer ${id} pull-request` });
   }
   if (state.approvalOpen) return step("person", `a person answers the request about the ${state.approvalOpen}`, { command: `answer ${id} ${state.approvalOpen}` });
@@ -410,7 +413,7 @@ function published(line, platform, id, result) {
   try {
     return { ...result, pullRequest: publish(line, platform, id) };
   } catch (error) {
-    if (!error?.expected) throw error;
+    if (!error?.expected && !(error instanceof GitError)) throw error;
     return { ...result, notes: [...result.notes, `the branch is not published yet: ${error.message}`] };
   }
 }

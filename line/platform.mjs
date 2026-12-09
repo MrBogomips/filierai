@@ -26,12 +26,22 @@ import { Refusal, tryGit } from "./git.mjs";
  */
 
 const GH_TIMEOUT_MS = 60_000;
-const FIELDS = "number,url,state,isDraft,headRefOid,mergeCommit,reviews,reviewDecision";
+const FIELDS = "number,url,state,isDraft,headRefOid,mergeCommit,reviews,reviewDecision,isCrossRepository";
 
 /** Runs the platform's client; it gets no standard input, and a call that hangs is given up. */
 function client(cwd, args) {
   const result = spawnSync("gh", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GH_TIMEOUT_MS });
   return { ok: result.status === 0, stdout: result.stdout ?? "", detail: result.error?.message ?? result.stderr?.trim().split("\n").at(-1) ?? "" };
+}
+
+/** The approving reviews that still stand: for each account its last review that says something, when it approves. */
+function standingApprovals(reviews) {
+  const last = new Map();
+  const inOrder = [...reviews].sort((one, other) => String(one.submittedAt ?? "").localeCompare(String(other.submittedAt ?? "")));
+  for (const review of inOrder) {
+    if (review.author?.login && review.state !== "COMMENTED" && review.state !== "PENDING") last.set(review.author.login, review);
+  }
+  return [...last.values()].filter((review) => review.state === "APPROVED").map((review) => ({ login: review.author.login, commit: review.commit?.oid ?? "" }));
 }
 
 /** A pull request as the line reads it, from the client's JSON. */
@@ -43,9 +53,7 @@ export function readPullRequest(found) {
     draft: found.isDraft === true,
     head: found.headRefOid,
     mergeCommit: found.mergeCommit?.oid ?? null,
-    approvals: (found.reviews ?? [])
-      .filter((review) => review.state === "APPROVED" && review.author?.login)
-      .map((review) => ({ login: review.author.login, commit: review.commit?.oid ?? "" })),
+    approvals: standingApprovals(found.reviews ?? []),
     required: found.reviewDecision === "APPROVED",
   };
 }
@@ -75,7 +83,16 @@ export function github(cwd, run = client) {
       return login;
     },
     pullRequest(branch) {
-      const listed = JSON.parse(ask(`list the pull requests of ${branch}`, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", FIELDS]));
+      const answer = ask(`list the pull requests of ${branch}`, ["pr", "list", "--head", branch, "--state", "all", "--limit", "50", "--json", FIELDS]);
+      let all;
+      try {
+        all = JSON.parse(answer);
+      } catch {
+        throw new Refusal(`GitHub did not list the pull requests of ${branch}: its answer cannot be read (${answer.slice(0, 200)})`);
+      }
+      if (!Array.isArray(all)) throw new Refusal(`GitHub did not list the pull requests of ${branch}: its answer is not a list`);
+      // The filter is by branch name alone: a fork's branch of the same name is not the task's.
+      const listed = all.filter((entry) => entry.isCrossRepository !== true);
       const found = listed.find((entry) => entry.state === "OPEN") ?? listed.sort((one, other) => other.number - one.number)[0];
       return found ? readPullRequest(found) : null;
     },
@@ -98,9 +115,11 @@ export function github(cwd, run = client) {
  *
  * @param {string} account - The account that is signed in.
  * @param {{ repo?: string }} [options] - `repo`: the repository whose branches the pull requests are of.
- * @returns {Platform & { review: (branch: string, login: string, commit?: string) => void, require: (branch:
- *   string) => void }} With `review`, which gives a pull request an approving review, and `require`, which marks
- *   the reviews the platform requires as given.
+ * @returns {Platform & { review: (branch: string, login: string, commit?: string) => void, withdraw: (branch:
+ *   string, login: string) => void, require: (branch: string) => void, settle: (branch: string, state: "merged"
+ *   | "closed") => void }} With `review`, which gives a pull request an approving review; `withdraw`, which
+ *   replaces an account's review with a request for changes; `require`, which marks the reviews the platform
+ *   requires as given; `settle`, which merges or closes a pull request as a person would on the platform.
  */
 export function standIn(account, { repo } = {}) {
   const requests = new Map();
@@ -130,8 +149,15 @@ export function standIn(account, { repo } = {}) {
     review(branch, login, commit = headOf(branch)) {
       requests.get(branch).approvals.push({ login, commit });
     },
+    withdraw(branch, login) {
+      const kept = requests.get(branch);
+      kept.approvals = kept.approvals.filter((approval) => approval.login !== login);
+    },
     require(branch) {
       requests.get(branch).required = true;
+    },
+    settle(branch, state) {
+      Object.assign(requests.get(branch), { state, head: headOf(branch) });
     },
   };
 }

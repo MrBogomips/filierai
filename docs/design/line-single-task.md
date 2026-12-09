@@ -297,7 +297,9 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
 
 1. When an implementation passes, the tool pushes the task's branch and, the first time, opens a draft pull
    request to the integration branch. Reviewers and people read the change there. The project's git hooks run
-   for this push, as for any push of the project's code. A push or a platform that fails here is a note: `merge`
+   for this push, in the task's worktree, as for any push of the project's code. The branch on the remote is
+   the line's: the push replaces what is there, so a rework may rebase the branch. A pull request that was
+   merged or closed at another commit is left aside, and the task gets a new one. A push or a platform that fails here is a note: `merge`
    publishes again, and there a failure stops the command.
 2. `merge` starts the phase. With `merge: pull-request` or `pull-request-codeowners` the tool marks the pull
    request ready, records the `approval-requested` event, and the task waits. The approval comes in one of two
@@ -307,8 +309,8 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
    pull request approve it. With `pull-request-codeowners` the tool also waits for the reviews the code owners
    file requires, and `answer` alone is not enough: the platform must report its required reviews as given,
    which it does only where the integration branch is protected with required reviews of the code owners.
-   An approving review counts when it is on the commit the implementation ended on and its account holds a
-   role. A person who rejects with `answer` ends the phase `failed`, and the task goes back to `implementation`
+   An approving review counts when it is the account's last review, it is on the commit the implementation
+   ended on, and the account holds a role. A person who rejects with `answer` ends the phase `failed`, and the task goes back to `implementation`
    as a rework, which counts against `max_reworks`.
 
    Everything in this phase is about that one commit: the branch is pushed at it, the pull request must show
