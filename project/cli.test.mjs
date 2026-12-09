@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -179,6 +179,29 @@ describe("plugins", () => {
     assert.equal(result.status, EXIT.ok);
     assert.match(result.out, /eng-skills\s+0\.9\.0\s+no-declaration/);
     assert.match(result.out, /WARNING sec-skills is not installed/);
+  }));
+
+  it("compares the plugins the project enables with the installs that apply to it", withProject({}, async ({ root }) => {
+    mkdirSync(join(root, ".claude", "marketplace", ".claude-plugin"), { recursive: true });
+    writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({
+      extraKnownMarketplaces: { ref: { source: { source: "directory", path: "./.claude/marketplace" } } },
+      enabledPlugins: { "eng-skills@ref": true, "sec-skills@ref": true },
+    }));
+    writeFileSync(join(root, ".claude", "marketplace", ".claude-plugin", "marketplace.json"), JSON.stringify({
+      name: "ref", plugins: [{ name: "eng-skills", source: { source: "github", repo: "o/e", ref: "eng-skills--v0.10.0" } }],
+    }));
+    const list = join(root, "plugins.json");
+    writeFileSync(list, JSON.stringify([
+      { id: "eng-skills@mrbogomips", version: "0.11.0", scope: "user", installPath: root },
+      { id: "sec-skills@ref", version: "0.1.0", scope: "project", projectPath: "/another/project", installPath: root },
+    ]));
+    const result = await runIn(["project", "plugins", "--json", "--from", list, "--root", root]);
+    const rows = Object.fromEntries(JSON.parse(result.out).plugins.map((p) => [p.name, p]));
+    assert.equal(rows["eng-skills"].project.state, "other-source");
+    assert.equal(rows["eng-skills"].source, "mrbogomips");
+    assert.equal(rows["sec-skills"].status, "not-installed");
+    assert.equal(rows["sec-skills"].project.state, "not-installed");
+    assert.equal(rows["ui-skills"].project, null);
   }));
 });
 

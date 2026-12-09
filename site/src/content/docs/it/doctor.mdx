@@ -29,7 +29,7 @@ filierai doctor --json        # lo stesso rapporto in JSON
 | `tool` | il comando `filierai` parte, con la sua unica dipendenza installata |
 | `git` | git è sul percorso dei comandi, e il progetto è in un repository Git |
 | `gh` | la CLI di GitHub è sul percorso dei comandi e ha un accesso attivo. Ne legge solo l'esito, mai l'account |
-| `plugin:<nome>` | ogni plugin di dominio della suite: installato, abilitato, con versione e dichiarazione, come li legge `filierai project plugins` |
+| `plugin:<nome>` | ogni plugin di dominio della suite: installato, abilitato, con versione e dichiarazione, come li legge `filierai project plugins`. Quando il progetto abilita il plugin come `<plugin>@<marketplace>`, controlla anche che sia installato da quel marketplace, alla versione che il marketplace del progetto fissa; se no, avvisa, nomina le due fonti e propone `claude plugin install <plugin>@<marketplace> --scope project` |
 | `contract` | le versioni di tassonomia e principi che i plugin dichiarano, confrontate con le copie di FilierAI, e la versione di eng-skills confrontata con l'intervallo che FilierAI accetta |
 | `hooks` | il file degli hook del plugin è valido e nomina comandi che esistono, e nessun file di impostazioni ha `disableAllHooks`. Se la sessione in corso ha caricato gli hook lo sa solo Claude Code |
 | `folder` | la cartella `filierai/` del progetto, tramite `filierai project check` |

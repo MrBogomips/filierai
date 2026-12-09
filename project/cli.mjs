@@ -8,7 +8,8 @@ import { readFrontMatter } from "../line/front-matter.mjs";
 import { compareMaps, mapShapeProblem, runChecks, selectChecks } from "./checks.mjs";
 import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
-import { listInstalled, listSessionDirs, readDeclarations } from "./plugins.mjs";
+import { listInstalled, listSessionDirs, readDeclarations, SUITE_PLUGINS } from "./plugins.mjs";
+import { applicableInstalls, compareSource, describePin, preferEnabled, readProjectSources } from "./sources.mjs";
 import { coverage, readTaxonomy } from "./taxonomy.mjs";
 import { validateFolder } from "./validate.mjs";
 
@@ -187,7 +188,7 @@ function baseChecksMap(root, base) {
   }
 }
 
-async function commandPlugins({ from }) {
+async function commandPlugins({ root, from }) {
   let plugins;
   let listError = null;
   // Whether the installed plugins could be listed: when not, a plugin shown as not installed may well be.
@@ -208,14 +209,43 @@ async function commandPlugins({ from }) {
       : null;
     listError = [installed.error, unseen].filter(Boolean).join("; ") || null;
   }
-  const declarations = readDeclarations(plugins);
+  const sources = readProjectSources(root, SUITE_PLUGINS);
+  const applicable = preferEnabled(applicableInstalls(plugins, root), sources.enabled);
+  const declarations = readDeclarations(applicable).map((d) => ({
+    ...d,
+    project: compareSource(sources.enabled.find((entry) => entry.name === d.name),
+      applicable.filter((plugin) => String(plugin.id).split("@")[0] === d.name)),
+  }));
+  const sourceWarnings = declarations.map(sourceWarning).filter(Boolean);
   const lines = declarations.map((d) => {
     const versions = d.contract ? ` contract ${d.contract}, principles ${d.principles}, taxonomy ${d.taxonomy}` : "";
     return `${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`;
   });
-  const warnings = [listError, ...declarations.map((d) => d.warning)].filter(Boolean);
+  const warnings = [listError, ...sources.problems, ...declarations.map((d) => d.warning), ...sourceWarnings].filter(Boolean);
   lines.push(...warnings.map((warning) => `WARNING ${warning}`));
-  return { text: lines.join("\n"), data: { plugins: declarations, warnings, listed }, failed: false };
+  return {
+    text: lines.join("\n"),
+    data: { plugins: declarations, warnings, listed, sourceProblems: sources.problems },
+    failed: false,
+  };
+}
+
+// What the project enables, against what is installed: nothing when they agree.
+function sourceWarning({ name, project }) {
+  if (!project || project.state === "installed") return null;
+  const pin = describePin(project.pin);
+  const wanted = `${project.id}${pin ? ` (pinned at ${pin})` : ""}`;
+  const elsewhere = project.installed.map((i) => `${i.marketplace}${i.version ? ` ${i.version}` : ""}`).join(", ");
+  switch (project.state) {
+    case "not-installed":
+      return `${name}: the project enables ${wanted}, which is not installed`;
+    case "other-source":
+      return `${name}: the project enables ${wanted}, which is not installed; installed from ${elsewhere} instead`;
+    case "other-version":
+      return `${name}: installed from ${project.marketplace} at ${project.installed[0].version}, the project pins ${pin}`;
+    default:
+      return `${name}: ${project.id} is installed but not enabled`;
+  }
 }
 
 async function commandFrictions({ root, range, messageFile }) {

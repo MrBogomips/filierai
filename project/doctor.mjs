@@ -101,12 +101,55 @@ function checkPlugins(ctx, data, tool) {
     return ["plugins", "contract"].map((id) => finding(id, OUTCOME.notRun, reason));
   }
   const rows = data.plugins.map((plugin) => pluginFinding(plugin, data.listed));
-  return [...rows, checkContract(ctx, data)];
+  const unread = Array.isArray(data.sourceProblems) && data.sourceProblems.length > 0
+    ? [finding("plugin-sources", OUTCOME.warning, `which plugins the project enables is not known: ${data.sourceProblems.join("; ")}`)]
+    : [];
+  return [...rows, ...unread, checkContract(ctx, data)];
 }
 
 function pluginFinding(plugin, listed) {
+  const base = installFinding(plugin, listed);
+  const source = plugin.project;
+  if (base.outcome === OUTCOME.notRun || !source || source.state === "installed") return base;
+  const issue = sourceIssue(plugin.name, source);
+  const outcome = base.outcome === OUTCOME.error ? OUTCOME.error : OUTCOME.warning;
+  const also = base.outcome === OUTCOME.ok ? "" : `; ${base.detail}`;
+  return finding(base.id, outcome, issue.detail + also, source.safe ? issue.remedy : undefined);
+}
+
+// The project enables the plugin from a marketplace of its own: whether that is what is installed.
+function sourceIssue(name, source) {
+  const pin = describePin(source.pin);
+  const wanted = `${source.id}${pin ? ` (pinned at ${pin})` : ""}`;
+  const elsewhere = source.installed.map((i) => `${i.marketplace}${i.version ? ` ${i.version}` : ""}`).join(", ");
+  const install = `claude plugin install ${source.id} --scope project`;
+  switch (source.state) {
+    case "not-installed":
+      return { detail: `the project enables ${wanted}, which is not installed`, remedy: install };
+    case "other-source":
+      return { detail: `the project enables ${wanted}, which is not installed; ${name} is installed from ${elsewhere} instead`, remedy: install };
+    case "other-version":
+      return {
+        detail: `${name} is installed from ${source.marketplace} at ${source.installed[0].version}, the project pins ${pin}`,
+        remedy: `claude plugin marketplace update ${source.marketplace} && claude plugin update ${source.id} --scope project`,
+      };
+    default:
+      return { detail: `${source.id} is installed but not enabled`, remedy: `claude plugin enable ${source.id} --scope project` };
+  }
+}
+
+function describePin(pin) {
+  if (!pin) return null;
+  if (pin.version) return pin.version;
+  if (pin.ref) return `ref ${pin.ref}`;
+  return pin.sha ? `commit ${String(pin.sha).slice(0, 7)}` : null;
+}
+
+function installFinding(plugin, listed) {
   const id = `plugin:${plugin.name}`;
   const required = plugin.name === REQUIRED_PLUGIN;
+  // The marketplace the install came from, when its name is safe to paste in a command.
+  const marketplace = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(plugin.source ?? "") ? plugin.source : MARKETPLACE;
   const install = `claude plugin install ${plugin.name}@${MARKETPLACE}`;
   const version = plugin.version ? ` ${plugin.version}` : "";
   switch (plugin.status) {
@@ -118,13 +161,13 @@ function pluginFinding(plugin, listed) {
         `${plugin.name} is not installed${required ? ": FilierAI depends on it" : ": its topics keep only their guiding question"}`, install);
     case "disabled":
       return finding(id, required ? OUTCOME.error : OUTCOME.warning, `${plugin.name}${version} is installed but not enabled`,
-        `claude plugin enable ${plugin.name}@${MARKETPLACE}`);
+        `claude plugin enable ${plugin.name}@${marketplace}`);
     case "no-declaration":
       return finding(id, OUTCOME.warning, `${plugin.name}${version} has no filierai.yml: which topics it covers is unknown`,
-        `claude plugin update ${plugin.name}@${MARKETPLACE}`);
+        `claude plugin update ${plugin.name}@${marketplace}`);
     default:
       return finding(id, OUTCOME.error, plugin.warning ?? `${plugin.name}${version}: ${plugin.status}`,
-        `claude plugin update ${plugin.name}@${MARKETPLACE}`);
+        `claude plugin update ${plugin.name}@${marketplace}`);
   }
 }
 
