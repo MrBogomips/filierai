@@ -378,7 +378,7 @@ suspended_for: []
 | `declares.canonical` | list of entry references | The patterns whose canonical files the plan says the task touches. |
 | `declares.paths` | list of globs | The paths the plan says the task touches. |
 | `declares.size` | integer | The number of changed lines the plan expects. |
-| `declares.changes_line` | boolean | Whether the task changes the `filierai/` folder. The entries it changes are listed in `declares.paths`. |
+| `declares.changes_line` | boolean | Whether the task changes the `filierai/` folder or the agent configuration of the repository: `AGENTS.md`, `CLAUDE.md` and the `.claude/` folder. The entries it changes are listed in `declares.paths`. |
 | `branch` | string | The task's branch: `task/` and the folder name. It starts from the integration branch, and each round continues on it. |
 | `suspended_for` | list of divergence IDs | The open divergences that suspend the task or a part of it. A divergence ID is `dv-` and a number, unique in the task. |
 
