@@ -11,8 +11,8 @@ contract of the suite live in [filierai-hub](https://github.com/MrBogomips/filie
 
 ## Status
 
-Early development. The first skills are in development and not released yet; with them FilierAI sets up a project and
-checks its changes:
+Early development. The first skills are in development and not released yet; with them FilierAI sets up a project,
+checks its changes and moves tasks along the line:
 
 - `setup`: an interview over the suite's taxonomy that records each choice with its author, or the reason it was
   skipped, and writes the project's `filierai/` folder (decisions, patterns, checks map, role map);
@@ -21,10 +21,13 @@ checks its changes:
 - `friction`: records an agent's departure from a pattern or a decision as commit trailers, and shows the signals;
 - `doctor`: checks the installation of FilierAI and what it needs, from Node to the domain plugins and the hooks, and
   proposes the command that fixes each problem;
+- `line`: supervises tasks on the line, through intake, analysis, specification, implementation, review and merge,
+  with one subagent per station, and stops where a person must act;
 - `filierai project`, the command the skills rely on: it validates the folder, shows the interview's coverage,
   selects and runs checks, reads the domain plugins' declarations and gathers frictions.
 
-The line, which moves tasks through analysis, implementation, review and merge, is in development.
+The line is in acceptance testing on [V1, the laboratory equipment register](https://mrbogomips.github.io/filierai/cases/v1/),
+the first reference case.
 
 ## Requirements
 
