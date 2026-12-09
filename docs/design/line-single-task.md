@@ -315,13 +315,37 @@ One task at a time goes through it. The hosting platform is GitHub, through its 
 
    Everything in this phase is about that one commit: the branch is pushed at it, the pull request must show
    it, and the task's worktree must hold it and nothing else.
-3. The tool records `merge-queued`, merges the integration branch into a local copy of the task's branch and
-   runs the gate on the result.
-4. If the gate passes, the tool merges the pull request with the configured method, records `merged` with the
-   commit, ends the phase `passed` and closes the task. It removes the task's worktree; the pull request's merge removes
-   the branch where the repository is set to do so.
+3. The tool records `merge-queued`, fetches the integration branch, merges it into a copy of the task's
+   branch, in a worktree of its own under `.filierai/merge/`, and runs the gate on the result: the project's
+   checks, as at the end of the implementation. The copy is a fresh checkout, as on a build server: checks that
+   need installed dependencies install them. Only one task is in the queue at a time: `merge` of another is
+   refused until the first has left the phase.
+4. If the gate passes, the tool fetches the integration branch again. If it moved while the checks ran, the
+   tool checks again, up to three times. Then it has the platform merge the pull request with the configured
+   method, only if the pull request is still at the commit the implementation ended on. It records `merged`
+   with the commit on the integration branch, ends the phase `passed` and closes the task with its `closure.md`,
+   all in one commit of the state. It removes the task's worktree and local branch; the pull request's merge
+   removes the remote branch where the repository is set to do so.
 5. If the branches conflict, or the merged code fails its checks, the tool records `merge-conflict`, the phase
-   ends `failed` and the task goes back to `implementation` in a new round. A second time escalates it.
+   ends `failed` and the task goes back to `implementation` in a new round. A second time escalates it. The
+   pull request stays open for the next round.
+
+`merge` is run again after anything that stops it, and goes on from what the log and the platform show:
+
+- A merge that the platform made and the tool did not record, because the command was interrupted, is recorded
+  at the next run, with no new checks. The tool knows it by the commit it was merged onto: the one the last
+  gate that passed had checked.
+- Any other merge of the pull request on the platform, by a person or by the platform's own queue, was not
+  checked before it happened. The tool runs the checks on the integration branch as it is, for everything
+  that came in since the task's branch left it. When they pass it records the merge and closes the task; when
+  they fail the task waits in the phase until the integration branch is fixed, or a person abandons it.
+- A pull request that was closed without a merge gets a new one.
+- A worktree that holds uncommitted work when the task closes stays, with its branch, and the command says
+  so. `merge` on a closed task removes what the task left in the checkout.
+
+The tool asks the platform for an immediate merge. A repository whose integration branch has a merge queue of
+its own, or required checks that are still running, merges later or not at all: `merge` then says that the
+pull request is not merged yet, and is run again.
 
 With `merge: auto`, step 2 has no request and no wait.
 

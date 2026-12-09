@@ -23,6 +23,8 @@ import { Refusal, tryGit } from "./git.mjs";
  * @property {(request: { branch: string, base: string, title: string, body: string }) => PullRequest}
  *   openPullRequest - Opens a draft pull request.
  * @property {(number: number) => void} markReady - Takes a pull request out of draft.
+ * @property {(number: number, how: { method: "squash" | "merge" | "rebase", head: string }) => void}
+ *   mergePullRequest - Merges a pull request, only if it is at `head`. The task's branch is left alone.
  */
 
 const GH_TIMEOUT_MS = 60_000;
@@ -105,6 +107,9 @@ export function github(cwd, run = client) {
     markReady(number) {
       ask(`mark the pull request ${number} ready`, ["pr", "ready", String(number)]);
     },
+    mergePullRequest(number, { method, head }) {
+      ask(`merge the pull request ${number}`, ["pr", "merge", String(number), `--${method}`, "--match-head-commit", head]);
+    },
   };
   return platform;
 }
@@ -123,6 +128,22 @@ export function github(cwd, run = client) {
  */
 export function standIn(account, { repo } = {}) {
   const requests = new Map();
+  let count = 0;
+  const plumbing = (args) => {
+    const result = tryGit(repo, ["-c", "user.name=stand-in", "-c", "user.email=stand-in@localhost", ...args]);
+    if (!result.ok) throw new Refusal(`the stand-in platform could not merge: ${result.stderr.trim() || result.stdout.trim()}`);
+    return result.stdout;
+  };
+  // What the platform does at a merge, on the repository it was given: one commit on the base branch, with the
+  // task's branch as a second parent only for the `merge` method.
+  const landOn = (kept, head, method) => {
+    const base = plumbing(["rev-parse", "--verify", `refs/heads/${kept.base}^{commit}`]);
+    const tree = plumbing(["merge-tree", "--write-tree", base, head]).split("\n")[0];
+    const parents = method === "merge" ? ["-p", base, "-p", head] : ["-p", base];
+    const commit = plumbing(["commit-tree", tree, ...parents, "-m", `${kept.title} (#${kept.number})`]);
+    plumbing(["update-ref", `refs/heads/${kept.base}`, commit, base]);
+    Object.assign(kept, { state: "merged", head, mergeCommit: commit });
+  };
   const headOf = (branch) => {
     if (!repo) throw new Refusal("the stand-in platform was given no repository, so it holds no pull requests");
     const head = tryGit(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]);
@@ -131,20 +152,30 @@ export function standIn(account, { repo } = {}) {
   };
   const shown = (branch) => {
     const kept = requests.get(branch);
-    return kept ? { ...kept, head: kept.state === "open" ? headOf(branch) : kept.head, approvals: [...kept.approvals] } : null;
+    if (!kept) return null;
+    const { base: _base, title: _title, ...seen } = kept;
+    return { ...seen, head: kept.state === "open" ? headOf(branch) : kept.head, approvals: [...kept.approvals] };
   };
   const byNumber = (number) => [...requests.values()].find((kept) => kept.number === number);
   return {
     name: "stand-in",
     account: () => account,
     pullRequest: shown,
-    openPullRequest({ branch }) {
-      const number = requests.size + 1;
-      requests.set(branch, { number, url: `stand-in://pull/${number}`, state: "open", draft: true, head: headOf(branch), mergeCommit: null, approvals: [], required: false });
+    openPullRequest({ branch, base, title }) {
+      count += 1;
+      const number = count;
+      requests.set(branch, { base, title, number, url: `stand-in://pull/${number}`, state: "open", draft: true, head: headOf(branch), mergeCommit: null, approvals: [], required: false });
       return shown(branch);
     },
     markReady(number) {
       byNumber(number).draft = false;
+    },
+    mergePullRequest(number, { method, head }) {
+      const kept = byNumber(number);
+      const branch = [...requests.keys()].find((name) => requests.get(name) === kept);
+      if (kept.state !== "open" || kept.draft) throw new Refusal(`the stand-in platform does not merge the pull request ${number}: it is ${kept.draft ? "a draft" : kept.state}`);
+      if (headOf(branch) !== head) throw new Refusal(`the stand-in platform does not merge the pull request ${number}: its head is not ${head}`);
+      landOn(kept, head, method);
     },
     review(branch, login, commit = headOf(branch)) {
       requests.get(branch).approvals.push({ login, commit });
@@ -157,7 +188,9 @@ export function standIn(account, { repo } = {}) {
       requests.get(branch).required = true;
     },
     settle(branch, state) {
-      Object.assign(requests.get(branch), { state, head: headOf(branch) });
+      const kept = requests.get(branch);
+      if (state === "merged") landOn(kept, headOf(branch), "squash");
+      else Object.assign(kept, { state, head: headOf(branch) });
     },
   };
 }
