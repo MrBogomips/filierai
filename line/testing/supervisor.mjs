@@ -1,11 +1,11 @@
 // A scripted supervisor: it moves a task as the real one does, by asking the tool what comes next and running
 // the command it names, with a script in place of the stations and of the person. No agent, no network.
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { run } from "../cli.mjs";
 import { docExample } from "./doc-examples.mjs";
-import { OWNER, gitIn } from "./repos.mjs";
+import { independentVerdict } from "./merging.mjs";
+import { OWNER, writeFiles } from "./repos.mjs";
 
 const MAX_STEPS = 80;
 
@@ -42,27 +42,13 @@ export function specFile(dir, id) {
 
 /** The independent reviewer's verdict file, with the proofs beside it; `failing` names a criterion not satisfied. */
 export function verdictFile(dir, id, round, failing = null) {
-  const criteria = ["ac-1", "ac-2", "ac-3"].map((criterion) => {
-    if (criterion === failing) return { id: criterion, verdict: "not-satisfied" };
-    write(dir, `${id}-r${round}/${criterion}.txt`, "proof\n");
-    return { id: criterion, verdict: "satisfied", evidence: `${criterion}.txt` };
-  });
-  const header = { task: id, reviewer: "independent", findings: failing ? 1 : 0, criteria };
-  return write(dir, `${id}-r${round}/verdict.md`, `---\n${JSON.stringify(header)}\n---\n\n${failing ? `${failing} has no passing proof.` : "Every criterion has its proof."}\n`);
+  const folder = join(dir, `${id}-r${round}`);
+  return write(folder, "verdict.md", independentVerdict(folder, id, failing));
 }
 
 function write(dir, name, content) {
-  const path = join(dir, name);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-  return path;
-}
-
-/** Writes files in a worktree and commits them, as the implementation station does. */
-export function commitIn(worktree, files, message = "work") {
-  for (const [name, content] of Object.entries(files)) write(worktree, name, content);
-  gitIn(worktree, "add", "--all");
-  gitIn(worktree, "commit", "--quiet", "-m", message);
+  writeFiles(dir, { [name]: content });
+  return join(dir, name);
 }
 
 /**
@@ -95,15 +81,19 @@ export async function supervise(cli, id, script) {
     else if (command === "confirm") await must("confirm", id, ...role);
     else if (command === "start") {
       const started = await must("start", id);
-      const { phase, round } = started.events.at(-1);
-      if (started.events.at(-1).type !== "phase-started") return ran; // held: blocked by another task
+      const event = started.events.at(-1);
+      if (event?.type !== "phase-started") return ran; // held by another task, or only the worktree put back
+      const { phase, round } = event;
       if (phase === "specification") await must("store", id, "spec", specFile(script.dir, id));
       if (phase === "implementation") await script.implement(started.workspace.path, round);
     } else if (command === "end") await must("end", id, subject);
     else if (command === "request") await must("request", id, "phase");
     else if (command === "answer") await must("answer", id, subject, "--approve", ...role);
     else if (command === "checks") await must("checks", id);
-    else if (command === "verdict") await must("verdict", id, verdictFile(script.dir, id, next.round ?? (await cli("show", id)).data.header.round, script.failing?.((await cli("show", id)).data.header.round) ?? null));
+    else if (command === "verdict") {
+      const { round } = (await cli("show", id)).data.header;
+      await must("verdict", id, verdictFile(script.dir, id, round, script.failing?.(round) ?? null));
+    }
     else if (command === "merge") await must(...(next.waits_for === "person" ? ["answer", id, "pull-request", "--approve", ...role] : ["merge", id]));
     else throw new Error(`the scripted supervisor does not know what to do with: ${JSON.stringify(next)}`);
   }

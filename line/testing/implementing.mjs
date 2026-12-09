@@ -6,7 +6,7 @@ import { confirm, declare, enter, propose } from "../intake.mjs";
 import { standIn } from "../platform.mjs";
 import { initLine, openLine } from "../state.mjs";
 import { docExample } from "./doc-examples.mjs";
-import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles } from "./repos.mjs";
+import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles, writeFiles } from "./repos.mjs";
 
 // A task taken to its implementation, for the tests of what happens there.
 
@@ -53,11 +53,8 @@ export function addTask(line, task, declares = {}, threshold = "low") {
 }
 
 /** Writes files in the task's worktree and commits them. */
-export function commit(worktree, files) {
-  for (const [name, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(worktree, name)), { recursive: true });
-    writeFileSync(join(worktree, name), content);
-  }
+export function commit(worktree, files, message = "work") {
+  writeFiles(worktree, files);
   gitIn(worktree, "add", "--all");
-  gitIn(worktree, "commit", "--quiet", "-m", "work");
+  gitIn(worktree, "commit", "--quiet", "-m", message);
 }

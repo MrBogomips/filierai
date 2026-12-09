@@ -9,8 +9,9 @@ import { describe, it } from "node:test";
 import { standIn } from "./platform.mjs";
 import { openLine } from "./state.mjs";
 import { readTask } from "./tasks.mjs";
+import { commit as commitIn } from "./testing/implementing.mjs";
 import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles } from "./testing/repos.mjs";
-import { cliIn, commitIn, planFile, specFile, supervise, verdictFile } from "./testing/supervisor.mjs";
+import { cliIn, planFile, specFile, supervise, verdictFile } from "./testing/supervisor.mjs";
 
 const CHECK = { "check.sh": "#!/bin/sh\ntest ! -f src/broken\n" };
 const typesOf = (line, id) => readTask(line, id).events.map((event) => event.type);
@@ -166,13 +167,11 @@ describe("three tasks through the line, one for each treatment", () => {
     assert.deepEqual([finding.data.reviewer, finding.round], ["independent", 1]);
     assert.match(finding.reason, /ac-2/);
 
-    // The three changes are on the integration branch, and the board shows the three tasks closed today.
+    // The three changes are on the integration branch, and the three tasks are closed. The board is not asked:
+    // it shows a closed task only on the day it closed, and a run may cross midnight.
     assert.equal(gitIn(remote, "show", `${INTEGRATION}:src/Orders/Order.cs`), "class Order { /* round 2 */ }");
     assert.equal(gitIn(remote, "show", `${INTEGRATION}:src/Billing/Invoice.cs`), "class Invoice { /* footer */ }");
-    const board = (await cli("board")).data;
-    assert.deepEqual(board.groups.map((group) => [group.name, group.tasks.map((task) => `${task.id} ${task.threshold} ${task.status}`)]), [
-      ["closed today", [`${low} low closed`, `${medium} medium closed`, `${high} high closed`]],
-    ]);
+    for (const id of [low, medium, high]) assert.equal((await cli("show", id)).data.header.status, "closed");
   });
 });
 

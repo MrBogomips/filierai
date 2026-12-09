@@ -7,7 +7,7 @@ import { end, start } from "../chain.mjs";
 import { standIn } from "../platform.mjs";
 import { checks, verdict } from "../review.mjs";
 import { commit, implementing } from "./implementing.mjs";
-import { OWNER } from "./repos.mjs";
+import { OWNER, writeFiles } from "./repos.mjs";
 
 export const BRANCH = "task/t-0001-cancel-an-order-twice";
 
@@ -38,9 +38,19 @@ export function merging(t, options) {
 export function passedVerdict(t, id) {
   const dir = mkdtempSync(join(tmpdir(), "filierai-verdict-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return { dir, file: independentVerdict(dir, id) };
+}
+
+/**
+ * The text of the independent reviewer's verdict file for the criteria of the formats document, after writing
+ * the proofs under `dir`; `failing` names a criterion that is not satisfied.
+ */
+export function independentVerdict(dir, id, failing = null) {
   const criteria = ["ac-1", "ac-2", "ac-3"].map((criterion) => {
-    writeFileSync(join(dir, `${criterion}.txt`), "proof\n");
+    if (criterion === failing) return { id: criterion, verdict: "not-satisfied" };
+    writeFiles(dir, { [`${criterion}.txt`]: "proof\n" });
     return { id: criterion, verdict: "satisfied", evidence: `${criterion}.txt` };
   });
-  return { dir, file: `---\n${JSON.stringify({ task: id, reviewer: "independent", findings: 0, criteria })}\n---\n` };
+  const body = failing ? `${failing} has no passing proof.` : "Every criterion has its proof.";
+  return `---\n${JSON.stringify({ task: id, reviewer: "independent", findings: failing ? 1 : 0, criteria })}\n---\n\n${body}\n`;
 }
