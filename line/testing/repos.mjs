@@ -60,12 +60,12 @@ checks:
   - {id: c-build-test, when_touching: ["src/**"], runs: "./check.sh", type: computational, decisions: [dh-0027]}
 structural:
   - {category: data-schema, when_touching: ["src/**/Migrations/**"]}`),
-    "filierai/decisions/dh-0027.md": entry("id: dh-0027\ntitle: Build and tests\ntype: check\nstatus: confirmed\nstructural: false"),
+    "filierai/decisions/dh-0027.md": entry("id: dh-0027\ntitle: Build and tests\ntype: check\nstatus: confirmed\nstructural: false\narea: orders\ndecided_by: orders-owner\ndate: 2026-01-12\nsources: [docs/intro.md]\nrealized_by: [filierai/checks.md]"),
     "filierai/decisions/dh-0009.md": entry(
-      "id: dh-0009\ntitle: One schema per module\ntype: other\nstatus: confirmed\nstructural: true\nstructural_category: data-schema",
+      "id: dh-0009\ntitle: One schema per module\ntype: other\nstatus: confirmed\nstructural: true\nstructural_category: data-schema\narea: orders\ndecided_by: orders-owner\ndate: 2026-01-12\nsources: [docs/intro.md]\nrealized_by: [filierai/checks.md]",
     ),
     "filierai/patterns/aggregate-access.md": entry(
-      "pattern: aggregate-access\nrules: [DDD-A1]\nreference: src/Orders/Order.cs:1\ncommit: abc1234\nstatus: confirmed\nverification: [tests/Architecture/LayerTests.cs:1]",
+      "pattern: aggregate-access\nrules: [DDD-A1]\nreference: src/Orders/Order.cs:1\ncommit: abc1234\nstatus: confirmed\nverification: [tests/Architecture/LayerTests.cs:1]\narea: orders\nowner: orders-owner\napplies_to: the aggregates of the orders module\nlast_reviewed: 2026-01-12",
     ),
   };
 }

@@ -77,14 +77,14 @@ events.
 | `propose <task> <threshold> [--reason]` | supervisor, for the intake station | `threshold-proposed`, with the floor the tool computes; the reason is required above the floor. With `confirm: auto`: also `threshold-confirmed` and `chain-changed`. |
 | `confirm <task> [<threshold>] [--reason]` | a person | `threshold-confirmed`, `chain-changed`. Another threshold than the proposed one needs its reason. |
 | `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
-| `start <task> [<phase>]` | supervisor | `phase-started`, with the phase, the cause and the round the tool derives from the log; a phase that is named must be that one. Before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task; a task that is still held by the same thing records nothing. |
+| `start <task> [<phase>]` | supervisor | `phase-started`, with the phase, the cause and the round the tool derives from the log; a phase that is named must be that one. When `implementation` starts it makes sure the task has its branch and its worktree, and says where; run on a task in `implementation` whose worktree is gone, it puts the worktree back and records nothing. Before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task; a task that is still held by the same thing records nothing. |
 | `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria, as a commit with no event, while the task is in `specification`. The phase does not end without it. |
-| `gate <task> <gate>` | hook, or the tool itself | `gate-checked`. |
-| `end <task> <phase>` | supervisor | `phase-ended`. For `implementation` it first runs the gate and matches the floor rules against the diff; an undeclared diff is recorded with `undeclared-diff` and `reassessment-proposed`, or `approval-requested` for the declarations, and the phase stays open until the person answers. With `--spec-change`, `implementation` ends `failed` and `specification` is next. After a failure past a limit: `escalated`. |
+| `gate <task> implementation-exit [--hook]` | hook, or the supervisor | `gate-checked`, under the actor `tool`, or `hook` with `--hook`. It fails when the gate holds. |
+| `end <task> <phase>` | supervisor | `phase-ended`. For `implementation` it first runs the gate; a hold is recorded and the command fails with the phase still open. When the gate passes it compares the diff with the threshold and the declarations: a diff beyond them is recorded with `undeclared-diff` and `reassessment-proposed`, or `approval-requested` for the declarations, and the phase stays open until the person answers. With `--spec-change`, `implementation` ends `failed` and `specification` is next. After a failure past a limit: `escalated`. |
 | `checks <task>` | supervisor | Runs the checks the map selects for the diff; the `review-verdict` of the `checks` reviewer. |
 | `verdict <task> <verdict file>` | supervisor, for a reviewer; a person, for `area-owner` | Stores the evidence; `review-verdict`. When the last reviewer has answered: `phase-ended`, and `escalated` when a failure is past `max_reworks`. |
 | `request <task> phase` | supervisor | `approval-requested` for the running phase. |
-| `answer <task> <subject> --approve\|--reject [--reason]` | a person | For `phase`: `approval`; a rejection, which gives its reason, also ends the phase `failed`, and escalates the task when it is past `max_reworks`. For `raise`, a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. For approved `declarations`: `approval`, then `declared`. An answer about an undeclared diff also ends `implementation`: `passed` when approved, `failed` when rejected. |
+| `answer <task> <subject> --approve\|--reject [--reason]` | a person | For `phase`: `approval`; a rejection, which gives its reason, also ends the phase `failed`, and escalates the task when it is past `max_reworks`. For `raise`, a proposed raise: `threshold-reassessed`; when approved, `chain-changed`, and `phase-ended` with the outcome `skipped` for each phase the new chain adds before the current one. For `declarations`, what a diff touches beyond them: `approval`. An answer about a diff beyond the task, `declarations` or the `raise` it asked for, also ends `implementation`: when approved, `declared` with what the diff touches added and `phase-ended` with `passed`; when rejected, `failed`, and `escalated` when the task has had the reworks its treatment allows. |
 | `merge <task>` | supervisor, after `start` of the `merge` phase; run again until the task leaves the phase | The merge queue, below: `approval-requested` and `approval` where the treatment asks for a pull request; `merge-queued`, `gate-checked`; then `merged`, `phase-ended` and `closed`, or `merge-conflict`, `phase-ended` and, at the second conflict, `escalated`. |
 | `abandon <task> --reason` | a person | `abandoned`. The folder moves to the archive. |
 | `restart <task> <phase> --reason [--new-round]` | a person, on an escalated task | `phase-started` with `cause: person`, in the current round or in a new one. |
@@ -160,8 +160,9 @@ same.
 4. **Phases before implementation.** For each phase, the supervisor runs `start`, starts the station, stores what
    it produced and runs `end`. Where the treatment lists the phase in `approvals`, it runs `request` and the task
    waits for the person's `answer`.
-5. **Implementation.** `start` creates the task's branch from the integration branch, and a worktree for it, in
-   round 1; later rounds reuse both. The supervisor starts a new implementation subagent for each round, pointed
+5. **Implementation.** `start` creates the task's branch, `task/` and the folder name, from the integration
+   branch, and a worktree for it under `.filierai/tasks/` in the main checkout, in round 1; later rounds reuse
+   both. The branch tracks no remote branch. The supervisor starts a new implementation subagent for each round, pointed
    at that worktree, with the specification and, from round 2, the findings of the failed review. When the
    subagent stops, the gate runs. `end` records the outcome. If the station reports that a criterion cannot
    stand as written, the supervisor ends the phase with `--spec-change` and the chain goes on from `specification`
@@ -197,15 +198,25 @@ on an abandoned task does not start: a person abandons it too, or enters it agai
 Both gates are checks of the tool, and the tool's check is the one that counts. The hooks only bring the answer
 to a session sooner.
 
-**`implementation-exit`.** The tool checks, in the task's worktree: no uncommitted work; no path under
-`filierai/work/` in the diff against the integration branch; the project's FilierAI check green for that diff.
+**`implementation-exit`.** The tool checks, in the task's worktree: no uncommitted work, untracked files
+included; no path under `filierai/work/` in the diff; the project's FilierAI check green, which is
+`filierai project check` and `filierai project checks --run` against the integration branch. The diff is the one
+from the point where the task's branch left the integration branch: what moved there since is not the task's.
+The checks run before the tool locks the state, and the event is recorded only if the task has not moved
+meanwhile.
+
+When the gate passes, `end` matches the floor rules against the diff and compares it with the declarations. A
+diff touches beyond them: a changed file that no declared path covers; a pattern in force whose canonical file
+it changes; a decision whose file in the register it changes.
 
 - As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
   is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
-  The tool counts the attempts of the round in the log; after `max_holds` it lets the stop through.
+  The tool counts the attempts in the log, those of the hook and its own together, from the start of the
+  implementation; after `max_holds` holds the hook lets the stop through.
 - As a check: `end` runs the gate again, whatever the hook did. A hold is recorded and `end` fails without
   ending the phase: the supervisor gives the reason to the implementation subagent, which goes on. The hold past
-  `max_holds` in the round ends the phase `failed` and escalates the task with `limit: max-holds`.
+  `max_holds` ends the phase `failed` and escalates the task with `limit: max-holds`; an implementation a person
+  restarts counts from one again.
 - With one task at a time, the hook finds the task without being told: it is the only one whose `implementation`
   is active. Parallel tasks will need the subagent to be tied to its task.
 

@@ -83,3 +83,29 @@ describe("the commands of the chain", () => {
     assert.match(ok(await line(checkout, "next", "t-0001")), /nothing to do: the task is abandoned/);
   });
 });
+
+describe("the gate, as a command", () => {
+  it("fails when the gate holds, after recording the hold, and tells the worktree at the start", async (t) => {
+    const { checkout, spec } = await project(t);
+    ok(await line(checkout, "start", "t-0001"));
+    ok(await line(checkout, "end", "t-0001", "analysis"));
+    ok(await line(checkout, "start", "t-0001"));
+    ok(await line(checkout, "store", "t-0001", "spec", spec));
+    ok(await line(checkout, "request", "t-0001", "phase"));
+    ok(await line(checkout, "answer", "t-0001", "phase", "--approve", "--role", OWNER.role));
+    ok(await line(checkout, "end", "t-0001", "specification"));
+
+    const started = ok(await line(checkout, "start", "t-0001"));
+    assert.match(started, /\nworktree: .*\.filierai\/tasks\/t-0001-cancel-an-order-twice \(branch task\/t-0001-cancel-an-order-twice\)\n/);
+    const worktree = join(checkout, ".filierai/tasks/t-0001-cancel-an-order-twice");
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+
+    for (const argv of [["gate", "t-0001", "implementation-exit", "--hook"], ["end", "t-0001", "implementation"]]) {
+      const held = await line(checkout, ...argv);
+      assert.equal(held.status, EXIT.failed);
+      assert.match(held.out, /^the gate of t-0001 holds \(attempt \d, hold \d\):\nwork that is not committed: left.txt\nrecorded gate-checked/);
+    }
+    assert.match((await line(checkout, "gate", "t-0001", "merge-queue")).err, /is not a gate to run by hand/);
+    ok(await line(checkout, "check"));
+  });
+});
