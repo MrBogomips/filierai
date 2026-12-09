@@ -2,7 +2,7 @@
 // branch through the commands alone, moved by a scripted supervisor that asks the tool what comes next.
 
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -10,7 +10,7 @@ import { standIn } from "./platform.mjs";
 import { openLine } from "./state.mjs";
 import { readTask } from "./tasks.mjs";
 import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles } from "./testing/repos.mjs";
-import { cliIn, commitIn, planFile, supervise } from "./testing/supervisor.mjs";
+import { cliIn, commitIn, planFile, specFile, supervise, verdictFile } from "./testing/supervisor.mjs";
 
 const CHECK = { "check.sh": "#!/bin/sh\ntest ! -f src/broken\n" };
 const typesOf = (line, id) => readTask(line, id).events.map((event) => event.type);
@@ -28,7 +28,7 @@ async function project(t) {
   // The state is sound after every command, not only at the end.
   const each = async () => assert.deepEqual((await cli("check")).code, 0);
   const enter = async (title, source) => (await cli("enter", "--title", title, "--source", source, "--category", "orders", "--role", OWNER.role)).data.id;
-  return { cli, dir, each, enter, remote, line: () => openLine(checkout) };
+  return { cli, dir, each, enter, remote, checkout, line: () => openLine(checkout) };
 }
 
 describe("three tasks through the line, one for each treatment", () => {
@@ -173,5 +173,177 @@ describe("three tasks through the line, one for each treatment", () => {
     assert.deepEqual(board.groups.map((group) => [group.name, group.tasks.map((task) => `${task.id} ${task.threshold} ${task.status}`)]), [
       ["closed today", [`${low} low closed`, `${medium} medium closed`, `${high} high closed`]],
     ]);
+  });
+});
+
+/** A log as one line per event: its type and what tells it from the others of its type. */
+function told(line, id) {
+  return readTask(line, id).events.map((event) => {
+    const detail = event.data?.cause ?? event.data?.limit ?? event.data?.subject ?? event.data?.gate ?? event.data?.reviewer;
+    return [event.type, event.phase, event.round, event.outcome, detail].filter((part) => part !== undefined).join(" ");
+  });
+}
+
+// What the log of that task must hold, one line per event.
+const EXPECTED = [
+  "task-entered",
+  "declared",
+  "threshold-proposed",
+  "threshold-confirmed approved",
+  "chain-changed",
+  "phase-started specification 1 chain",
+  "phase-ended specification 1 passed",
+  "phase-started implementation 1 chain",
+  "gate-checked implementation 1 held implementation-exit",
+  "gate-checked implementation 1 held implementation-exit",
+  "gate-checked implementation 1 held implementation-exit",
+  "gate-checked implementation 1 held implementation-exit",
+  "phase-ended implementation 1 failed",
+  "escalated 1 max-holds",
+  "phase-started implementation 1 person",
+  "phase-ended implementation 1 failed",
+  "phase-started specification 2 spec-change",
+  "phase-ended specification 2 passed",
+  "phase-started implementation 2 chain",
+  "gate-checked implementation 2 passed implementation-exit",
+  "undeclared-diff implementation 2",
+  "approval-requested implementation 2 declarations",
+  "approval implementation 2 approved declarations",
+  "declared implementation 2",
+  "phase-ended implementation 2 passed",
+  "phase-started review 2 chain",
+  "review-verdict review 2 passed checks",
+  "review-verdict review 2 failed independent",
+  "phase-ended review 2 failed",
+  "phase-started implementation 3 rework",
+  "gate-checked implementation 3 passed implementation-exit",
+  "phase-ended implementation 3 passed",
+  "phase-started review 3 chain",
+  "review-verdict review 3 passed checks",
+  "review-verdict review 3 failed independent",
+  "phase-ended review 3 failed",
+  "phase-started implementation 4 rework",
+  "gate-checked implementation 4 passed implementation-exit",
+  "phase-ended implementation 4 passed",
+  "phase-started review 4 chain",
+  "review-verdict review 4 passed checks",
+  "review-verdict review 4 failed independent",
+  "phase-ended review 4 failed",
+  "escalated 4 max-reworks",
+  "phase-started review 4 person",
+  "review-verdict review 4 passed checks",
+  "review-verdict review 4 passed independent",
+  "phase-ended review 4 passed",
+  "phase-started merge 4 chain",
+  "approval-requested merge 4 pull-request",
+  "approval merge 4 approved pull-request",
+  "merge-queued merge 4",
+  "merge-conflict merge 4",
+  "phase-ended merge 4 failed",
+  "phase-started implementation 5 merge-conflict",
+  "gate-checked implementation 5 passed implementation-exit",
+  "phase-ended implementation 5 passed",
+  "phase-started review 5 chain",
+  "review-verdict review 5 passed checks",
+  "review-verdict review 5 passed independent",
+  "phase-ended review 5 passed",
+  "phase-started merge 5 chain",
+  "approval-requested merge 5 pull-request",
+  "approval merge 5 approved pull-request",
+  "merge-queued merge 5",
+  "merge-conflict merge 5",
+  "phase-ended merge 5 failed",
+  "escalated 5 conflict",
+  "abandoned 5",
+];
+
+describe("the paths the three tasks do not take", () => {
+  it("holds, escalates, changes a criterion, asks about an undeclared diff, reworks to the limit and conflicts twice", async (t) => {
+    const { cli, dir, each, enter, checkout, line } = await project(t);
+    const role = ["--role", OWNER.role];
+    const ok = async (...args) => {
+      const result = await cli(...args);
+      assert.equal(result.code, 0, `${args.join(" ")}: ${JSON.stringify(result.data)}`);
+      await each();
+      return result.data;
+    };
+    const fails = async (...args) => {
+      const result = await cli(...args);
+      assert.equal(result.code, 1, args.join(" "));
+      await each();
+      return result.data;
+    };
+    const round = async (id) => (await cli("show", id)).data.header.round;
+    const review = async (id, folder, failing) => {
+      await ok("checks", id);
+      await ok("verdict", id, verdictFile(join(dir, folder), id, await round(id), failing));
+    };
+
+    const id = await enter("Round the invoice total", "github#104");
+    await ok("declare", id, planFile(dir, id, { paths: ["src/Billing/**"] }));
+    await ok("propose", id, "low");
+    await ok("start", id);
+    await ok("store", id, "spec", specFile(dir, id));
+    await ok("end", id, "specification");
+    const worktree = (await ok("start", id)).workspace.path;
+
+    // The gate holds on work that is not committed; past the limit the task waits for a person.
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    for (let attempt = 1; attempt <= 4; attempt += 1) await fails("end", id, "implementation");
+    assert.equal((await cli("next", id)).data.status, "escalated");
+    rmSync(join(worktree, "left.txt"));
+    await ok("restart", id, "implementation", ...role, "--reason", "the file is gone");
+
+    // A criterion cannot stand as written: the task goes back to its specification.
+    await ok("end", id, "implementation", "--spec-change", "--reason", "ac-3 cannot be shown");
+    await ok("start", id);
+    const spec = specFile(dir, id);
+    writeFileSync(spec, readFileSync(spec, "utf8").replace("with no cancel button", "and offers no way to cancel it"));
+    await ok("store", id, "spec", spec);
+    await ok("end", id, "specification");
+    await ok("start", id);
+
+    // The diff touches a file no declared path covers: a person answers before the phase ends.
+    commitIn(worktree, { "src/Billing/Invoice.cs": "class Invoice { int total; }\n", "docs/intro.md": "# Intro, changed\n" });
+    await ok("end", id, "implementation");
+    assert.equal((await cli("next", id)).data.command, `answer ${id} declarations`);
+    await ok("answer", id, "declarations", "--approve", ...role);
+
+    // The review fails once more than the treatment allows reworks; a person restarts it.
+    for (let failure = 1; failure <= 3; failure += 1) {
+      await ok("start", id);
+      await review(id, "failing", "ac-1");
+      if (failure === 3) break;
+      await ok("start", id);
+      commitIn(worktree, { "src/Billing/Invoice.cs": `class Invoice { int total${failure}; }\n` });
+      await ok("end", id, "implementation");
+    }
+    assert.equal((await cli("next", id)).data.status, "escalated");
+    await ok("restart", id, "review", ...role, "--reason", "the proof of ac-1 was there");
+    await review(id, "passing", null);
+
+    // The integration branch changes the same lines: a conflict, then a second one, which escalates.
+    await ok("start", id);
+    await ok("merge", id);
+    await ok("answer", id, "pull-request", "--approve", ...role);
+    const someoneElse = (content) => {
+      commitIn(checkout, { "src/Billing/Invoice.cs": content });
+      gitIn(checkout, "push", "--quiet");
+    };
+    someoneElse("class Invoice { string currency; }\n");
+    await fails("merge", id);
+    await ok("start", id);
+    commitIn(worktree, { "src/Billing/Invoice.cs": "class Invoice { int total9; }\n" });
+    await ok("end", id, "implementation");
+    await ok("start", id);
+    await review(id, "passing", null);
+    await ok("start", id);
+    await ok("merge", id);
+    await ok("answer", id, "pull-request", "--approve", ...role);
+    await fails("merge", id);
+    assert.equal((await cli("next", id)).data.status, "escalated");
+    await ok("abandon", id, ...role, "--reason", "the invoice is being rewritten");
+
+    assert.deepEqual(told(line(), id), EXPECTED);
   });
 });
