@@ -17,6 +17,8 @@ const GATE = "merge-queue";
 const TRIALS = ".filierai/merge";
 const MAX_MOVES = 3;
 const at = (state) => ({ phase: PHASE, round: state.round });
+// The trailers of a friction, as the project's `frictions` command reads them.
+const FRICTION_TRAILERS = ["Filierai-Divergence", "Filierai-Cause"];
 const short = (commit) => commit.slice(0, 12);
 
 /**
@@ -43,6 +45,7 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
       return drafts(state, ...rest);
     }, { ...options, ...extra });
     done.events.push(...result.events);
+    if (result.commit) done.commit = result.commit;
     done.header = result.header;
     done.notes.push(...result.notes);
     return result;
@@ -92,7 +95,8 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
     }
     record((state) => [gateChecked(state, "passed", undefined, tip)]);
     if (integrationTip(line) !== tip) continue;
-    platform.mergePullRequest(request.number, { method: line.config.integration.method, head });
+    const { method } = line.config.integration;
+    platform.mergePullRequest(request.number, { method, head, ...(method === "squash" ? frictionBody(line, tip, head) : {}) });
     const merged = platform.pullRequest(branchOf(task));
     if (merged?.state !== "merged" || !merged.mergeCommit) throw new Refusal(`the platform does not show ${request.url} as merged yet: run merge ${id} again`);
     return close(merged.mergeCommit);
@@ -142,6 +146,18 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
 }
 
 /** The tip of the integration branch, fetched when the line has a remote. */
+/**
+ * The body of a squash's commit for a task that recorded frictions: a squash keeps one message, and the platform's
+ * own may leave the trailers out of its last paragraph, where the project's `frictions` command reads them.
+ *
+ * @returns {{ body?: string }} The trailers of the task's commits, oldest first; nothing when there are none.
+ */
+function frictionBody(line, tip, head) {
+  const format = `--format=%(trailers:${FRICTION_TRAILERS.map((key) => `key=${key}`).join(",")},only=true,unfold=true)`;
+  const trailers = git(line.checkout, ["log", "--reverse", format, `${tip}..${head}`]).split("\n").filter((text) => text.trim() !== "");
+  return trailers.length > 0 ? { body: trailers.join("\n") } : {};
+}
+
 function integrationTip(line) {
   if (line.remote) {
     const fetched = tryGit(line.checkout, ["fetch", "--quiet", line.remote, `+refs/heads/${line.integration}:refs/remotes/${line.remote}/${line.integration}`]);

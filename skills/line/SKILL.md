@@ -22,10 +22,11 @@ For each task you were asked to move (`filierai line board` lists them), repeat:
      person gave on the platform. If the task still waits for a person after it, stop.
    - `supervisor`: you move, as below. `command` is the tool's command for this step.
 2. When `command` takes what a station makes (`declare`, `propose`, `store`, `end`, `request`, `verdict`), start the
-   `station` that `next` names, wait for what it returns, then run the commands of its row below. A station's work
-   counts only when a station you started in this session returned it: on a task you find half way, start the
-   station. Any other `command` (`start ...`, `checks ...`, `merge ...`) you run as it is, whatever `station` says:
-   in a review, `checks` comes before any reviewer.
+   `station` that `next` names, wait for what it returns, then run the commands of its row below. On a task you
+   find half way, what the tool already holds stands: a specification it stored, an approval, commits its gate
+   passed. Anything else a phase needs comes from a station you start, never from you. Any other `command`
+   (`start ...`, `checks ...`, `merge ...`) you run as it is, whatever `station` says: in a review, `checks` comes
+   before any reviewer.
 3. After every command, ask `next` again: a command may leave the task waiting for a person, or blocked by another
    task (`start` then says what holds it), and then you stop for this task.
 4. A command that fails says why. Give the reason to the station whose file was refused and run the command again
@@ -45,7 +46,8 @@ The reviewers of a review, after `checks` has run:
 - `independent`: `filierai:line-reviewer`.
 - `domain`: the agents that `checks` named (`domain` in its JSON), each given the task's worktree and branch. They
   give one verdict together: copy their findings, unchanged, into one file whose header is `task`, `reviewer:
-  domain` and `findings`, the number of findings to fix.
+  domain` and `findings`, the number of findings to fix. An agent this session does not have, because its plugin
+  is not installed, is never replaced by another agent or by you: stop, and name the plugin under "For you".
 - `area-owner`: a person. When it is the only one left, stop: the owner of the task's area writes that verdict and
   hands it in with `verdict <task> <verdict file> --role <role>`.
 

@@ -32,6 +32,7 @@ describe("the merge queue", () => {
     const result = merge(line, platform, id, { check: (root, base) => (seen.push([existsSync(join(root, "src/Billing/Refund.cs")), base]), []) });
 
     assert.deepEqual(types(result), ["merge-queued", "gate-checked", "merged", "phase-ended", "closed"]);
+    assert.equal(result.commit, gitIn(join(checkout, ".filierai/line"), "rev-parse", "--short", "HEAD"));
     const tip = gitIn(bare, "rev-parse", INTEGRATION);
     assert.deepEqual([result.merged, result.events[2].data.commit, result.header.status], [tip, tip, "closed"]);
     assert.deepEqual(result.events[1].data, { gate: "merge-queue", attempt: 1, head, base: gitIn(checkout, "rev-parse", INTEGRATION) });
@@ -46,6 +47,21 @@ describe("the merge queue", () => {
     assert.equal(gitIn(checkout, "rev-parse", `origin/${INTEGRATION}`), tip);
     assert.deepEqual(checkState(line).problems, []);
     assert.throws(() => merge(line, platform, id), refuses(/has left the line/));
+  });
+
+  it("carries the friction trailers of the task's commits into the commit of a squash", (t) => {
+    const friction = "Filierai-Divergence: patterns/endpoint\nFilierai-Cause: reference-not-followed";
+    const { line, id, platform, bare } = ready(t, { message: `fix: follow the endpoint pattern\n\nBuilt by hand before.\n\n${friction}` });
+    merge(line, platform, id, { check: () => [] });
+
+    assert.equal(gitIn(bare, "log", "-1", "--format=%b", INTEGRATION).trim(), friction);
+  });
+
+  it("leaves the message of a squash to the platform when the task recorded no friction", (t) => {
+    const { line, id, platform, bare } = ready(t, { message: "feat: refunds\n\nA body the platform may keep." });
+    merge(line, platform, id, { check: () => [] });
+
+    assert.equal(gitIn(bare, "log", "-1", "--format=%b", INTEGRATION).trim(), "");
   });
 
   it("leaves a worktree that holds uncommitted work, and removes it at a later run", (t) => {

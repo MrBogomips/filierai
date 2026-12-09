@@ -13,10 +13,10 @@ export const BRANCH = "task/t-0001-cancel-an-order-twice";
 
 /** A task whose implementation ended on one commit, with the platform that got its branch. */
 export function implemented(t, options = {}) {
-  const { account = OWNER.account, ...rest } = options;
+  const { account = OWNER.account, message, ...rest } = options;
   const made = implementing(t, { remote: true, ...rest });
   const platform = standIn(account, { repo: made.bare });
-  commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
+  commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" }, message);
   const ended = end(made.line, made.id, "implementation", { platform });
   return { ...made, platform, ended };
 }
