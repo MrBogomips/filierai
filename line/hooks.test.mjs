@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { end } from "./chain.mjs";
@@ -52,11 +53,50 @@ describe("the hook on the stop of the implementation station", () => {
     assert.equal(subagentStop({ cwd: worktree }), null);
   });
 
+  it("says nothing for another agent, and when no task is in implementation", (t) => {
+    const { line, id, worktree } = implementing(t);
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    assert.equal(subagentStop({ cwd: worktree, agent_type: "filierai:line-reviewer" }), null);
+    end(line, id, "implementation", { specChange: true, reason: "ac-1 cannot stand" });
+    assert.equal(subagentStop({ cwd: worktree }), null);
+    assert.equal(readTask(line, id).state.exitAttempts, 0);
+  });
+
   it("says nothing, and does not fail, where there is no line or the input cannot be read", async (t) => {
     const { checkout } = makeProject(t, { remote: false });
     for (const input of [{ cwd: checkout }, "not json", ""]) {
       assert.deepEqual(await hook("subagent-stop", input, checkout), { status: EXIT.ok, out: "" });
     }
+  });
+});
+
+describe("the hook command, as the runtime calls it", () => {
+  const TOOL = new URL("../bin/filierai", import.meta.url).pathname;
+  /** Runs the tool and writes its input late, as a caller that is slower than the tool's start. */
+  function called(name, input, cwd, modules) {
+    return new Promise((resolve) => {
+      const child = spawn(process.execPath, [...(modules ?? []), TOOL, "line", "hook", name], { cwd });
+      let out = "";
+      child.stdout.on("data", (chunk) => (out += chunk));
+      child.stderr.on("data", (chunk) => (out += chunk));
+      child.on("close", (status) => resolve({ status, out }));
+      child.stdin.on("error", () => {});
+      setTimeout(() => child.stdin.end(JSON.stringify(input)), 300);
+    });
+  }
+
+  it("reads an input that comes late and is larger than a pipe holds", async (t) => {
+    const { checkout } = implementing(t);
+    const file_path = join(checkout, ".filierai/line/filierai/work/notes.md");
+    const { status, out } = await called("state-guard", { tool_name: "Write", tool_input: { file_path, content: "x".repeat(200_000) } }, checkout);
+    assert.equal(status, 0);
+    assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "deny");
+  });
+
+  it("says nothing and does not fail for a hook it does not know", async (t) => {
+    const { checkout } = makeProject(t, { remote: false });
+    assert.deepEqual(await called("weather", {}, checkout), { status: 0, out: "" });
+    assert.deepEqual(await hook("weather", {}, checkout), { status: EXIT.ok, out: "" });
   });
 });
 
@@ -73,9 +113,19 @@ describe("the guard on the line's state", () => {
     assert.match(JSON.parse(out).hookSpecificOutput.permissionDecisionReason, /only the tool writes: run a command of "filierai line"/);
   });
 
+  it("refuses a link into the state, and the state under another letter case where the disk does not tell them apart", (t) => {
+    const { checkout } = implementing(t);
+    const events = join(checkout, ".filierai/line/filierai/work/t-0001-cancel-an-order-twice/events.yml");
+    symlinkSync(events, join(checkout, "innocent.yml"));
+    assert.equal(denied(stateGuard({ tool_input: { file_path: join(checkout, "innocent.yml") } })), "deny");
+    const shouted = events.replace(".filierai/line", ".FILIERAI/Line");
+    if (existsSync(shouted)) assert.equal(denied(stateGuard({ tool_input: { file_path: shouted } })), "deny");
+  });
+
   it("lets through every other file: the project's, a task's worktree, a folder that only has the name", async (t) => {
     const { checkout, worktree } = implementing(t);
     const { checkout: plain } = makeProject(t, { remote: false });
+    mkdirSync(join(plain, ".filierai/line"), { recursive: true });
     for (const file_path of [join(checkout, "src/Billing/Invoice.cs"), join(worktree, "src/Billing/Refund.cs"), join(plain, ".filierai/line/notes.md"), "relative.md"]) {
       assert.equal(stateGuard({ tool_input: { file_path } }), null, file_path);
     }

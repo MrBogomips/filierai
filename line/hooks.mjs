@@ -10,6 +10,9 @@ import { exitGate, maxHolds } from "./gates.mjs";
 import { STATE_WORKTREE, openLine } from "./state.mjs";
 import { readTasksOnLine } from "./tasks.mjs";
 
+/** The implementation station, as the runtime names an agent of the plugin. */
+export const IMPLEMENTATION_STATION = "filierai:line-implementation";
+
 /**
  * When the implementation station is about to stop: runs the gate at the end of implementation and, if it holds,
  * keeps the station at work with the reason.
@@ -22,6 +25,8 @@ import { readTasksOnLine } from "./tasks.mjs";
  * @returns {{ decision: "block", reason: string } | null}
  */
 export function subagentStop(input, options = {}) {
+  // The hooks file matches the station; a hook wired otherwise must not run a gate for another agent.
+  if (input.agent_type !== undefined && input.agent_type !== IMPLEMENTATION_STATION) return null;
   const line = openLine(input.cwd ?? process.cwd());
   const running = readTasksOnLine(line).filter(({ state }) => state.phase === "implementation" && !state.approvalOpen && !state.reassessmentOpen);
   if (running.length !== 1) return null;
@@ -31,7 +36,11 @@ export function subagentStop(input, options = {}) {
 
   const { gate } = exitGate(line, task.id, { ...options, actor: "hook" });
   if (gate.outcome !== "held") return null;
-  const reason = `The gate at the end of the implementation of ${task.id} holds (hold ${gate.holds} of ${maxHolds(line)}):\n${gate.reason}\nFix it and commit the work; the gate runs again when you stop.`;
+  const reason = `The gate at the end of the implementation of ${task.id} holds (hold ${gate.holds} of ${maxHolds(line)}):\n${gate.reason}\n${
+    gate.holds < maxHolds(line)
+      ? "Fix it and commit the work; the gate runs again when you stop."
+      : "Fix it and commit the work. This was the last hold: when you stop, the supervisor runs the gate, and one more hold escalates the task."
+  }`;
   return { decision: "block", reason };
 }
 
@@ -61,9 +70,11 @@ export function stateGuard(input) {
 function stateWorktreeOf(file) {
   const marker = `${sep}${STATE_WORKTREE.split("/").join(sep)}`;
   // The file may not exist yet: its nearest folder that does says where it really is.
-  let folder = dirname(file);
+  // A file that exists may itself be a link into the state.
+  let folder = existsSync(file) ? file : dirname(file);
   while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
-  const real = `${realpathSync(folder)}${sep}`;
+  // The native call gives the names as they are on disk, whatever case the path was written in.
+  const real = `${realpathSync.native(folder)}${sep}`;
   const at = real.indexOf(`${marker}${sep}`);
   if (at === -1) return null;
   const worktree = real.slice(0, at + marker.length);

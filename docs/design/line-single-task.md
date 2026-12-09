@@ -48,7 +48,6 @@ agents/line-analysis.md
 agents/line-specification.md
 agents/line-implementation.md
 agents/line-reviewer.md
-hooks/hooks.json             the plugin's hooks, one entry per hook
 hooks/hooks.json             the gates as command hooks
 package.json                 the tool's one dependency, pinned
 package-lock.json
@@ -206,7 +205,7 @@ included; no path under `filierai/work/` in the diff; the project's FilierAI che
 from the point where the task's branch left the integration branch: what moved there since is not the task's.
 The checks run before the tool locks the state, and the event is recorded only if neither the task nor its
 worktree has moved meanwhile: the event names the commit that was checked. A project check that does not end in
-thirty minutes holds the gate.
+thirty minutes, for all its commands together, holds the gate.
 
 A task that adds, changes or removes a check of the checks map does not pass this gate: a person rules on such
 a change, and this version has no step for that. A person makes the change outside the line.
@@ -217,8 +216,8 @@ it changes; a decision whose file in the register it changes. While the person's
 does not run. An approval ends the phase only if the branch is still at the commit the gate passed, with nothing
 uncommitted; otherwise the person rejects, or the branch goes back to that commit.
 
-- As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
-  is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
+- As a hook: a `SubagentStop` command hook, matched on the implementation station, runs the gate when the
+  subagent is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
   The tool counts the attempts in the log, those of the hook and its own together, from the start of the
   implementation; after `max_holds` holds the hook lets the stop through.
 - As a check: `end` runs the gate again, whatever the hook did. A hold is recorded and `end` fails without
@@ -248,7 +247,8 @@ added to this table.
 A hook runs in every session of every project that has the plugin. So `hook` never fails and never stops a
 session it does not know about: where there is no line, where no task or more than one is in `implementation`,
 where the task waits for a person, where the state is locked or the input cannot be read, it prints nothing and
-the session goes on. Only a gate that holds, and an edit of the state, get an answer.
+the session goes on. Only a gate that holds, and an edit of the state, get an answer. The same holds when the
+tool's dependency is not installed.
 
 Provisional:
 
