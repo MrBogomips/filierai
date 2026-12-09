@@ -190,6 +190,8 @@ function baseChecksMap(root, base) {
 async function commandPlugins({ from }) {
   let plugins;
   let listError = null;
+  // Whether the installed plugins could be listed: when not, a plugin shown as not installed may well be.
+  let listed = true;
   if (from) {
     try {
       plugins = JSON.parse(readFileSync(from, "utf8"));
@@ -198,6 +200,7 @@ async function commandPlugins({ from }) {
     }
   } else {
     const installed = listInstalled();
+    listed = installed.error === null;
     const session = listSessionDirs();
     plugins = [...session.plugins, ...installed.plugins];
     const unseen = session.error
@@ -212,7 +215,7 @@ async function commandPlugins({ from }) {
   });
   const warnings = [listError, ...declarations.map((d) => d.warning)].filter(Boolean);
   lines.push(...warnings.map((warning) => `WARNING ${warning}`));
-  return { text: lines.join("\n"), data: { plugins: declarations, warnings }, failed: false };
+  return { text: lines.join("\n"), data: { plugins: declarations, warnings, listed }, failed: false };
 }
 
 async function commandFrictions({ root, range, messageFile }) {

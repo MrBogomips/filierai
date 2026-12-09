@@ -45,3 +45,7 @@ Reads the declaration of each domain plugin of the suite that is installed, and 
 ## <a id="frictions" />`filierai project frictions`
 
 Gathers the frictions recorded in the commits of `--range <range>` (by default the whole history), counted by entry and cause, and lists the malformed trailers. With `--message-file <file>` it checks one commit message instead, and fails on a malformed friction.
+
+## <a id="doctor" />`filierai doctor`
+
+Checks the installation of FilierAI and what it needs: Node, the command's dependency, git, gh, the domain plugins, the contract versions, the hooks and the `filierai/` folder. Each check is ok, a warning, an error or not run, and each problem comes with the command that fixes it, which the doctor does not run. It runs `filierai project plugins` and `filierai project check` for its plugin and folder checks. It imports nothing but Node's own modules, so it answers even when the dependency is missing. It accepts `--json` and `--root <dir>`, and exits 0 only when no check found an error and every check ran. See [Check the installation](/filierai/doctor/).
