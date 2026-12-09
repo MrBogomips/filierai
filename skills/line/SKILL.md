@@ -80,6 +80,7 @@ Report in the language the person wrote their request in, in this shape:
 <task> <title>: <where it stands, from `next`>
 
 Done: one line per phase that ran - who did it and its outcome.
-For you: what `next` asks of the person, with the exact command or the pull request's address.
+For you: what `next` asks of the person, with the pull request's address or the whole command:
+  `filierai line <command> --help` gives its arguments.
 To decide: what a station flagged beyond its brief (omit when there is none).
 ```

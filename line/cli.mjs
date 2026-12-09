@@ -80,6 +80,12 @@ export async function run(argv, io, commands = COMMANDS) {
   }
   if (!Object.hasOwn(commands, name)) return usageError(io, commands, `unknown command "${name}"`);
 
+  // Asked before a lone --, --help is a question about the command: the command does not run.
+  if (own.includes("--help")) {
+    io.stdout(`filierai ${GROUP} ${name}: ${commands[name].summary}\n`);
+    return EXIT.ok;
+  }
+
   try {
     const cwd = io.cwd ?? process.cwd();
     const result = await commands[name].run({ args, json, cwd, platform: io.platform ?? github(cwd), stdin: io.stdin });

@@ -54,6 +54,14 @@ describe("usage", () => {
     assert.match(result.out, /board\s+Print the board\./);
   });
 
+  it("prints one command's summary with --help after its name, without running it", async () => {
+    let ran = false;
+    const commands = { echo: { summary: "Prints its arguments: echo <task>", run: async () => ((ran = true), { text: "", data: {} }) } };
+    const result = await runWith(["line", "echo", "t-0042", "--help"], commands);
+    assert.deepEqual([result.status, ran], [EXIT.ok, false]);
+    assert.equal(result.out, "filierai line echo: Prints its arguments: echo <task>\n");
+  });
+
   it("prints the plugin's version with --version", async () => {
     const result = await runWith(["line", "--version"]);
     assert.equal(result.status, EXIT.ok);
