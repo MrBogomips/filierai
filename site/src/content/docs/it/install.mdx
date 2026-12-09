@@ -45,6 +45,16 @@ Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: F
 
 3. Chiedi a Claude di lanciare `/filierai:doctor`. Verifica tutta l'installazione, da Node agli hook, e propone il comando che risolve ogni problema: vedi [Verificare l'installazione](/filierai/it/doctor/).
 
+## <a id="project-marketplace" />Installare i plugin che un progetto fissa
+
+Un progetto può fissare le versioni dei suoi plugin di dominio in un marketplace suo, e abilitarli nel suo `.claude/settings.json` come `<plugin>@<marketplace>`. Abilitare un plugin non installa niente: installa ciascuno dal marketplace del progetto, nell'ambito del progetto, dalla cartella del progetto:
+
+```text
+claude plugin install <plugin>@<marketplace> --scope project
+```
+
+Fino ad allora la sessione lavora senza il plugin, o con una copia installata da un altro marketplace e a un'altra versione. Il doctor distingue i due casi e dà il comando per ogni plugin.
+
 ## <a id="local" />Installare da una cartella locale
 
 Se carichi FilierAI da un clone con `claude --plugin-dir <cartella>`, installa prima la sua unica dipendenza: esegui `npm ci --ignore-scripts` in quella cartella. L'installazione dal marketplace lo fa da sola.

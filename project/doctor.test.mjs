@@ -101,6 +101,75 @@ describe("the doctor", () => {
     assert.equal(byId(result, "plugin:ui-skills").outcome, "warning");
   });
 
+  describe("a plugin the project enables from a marketplace of its own", () => {
+    const enables = (name, state, values = {}) => ({
+      id: `${name}@ref`, marketplace: "ref", pin: { version: "0.10.0", ref: "v0.10.0", sha: null }, safe: true,
+      state, installed: [], ...values,
+    });
+    const diagnosePlugins = (plugins, listed = true) =>
+      diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins, listed })) }));
+
+    it("warns when it is enabled but not installed, with the project-scope install", () => {
+      const plugins = [declaration("eng-skills"), absent("ui-skills"),
+        { ...absent("sec-skills"), project: enables("sec-skills", "not-installed") }, declaration("ops-skills")];
+      const sec = byId(diagnosePlugins(plugins), "plugin:sec-skills");
+      assert.equal(sec.outcome, "warning");
+      assert.equal(sec.detail, "the project enables sec-skills@ref (pinned at 0.10.0), which is not installed: its topics keep only their guiding question");
+      assert.equal(sec.remedy, "claude plugin install sec-skills@ref --scope project");
+    });
+
+    it("warns, naming both sources, when it is installed from another marketplace", () => {
+      const eng = declaration("eng-skills", { version: "0.11.0", source: "mrbogomips",
+        project: enables("eng-skills", "other-source", { installed: [{ marketplace: "mrbogomips", version: "0.11.0" }] }) });
+      const finding = byId(diagnosePlugins([eng, ...SUITE.slice(1)]), "plugin:eng-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.match(finding.detail, /eng-skills@ref .* not installed; eng-skills is installed from mrbogomips 0\.11\.0 instead/);
+      assert.equal(finding.remedy, "claude plugin install eng-skills@ref --scope project");
+    });
+
+    it("warns, naming both versions, when the install differs from the pin", () => {
+      const eng = declaration("eng-skills", { version: "0.9.0", source: "ref",
+        project: enables("eng-skills", "other-version", { installed: [{ marketplace: "ref", version: "0.9.0" }] }) });
+      const finding = byId(diagnosePlugins([eng, ...SUITE.slice(1)]), "plugin:eng-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.match(finding.detail, /installed from ref at 0\.9\.0, the project pins 0\.10\.0/);
+      assert.equal(finding.remedy, "claude plugin marketplace update ref && claude plugin update eng-skills@ref --scope project");
+    });
+
+    it("keeps eng-skills an error when nothing of it is installed, and offers no command with an unsafe name", () => {
+      const eng = { ...absent("eng-skills"), project: enables("eng-skills", "not-installed", { safe: false }) };
+      const finding = byId(diagnosePlugins([eng, ...SUITE.slice(1)]), "plugin:eng-skills");
+      assert.equal(finding.outcome, "error");
+      assert.match(finding.detail, /FilierAI depends on it/);
+      assert.equal(finding.remedy, undefined);
+    });
+
+    it("is ok when the project's install is there, and not run when the installs could not be listed", () => {
+      const eng = declaration("eng-skills", { source: "ref", project: enables("eng-skills", "installed") });
+      assert.equal(byId(diagnosePlugins([eng, ...SUITE.slice(1)]), "plugin:eng-skills").outcome, "ok");
+      const unlisted = { ...absent("eng-skills"), project: enables("eng-skills", "not-installed") };
+      assert.equal(byId(diagnosePlugins([unlisted, ...SUITE.slice(1)], false), "plugin:eng-skills").outcome, "not-run");
+    });
+
+    it("uses the marketplace of the install in its remedies", () => {
+      const ui = declaration("ui-skills", { status: "disabled", source: "ref" });
+      assert.equal(byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills").remedy, "claude plugin enable ui-skills@ref");
+    });
+
+    it("does not run the comparison when the project's settings cannot be read", () => {
+      const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins: SUITE, listed: true, sourceProblems: [".claude/settings.json cannot be read"] })) }));
+      assert.equal(byId(result, "plugin-sources").outcome, "not-run");
+      assert.equal(result.passed, false);
+    });
+
+    it("proposes enabling the project's install when it is disabled", () => {
+      const ui = { ...absent("ui-skills"), project: enables("ui-skills", "disabled") };
+      const finding = byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.equal(finding.remedy, "claude plugin enable ui-skills@ref --scope project");
+    });
+  });
+
   it("reports plugins as not run when the installed plugins could not be listed", () => {
     const plugins = [absent("eng-skills"), absent("ui-skills"), absent("sec-skills"), absent("ops-skills")];
     const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins, listed: false })) }));

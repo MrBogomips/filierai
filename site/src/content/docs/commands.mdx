@@ -40,7 +40,7 @@ STRUCTURAL data-schema: 1 paths, no decision covers it
 
 ## <a id="plugins" />`filierai project plugins`
 
-Reads the declaration of each domain plugin of the suite that is installed, and shows its version and the versions of the suite's contract, principles and taxonomy it follows. A plugin that is missing, disabled, without a declaration or on a contract version FilierAI does not read gets a warning; the command never fails for it. It reads the plugins Claude Code has installed and those the running session loads with `--plugin-dir`, which take precedence. `--from <file>` reads the plugin list from a file instead.
+Reads the declaration of each domain plugin of the suite that is installed, and shows its version and the versions of the suite's contract, principles and taxonomy it follows. A plugin that is missing, disabled, without a declaration or on a contract version FilierAI does not read gets a warning; the command never fails for it. It reads the plugins Claude Code has installed and those the running session loads with `--plugin-dir`, which take precedence. Installs in the scope of another project do not count. When the project's settings enable a plugin as `<plugin>@<marketplace>`, the command warns if it is not installed from there, is installed from another marketplace, or differs from the version the project's own marketplace pins. `--from <file>` reads the plugin list from a file instead.
 
 ## <a id="frictions" />`filierai project frictions`
 

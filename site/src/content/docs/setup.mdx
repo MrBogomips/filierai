@@ -15,7 +15,7 @@ The skills this page describes are in development and not released yet: FilierAI
 
 Open Claude Code in the project, on a branch, and ask for it in your words, for example "set up FilierAI on this project". The skill then:
 
-1. reads the declarations of the installed domain plugins and shows you their versions and any warning;
+1. reads the declarations of the installed domain plugins and shows you their versions and any warning. When the project enables a plugin from its own marketplace that is not installed from there, it gives you the command that installs it, `claude plugin install <plugin>@<marketplace> --scope project`, and does not run it;
 2. asks for your role in the project and the areas you own, and writes the role map;
 3. reads what the repository already says (README, instruction files, decision records, build script, CI), so that it proposes those answers instead of asking for them.
 

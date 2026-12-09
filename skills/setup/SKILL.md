@@ -18,7 +18,9 @@ and git on the project's branch: no helper scripts, no temporary files, no calls
    When it says it cannot see the latter, tell the person, and use `--from <file>` only with a plugin list they give
    you. Show the person the table and every warning as it is; a missing plugin or an unknown contract does not stop
    the setup. Its nodes keep only their guiding question, recorded with
-   `method: none`.
+   `method: none`. A warning that the project enables `<plugin>@<marketplace>` and it is not installed from there
+   comes with the command for the person: `claude plugin install <plugin>@<marketplace> --scope project`, run from
+   the project. Do not run it yourself.
 3. Ask who the person is in the project: their role (lowercase, with dashes) and the areas they own. Write
    `filierai/roles.md` with the handle on the hosting platform they give you; do not look it up. An answer from someone who does not own the area
    becomes a `proposed` decision.

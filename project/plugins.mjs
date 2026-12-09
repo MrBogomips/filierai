@@ -15,7 +15,8 @@ export const SUITE_PLUGINS = Object.freeze(["eng-skills", "ui-skills", "sec-skil
 
 /**
  * @typedef {{
- *   name: string, installed: boolean, version: string | null, status: string, warning: string | null,
+ *   name: string, installed: boolean, version: string | null, source: string | null, status: string,
+ *   warning: string | null,
  *   contract: string | null, principles: string | null, taxonomy: string | null,
  *   skills: Record<string, { capabilities: string[], nodes: string[], rule_prefixes: string[] }>,
  *   decisions_register: string | null, known_deviations: any[],
@@ -36,6 +37,7 @@ export function readDeclarations(installed) {
     if (!plugin) {
       const disabled = candidates.length > 0;
       return row(name, {
+        source: disabled ? marketplaceOf(candidates[0]) : null,
         status: disabled ? "disabled" : "not-installed",
         warning: disabled
           ? `${name} is installed but not enabled: its nodes keep only their guiding question`
@@ -47,7 +49,7 @@ export function readDeclarations(installed) {
 }
 
 function readOne(name, plugin) {
-  const base = { installed: true, version: plugin.version ?? null };
+  const base = { installed: true, version: plugin.version ?? null, source: marketplaceOf(plugin) };
   const file = plugin.installPath ? join(plugin.installPath, "filierai.yml") : null;
   if (!file || !existsSync(file)) {
     return row(name, {
@@ -82,6 +84,12 @@ function readOne(name, plugin) {
   });
 }
 
+// The marketplace an install comes from; none for a plugin folder the session loads.
+function marketplaceOf(plugin) {
+  const marketplace = String(plugin.id).split("@")[1];
+  return marketplace && marketplace !== "plugin-dir" ? marketplace : null;
+}
+
 function normalizeSkills(skills) {
   if (skills === null || typeof skills !== "object") return {};
   return Object.fromEntries(
@@ -101,6 +109,7 @@ function row(name, values) {
     name,
     installed: false,
     version: null,
+    source: null,
     status: "not-installed",
     warning: null,
     contract: null,

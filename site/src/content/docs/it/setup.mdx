@@ -15,7 +15,7 @@ Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: F
 
 Apri Claude Code nel progetto, su un ramo, e chiedilo con parole tue, per esempio «configura FilierAI su questo progetto». Lo skill allora:
 
-1. legge le dichiarazioni dei plugin di dominio installati e ti mostra le loro versioni e ogni avviso;
+1. legge le dichiarazioni dei plugin di dominio installati e ti mostra le loro versioni e ogni avviso. Quando il progetto abilita dal suo marketplace un plugin che non è installato da lì, ti dà il comando che lo installa, `claude plugin install <plugin>@<marketplace> --scope project`, e non lo lancia;
 2. ti chiede il tuo ruolo nel progetto e le aree di cui sei responsabile, e scrive la mappa dei ruoli;
 3. legge ciò che il repository dice già (README, file di istruzioni, registri delle decisioni, script di build, CI), così da proporti quelle risposte invece di chiedertele.
 
