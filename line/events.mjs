@@ -229,7 +229,8 @@ function readSubject(fields) {
   fields.oneOf("subject", ["phase", "pull-request", "declarations"]);
 }
 
-const REVIEWER_ACTORS = { checks: "tool", independent: "agent:reviewer", domain: "agent:reviewer" };
+// The tool answers for the domain reviewers too, when the checks map selects none for the diff.
+const REVIEWER_ACTORS = { checks: ["tool"], independent: ["agent:reviewer"], domain: ["agent:reviewer", "tool"] };
 
 function readVerdict(fields, { problems, event, eventPath }) {
   const reviewer = fields.oneOf("reviewer", REVIEWERS);
@@ -238,8 +239,8 @@ function readVerdict(fields, { problems, event, eventPath }) {
 
   const expected = REVIEWER_ACTORS[reviewer];
   const actor = typeof event.actor === "string" ? event.actor : null; // A missing actor is already reported.
-  if (actor !== null && expected && actor !== expected) {
-    problems.add(`${eventPath}.actor`, `must be ${expected} for the ${reviewer} reviewer`);
+  if (actor !== null && expected && !expected.includes(actor)) {
+    problems.add(`${eventPath}.actor`, `must be ${expected.join(" or ")} for the ${reviewer} reviewer`);
   }
   if (actor !== null && !expected && !actor.startsWith("person:")) {
     problems.add(`${eventPath}.actor`, `must be a person for the ${reviewer} reviewer`);

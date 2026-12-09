@@ -2,7 +2,7 @@
 // every folder holds what its log says. The layout is "Where the files live" in docs/design/line-formats.md.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { stringify } from "yaml";
 import { checkEvents, parseEventLog } from "./events.mjs";
@@ -16,6 +16,8 @@ const ARCHIVE = "archive";
 const EVENTS_FILE = "events.yml";
 const STATUS_FILE = "status.md";
 const RESERVED_FILES = [EVENTS_FILE, STATUS_FILE];
+// A document of a task's folder: a file of the folder itself, or of one of the folders the tool keeps in it.
+const DOCUMENT = /^(?:(?:evidence|reviews)\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SLUG_LENGTH = 40;
 const FOLDER = /^(t-\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Folders the tool keeps in the folder of the tasks that are not tasks.
@@ -159,7 +161,8 @@ function append(line, work, task, drafts, { now = () => new Date(), files = {} }
   writeFileSync(join(task.dir, EVENTS_FILE), text);
   writeFileSync(join(task.dir, STATUS_FILE), formatStatus(header));
   for (const [name, content] of Object.entries(files)) {
-    if (RESERVED_FILES.includes(name) || name.includes("/")) throw new Error(`"${name}" is not a document of a task's folder`);
+    if (!DOCUMENT.test(name) || RESERVED_FILES.includes(name)) throw new Error(`"${name}" is not a document of a task's folder`);
+    mkdirSync(dirname(join(task.dir, name)), { recursive: true });
     writeFileSync(join(task.dir, name), content);
   }
   if (LEFT_THE_LINE.includes(header.status)) {

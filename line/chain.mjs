@@ -11,6 +11,7 @@ import { escalation, needsApproval, treatmentOf, where } from "./chain-rules.mjs
 import { answerAboutDiff, declarationsAnswer, endImplementation } from "./implementation.mjs";
 import { NEW_ROUND_CAUSES, nextInChain } from "./log.mjs";
 import { statusOf } from "./projection.mjs";
+import { stillToAnswer } from "./review.mjs";
 import { readRuleSources } from "./sources.mjs";
 import { findTask, listTasks, readTask, readTasksOnLine, recordEvents, storeDocument } from "./tasks.mjs";
 import { ensureWorkspace, workspaceOf } from "./workspace.mjs";
@@ -88,6 +89,12 @@ export function nextStep(line, state, id) {
 function runningStep(line, state, id, step) {
   const { phase } = state;
   const rest = { phase, ...(STATION_OF[phase] ? { station: STATION_OF[phase] } : {}) };
+  if (phase === "review") {
+    const waiting = stillToAnswer(line, state);
+    const tools = waiting.includes("checks") || (waiting.includes("domain") && waiting.length === 1);
+    const command = tools ? `checks ${id}` : `verdict ${id} <verdict file>`;
+    return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}`, { ...rest, reviewers: waiting, command });
+  }
   if (ENDED_BY[phase]) return step("supervisor", `the ${phase} goes on`, { ...rest, command: `${ENDED_BY[phase]} ${id}` });
   if (needsApproval(line, state, phase) && !state.phaseApproved) {
     const work = STATION_OF[phase] ? `the ${phase} station works, then ` : "";

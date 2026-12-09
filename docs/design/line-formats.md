@@ -81,6 +81,7 @@ filierai/
       status.md               task header
       events.yml              task events
       evidence/               proofs collected by the reviewer
+      reviews/                verdict files of the reviewers
       closure.md              closing report
     archive/                  folders of the tasks that left the line
 ```
@@ -90,7 +91,7 @@ filierai/
 | `line.md`, `roles.md` | People, or an agent a person asks. Validated by the script. | A pull request to the integration branch. |
 | `spec.md`, `plan.md` | The intake station drafts the plan and later stations refine it; the specification station writes the specification. | The tool, which validates what a station hands it. |
 | `status.md`, `events.yml` | The tool. It is deterministic: the supervisor and the other agents call it. | The tool. |
-| `evidence/` | The reviewer, which hands the tool what it collects. | The tool. |
+| `evidence/`, `reviews/` | The reviewer, which hands the tool its verdict file and what it collects. | The tool. |
 | `closure.md` | The tool, when the task closes. | The tool. |
 
 Rules of the state branch:
@@ -586,7 +587,7 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | `phase-started` | A phase began. | – | required unless `cause` is `chain` | `cause`: `chain`, `rework`, `merge-conflict`, `rejected-approval`, `spec-change` or `person` |
 | `phase-ended` | A phase ended. | `passed`, `failed` or `skipped` | required unless `passed` | – |
 | `gate-checked` | A gate ran. The actor is `tool` or `hook`. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 each time `implementation` starts; `head`, the commit of the task's branch that the `implementation-exit` gate checked |
-| `review-verdict` | One reviewer gave its verdict, in the `review` phase. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
+| `review-verdict` | One reviewer gave its verdict, in the `review` phase. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`; `tool` also for `domain`, when the checks map selects no domain reviewer for the diff. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
 | `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff |
 | `approval` | The person answered. | `approved` or `rejected` | required when `rejected` | `subject` |
 | `undeclared-diff` | The diff touched something the task did not declare, or its floor is above the confirmed threshold. | – | required | What the diff touched beyond the declarations: `decisions`, `canonical`, `paths`, each possibly empty; `floor` and `rules`, the floor of the diff |
@@ -604,7 +605,8 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 ### Rules on the path of a task
 
 - **Review.** Each reviewer of the treatment gives one `review-verdict` per round, and the `review` phase ends
-  when all have answered. `findings` is the number of problems that reviewer reports and that must be fixed; a
+  when all have answered. The review judges the commit the implementation ended on: when the task's branch has
+  moved since, or its worktree holds uncommitted work, the verdict of `checks` is `failed`. `findings` is the number of problems that reviewer reports and that must be fixed; a
   verdict with `findings` above zero is `failed`. The phase ends `passed` only when every verdict of the round is
   `passed`.
 - **Rework.** A failed review, or a rejected `human-review`, starts a new round in `implementation` with
@@ -728,6 +730,34 @@ Rules:
 
 - The verdict of the independent reviewer is `passed` only when every criterion is `satisfied`. `not-verifiable`
   fails it like `not-satisfied`: a proof that did not run does not count.
+
+### Verdict file
+
+What a reviewer hands the tool: a header and, as the body, the reviewer's report. The tool stores it as
+`reviews/r<round>-<reviewer>.md`, where the next implementation reads the findings of a failed review.
+
+```yaml
+---
+task: t-0042
+reviewer: independent
+findings: 0
+criteria:
+  - {id: ac-1, verdict: satisfied, evidence: out/cancel-twice.txt}
+  - {id: ac-2, verdict: not-satisfied}
+  - {id: ac-3, verdict: satisfied, evidence: out/order-page.png}
+---
+```
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `task` | task ID | The task that was reviewed. |
+| `reviewer` | enum | `independent`, `domain` or `area-owner`. The `checks` reviewer is the tool and has no file. |
+| `findings` | integer ≥ 0 | The problems the report lists that must be fixed. Above zero, the verdict is `failed`. |
+| `criteria` | list | From the independent reviewer only: one item for each criterion of the specification, no more and no fewer, as in the table above. `evidence` is the path of the proof the reviewer collected, written from the folder of the verdict file. |
+
+The tool copies each proof to `evidence/r<round>-<criterion>` with the file's extension, and the event names that
+path. A proof is one file of at most 10 MB. Several domain reviewers give one verdict together: the supervisor
+puts their findings in one file.
 
 ### Projects with a spec-driven framework
 

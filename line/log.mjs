@@ -71,6 +71,7 @@ function initialState() {
     escalated: false,
     exitGatePassed: false,
     exitHead: null, // the commit of the task's branch that the tool's gate passed
+    implementedHead: null, // the commit the last implementation that passed ended on: what the review judges
     exitAttempts: 0, // runs of the implementation-exit gate since the implementation started
     exitHolds: 0, // those that held
     undeclared: null, // the data of the last undeclared-diff since the implementation started
@@ -326,6 +327,7 @@ const APPLY = {
     state.steps.set(event.phase, event.outcome);
     if (event.outcome === "skipped") return;
     state.phase = null;
+    if (event.phase === "implementation" && event.outcome === "passed") state.implementedHead = state.exitHead;
     state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: event.actor === "tool" && rejectionBefore(state) };
     // A chain without a review gives the place back when its implementation has passed.
     const releases = state.chain.includes("review") ? "review" : "implementation";
