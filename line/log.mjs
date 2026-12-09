@@ -76,6 +76,7 @@ function initialState() {
     exitHolds: 0, // those that held
     undeclared: null, // the data of the last undeclared-diff since the implementation started
     verdicts: new Map(), // reviewer -> outcome, in the current round
+    reviewRun: 0, // how many times the review has started in the current round
     mergeQueued: false,
     mergeGatePassed: false,
     merged: false,
@@ -302,6 +303,10 @@ const APPLY = {
   "chain-changed": (state, event) => (state.chain = [...event.data.chain]),
   "phase-started"(state, event) {
     state.phase = event.phase;
+    if ((event.round ?? state.round) !== state.round) state.reviewRun = 0;
+    if (event.phase === "review") state.reviewRun += 1;
+    // What an earlier implementation ended on is not what the next review judges.
+    if (event.phase === "implementation") state.implementedHead = null;
     state.round = event.round ?? state.round;
     state.chainStarted = true;
     state.phaseApproved = false;

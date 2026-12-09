@@ -606,7 +606,8 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 
 - **Review.** Each reviewer of the treatment gives one `review-verdict` per round, and the `review` phase ends
   when all have answered. The review judges the commit the implementation ended on: when the task's branch has
-  moved since, or its worktree holds uncommitted work, the verdict of `checks` is `failed`. `findings` is the number of problems that reviewer reports and that must be fixed; a
+  moved since, or its worktree holds uncommitted work, or no implementation has passed its gate since the
+  last one started, the verdict of `checks` is `failed`, and a reviewer's verdict is not taken. `findings` is the number of problems that reviewer reports and that must be fixed; a
   verdict with `findings` above zero is `failed`. The phase ends `passed` only when every verdict of the round is
   `passed`.
 - **Rework.** A failed review, or a rejected `human-review`, starts a new round in `implementation` with
@@ -734,7 +735,7 @@ Rules:
 ### Verdict file
 
 What a reviewer hands the tool: a header and, as the body, the reviewer's report. The tool stores it as
-`reviews/r<round>-<reviewer>.md`, where the next implementation reads the findings of a failed review.
+`reviews/r<round>-<reviewer>.md`, or `r<round>.<n>-` for the n-th review of a round that a person restarted, where the next implementation reads the findings of a failed review.
 
 ```yaml
 ---
@@ -756,7 +757,7 @@ criteria:
 | `criteria` | list | From the independent reviewer only: one item for each criterion of the specification, no more and no fewer, as in the table above. `evidence` is the path of the proof the reviewer collected, written from the folder of the verdict file. |
 
 The tool copies each proof to `evidence/r<round>-<criterion>` with the file's extension, and the event names that
-path. A proof is one file of at most 10 MB. Several domain reviewers give one verdict together: the supervisor
+path. A proof is one file of at most 10 MB, under the folder of the verdict file. Several domain reviewers give one verdict together: the supervisor
 puts their findings in one file.
 
 ### Projects with a spec-driven framework

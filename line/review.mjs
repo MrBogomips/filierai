@@ -2,8 +2,8 @@
 // answered. The tool answers for the `checks` reviewer itself, and for the domain reviewers when the checks map
 // selects none; the others hand the tool a verdict file.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { escalation, treatmentOf } from "./chain-rules.mjs";
 import { parseSpec } from "./documents.mjs";
 import { readFrontMatter } from "./front-matter.mjs";
@@ -52,8 +52,9 @@ function endIfAllAnswered(line, state, given) {
  *
  * @param {string} root - The task's worktree.
  * @param {string} base - The ref of the integration branch.
- * @returns {{ problems: string[], reviewers: { id: string, agent: string, paths: string[] }[] }} What is not
- *   green, one line each, and the domain reviewers the checks map selects for the diff.
+ * @returns {{ problems: string[], reviewers: { id: string, agent: string, paths: string[] }[] | null }} What is
+ *   not green, one line each, and the domain reviewers the checks map selects for the diff; null when the checks
+ *   did not run, so nobody knows.
  */
 export function projectChecks(root, base) {
   const result = runProject(root, ["checks", "--run", "--base", base, "--json"]);
@@ -62,9 +63,9 @@ export function projectChecks(root, base) {
     data = JSON.parse(result.stdout);
   } catch {
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? String(result.error) : ""}`.trim();
-    return { problems: [`the checks of the project did not run: ${output.slice(0, 500)}`], reviewers: [] };
+    return { problems: [`the checks of the project did not run: ${output.slice(0, 500)}`], reviewers: null };
   }
-  if (data.error) return { problems: [`the checks of the project did not run: ${data.error}`], reviewers: [] };
+  if (data.error) return { problems: [`the checks of the project did not run: ${data.error}`], reviewers: null };
   const problems = [
     ...data.results.filter((check) => check.outcome !== "passed").map((check) => `${check.id} ${check.outcome}: ${check.runs}`),
     ...data.changed.map((check) => `${check}: the task rewrites this check`),
@@ -93,13 +94,7 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
   if (mine(before).length === 0) throw new Refusal(`the tool has no verdict left to give on ${id} in this round`);
 
   const path = requireWorkspace(line, task);
-  // The review judges the commit the implementation ended on, with nothing else in the worktree.
-  const moved = before.implementedHead !== null && headOf(path) !== before.implementedHead;
-  const uncommitted = uncommittedIn(path);
-  const stale = [
-    ...(moved ? [`the branch moved after the implementation ended on ${before.implementedHead.slice(0, 12)}`] : []),
-    ...(uncommitted.length > 0 ? [`work that is not committed: ${listed(uncommitted)}`] : []),
-  ];
+  const stale = notWhatWasImplemented(before, path);
   const ran = stale.length > 0 ? { problems: stale, reviewers: null } : run(path, line.integrationRef);
 
   const result = recordEvents(
@@ -107,6 +102,9 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
     id,
     (state) => {
       if (state.phase !== PHASE || state.round !== before.round) throw new Refusal(`${id} moved while its checks ran: run the command again`);
+      if (stale.length === 0 && notWhatWasImplemented(state, path).length > 0) {
+        throw new Refusal(`the worktree of ${id} changed while its checks ran: run the command again`);
+      }
       const given = [];
       const verdict = (reviewer, outcome, findings, reason) => {
         given.push({ reviewer, outcome });
@@ -118,7 +116,8 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
         const failed = ran.problems.length > 0;
         events.push(verdict("checks", failed ? "failed" : "passed", ran.problems.length, failed ? ran.problems.join("\n") : undefined));
       }
-      if (waiting.includes("domain") && ran.reviewers?.length === 0) {
+      // Only checks that ran say that the map selects no domain reviewer.
+      if (waiting.includes("domain") && ran.reviewers !== null && ran.reviewers.length === 0) {
         events.push(verdict("domain", "passed", 0, "the checks map selects no domain reviewer for the diff"));
       }
       return [...events, ...endIfAllAnswered(line, state, given)];
@@ -126,6 +125,19 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
     options,
   );
   return { ...result, problems: ran.problems, domain: ran.reviewers ?? [] };
+}
+
+/**
+ * Why the task's worktree is not what the review judges: the commit the implementation ended on, with nothing
+ * else in it. Empty when it is.
+ */
+function notWhatWasImplemented(state, path) {
+  if (state.implementedHead === null) return ["no implementation has passed its gate since the last one started: the review has no commit to judge"];
+  const uncommitted = uncommittedIn(path);
+  return [
+    ...(headOf(path) !== state.implementedHead ? [`the branch moved after the implementation ended on ${state.implementedHead.slice(0, 12)}`] : []),
+    ...(uncommitted.length > 0 ? [`work that is not committed: ${listed(uncommitted)}`] : []),
+  ];
 }
 
 /**
@@ -186,8 +198,15 @@ export function verdict(line, platform, id, text, { dir, role, ...options }) {
       if (!treatmentOf(line, state).reviewers.includes(reviewer)) throw new Refusal(`the treatment of ${id} has no ${reviewer} reviewer`);
       if (state.verdicts.has(reviewer)) throw new Refusal(`the ${reviewer} reviewer has already answered on ${id} in round ${state.round}`);
       if (reviewer === "area-owner") requireOwner(line, state, role, id);
+      // A verdict is on the commit the implementation ended on. The tool's own verdict fails on another; a
+      // reviewer's is not taken.
+      const stale = notWhatWasImplemented(state, requireWorkspace(line, task));
+      if (stale.length > 0 && state.verdicts.get("checks") !== "failed") {
+        throw new Refusal(`the review of ${id} judges another commit than the one in its worktree: ${stale.join("; ")}\nbring the branch back to that commit, or run checks ${id}, which fails the review for it`);
+      }
 
-      const prefix = `r${state.round}`;
+      // A review a person restarted in the same round keeps the files of the one before.
+      const prefix = state.reviewRun > 1 ? `r${state.round}.${state.reviewRun}` : `r${state.round}`;
       const criteria = reviewer === "independent" ? collect(given.criteria, criteriaOf(task, id), dir, prefix, files) : null;
       const open = (criteria ?? []).filter((criterion) => criterion.verdict !== "satisfied");
       outcome = given.findings === 0 && open.length === 0 ? "passed" : "failed";
@@ -245,6 +264,11 @@ function collect(judged, expected, dir, prefix, files) {
     if (evidence === undefined) return { id, verdict: judgedAs };
     const source = resolve(dir, evidence);
     if (!existsSync(source) || !statSync(source).isFile()) throw new Refusal(`the evidence of ${id} is not a file: ${evidence}`);
+    // The proofs go to the state branch, which is pushed: only what the reviewer put beside its verdict is taken.
+    const within = relative(realpathSync(dir), realpathSync(source));
+    if (isAbsolute(evidence) || within === ".." || within.startsWith(`..${sep}`) || isAbsolute(within)) {
+      throw new Refusal(`the evidence of ${id} is not under the folder of the verdict file: ${evidence}`);
+    }
     if (statSync(source).size > MAX_EVIDENCE_BYTES) throw new Refusal(`the evidence of ${id} is larger than ${MAX_EVIDENCE_BYTES / (1024 * 1024)} MB: ${evidence}`);
     const extension = /^\.[A-Za-z0-9]+$/.test(extname(source)) ? extname(source).toLowerCase() : "";
     const stored = `evidence/${prefix}-${id}${extension}`;

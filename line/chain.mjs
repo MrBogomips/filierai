@@ -91,9 +91,13 @@ function runningStep(line, state, id, step) {
   const rest = { phase, ...(STATION_OF[phase] ? { station: STATION_OF[phase] } : {}) };
   if (phase === "review") {
     const waiting = stillToAnswer(line, state);
-    const tools = waiting.includes("checks") || (waiting.includes("domain") && waiting.length === 1);
+    // The tool answers first: its checks also say which domain reviewers the diff asks for. Where the treatment
+    // has no checks reviewer, only the tool's run tells whether the domain reviewers are its own to answer for.
+    const hasChecks = treatmentOf(line, state).reviewers.includes("checks");
+    const tools = waiting.includes("checks") || (!hasChecks && waiting.includes("domain"));
     const command = tools ? `checks ${id}` : `verdict ${id} <verdict file>`;
-    return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}`, { ...rest, reviewers: waiting, command });
+    const then = tools && !waiting.includes("checks") ? "; when checks has named the domain reviewers, verdict takes their file" : "";
+    return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}${then}`, { ...rest, reviewers: waiting, command });
   }
   if (ENDED_BY[phase]) return step("supervisor", `the ${phase} goes on`, { ...rest, command: `${ENDED_BY[phase]} ${id}` });
   if (needsApproval(line, state, phase) && !state.phaseApproved) {

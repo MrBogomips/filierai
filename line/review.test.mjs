@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { end, next, start } from "./chain.mjs";
+import { end, next, restart, start } from "./chain.mjs";
 import { checks, parseVerdict, verdict } from "./review.mjs";
 import { standIn } from "./platform.mjs";
 import { checkState } from "./tasks.mjs";
@@ -21,7 +21,7 @@ function reviewing(t, options) {
   commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
   assert.equal(end(made.line, made.id, "implementation").ended, true);
   start(made.line, made.id, "review");
-  const dir = mkdtempSync(join(tmpdir(), "filierai-verdict-"));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "filierai-verdict-")));
   t.after(() => import("node:fs").then(({ rmSync }) => rmSync(dir, { recursive: true, force: true })));
   return { ...made, dir };
 }
@@ -82,6 +82,22 @@ describe("the tool's part of a review", () => {
     assert.deepEqual(types(last), ["review-verdict", "phase-ended"]);
   });
 
+  it("does not answer for the domain reviewers when the checks did not run", (t) => {
+    const { line, id } = reviewing(t, { files: change(LOW_REVIEWERS, "reviewers: [independent, domain]") });
+    const result = checks(line, id, { run: () => ({ problems: ["the checks of the project did not run: no map"], reviewers: null }) });
+    assert.deepEqual([types(result), next(line, id).command], [[], `checks ${id}`]);
+  });
+
+  it("fails the verdict when no implementation passed its gate before the review", (t) => {
+    const { line, id, worktree } = implementing(t, { files: change("max_holds: 3", "max_holds: 1") });
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    end(line, id, "implementation");
+    end(line, id, "implementation");
+    restart(line, owner, id, "review", { ...AS_OWNER, reason: "look at it anyway" });
+    const result = checks(line, id, { run: () => assert.fail("the checks ran") });
+    assert.match(result.events[0].reason, /no implementation has passed its gate/);
+  });
+
   it("is refused outside the review", (t) => {
     const { line, id } = implementing(t);
     assert.throws(() => checks(line, id), refuses(/is not in review/));
@@ -105,6 +121,38 @@ describe("a reviewer's verdict", () => {
     assert.match(readFileSync(join(folder, "reviews/r1-independent.md"), "utf8"), /# Review/);
     assert.equal(next(line, id).command, `start ${id} merge`);
     assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("is not taken when the worktree is no longer the commit that was implemented", (t) => {
+    const { line, id, dir, worktree } = reviewing(t);
+    checks(line, id);
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    assert.throws(() => verdict(line, owner, id, independent(dir, id), { dir }), refuses(/judges another commit[\s\S]*work that is not committed: left.txt/));
+    commit(worktree, { "left.txt": "x\n" });
+    assert.throws(() => verdict(line, owner, id, independent(dir, id), { dir }), refuses(/the branch moved after the implementation ended/));
+  });
+
+  it("takes a proof only from under the folder of the verdict file", (t) => {
+    const { line, id, dir, root } = reviewing(t);
+    writeFileSync(join(root, "secret.txt"), "not a proof\n");
+    const file = independent(dir, id);
+    for (const path of [join(root, "secret.txt"), "../" + root.split("/").at(-1) + "/secret.txt"]) {
+      assert.throws(() => verdict(line, owner, id, file.replace("ac-1.txt", path), { dir }), refuses(/is not (under the folder of the verdict file|a file)/));
+    }
+    symlinkSync(join(root, "secret.txt"), join(dir, "linked.txt"));
+    assert.throws(() => verdict(line, owner, id, file.replace("ac-1.txt", "linked.txt"), { dir }), refuses(/is not under the folder of the verdict file/));
+  });
+
+  it("keeps the files of a review that a person restarts in the same round", (t) => {
+    const { line, id, dir, checkout } = reviewing(t, { files: change("max_reworks: 2", "max_reworks: 0") });
+    checks(line, id);
+    verdict(line, owner, id, independent(dir, id, { findings: 1 }), { dir });
+    restart(line, owner, id, "review", { ...AS_OWNER, reason: "the finding was a mistake" });
+    checks(line, id);
+    verdict(line, owner, id, independent(dir, id), { dir });
+    const folder = join(checkout, ".filierai/line/filierai/work/t-0001-cancel-an-order-twice");
+    assert.match(readFileSync(join(folder, "reviews/r1-independent.md"), "utf8"), /"findings":1/);
+    assert.ok(existsSync(join(folder, "reviews/r1.2-independent.md")) && existsSync(join(folder, "evidence/r1.2-ac-1.txt")));
   });
 
   it("fails on a criterion that is not satisfied or could not be verified, and on findings", (t) => {
