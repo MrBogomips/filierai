@@ -204,7 +204,7 @@ function readConfiguration(checkout, remote, branch) {
 
 /** Creates the state branch with no parent and nothing but an empty folder of tasks. */
 function createStateBranch(checkout, stateBranch) {
-  const blob = git(checkout, ["hash-object", "-w", "--stdin"], { input: "" });
+  const blob = git(checkout, ["hash-object", "-w", "-t", "blob", "/dev/null"]);
   let tree = git(checkout, ["mktree"], { input: `100644 blob ${blob}\t.gitkeep\n` });
   for (const folder of WORK_FOLDER.split("/").reverse()) {
     tree = git(checkout, ["mktree"], { input: `040000 tree ${tree}\t${folder}\n` });

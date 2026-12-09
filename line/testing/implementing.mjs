@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { end, start, store } from "../chain.mjs";
+import { confirm, declare, enter, propose } from "../intake.mjs";
+import { standIn } from "../platform.mjs";
+import { initLine, openLine } from "../state.mjs";
+import { docExample } from "./doc-examples.mjs";
+import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles } from "./repos.mjs";
+
+// A task taken to its implementation, for the tests of what happens there.
+
+export const owner = standIn(OWNER.account);
+export const AS_OWNER = { role: OWNER.role };
+const TASK = { title: "Cancel an order twice", source: "github#128", category: "orders", role: OWNER.role };
+export const change = (from, to) => (files) => {
+  assert.ok(files["filierai/line.md"].includes(from), from);
+  return { ...files, "filierai/line.md": files["filierai/line.md"].replace(from, to) };
+};
+// The project's check runs this script for a change under src/: it is green until the change breaks it.
+const CHECK = { "check.sh": "#!/bin/sh\ntest ! -f src/broken\n" };
+
+/** A task in implementation, with its worktree. */
+export function implementing(t, { files = (given) => given, threshold = "low", declares = {} } = {}) {
+  const { checkout } = makeProject(t, { remote: false, files: files({ ...projectFiles(), ...CHECK }) });
+  chmodSync(join(checkout, "check.sh"), 0o755);
+  gitIn(checkout, "add", "check.sh");
+  gitIn(checkout, "commit", "--quiet", "-m", "the check runs");
+  initLine(checkout, INTEGRATION);
+  const line = openLine(checkout);
+  const { id } = enter(line, owner, TASK);
+  const fields = { decisions: [], canonical: [], paths: ["src/Billing/**"], size: 10, ...declares };
+  declare(line, id, `---\ntask: ${id}\ndeclares: ${JSON.stringify(fields)}\n---\n`);
+  const proposed = propose(line, id, threshold, threshold === "low" ? {} : { reason: "for the test" });
+  if (!proposed.confirmed) confirm(line, owner, id, AS_OWNER);
+  start(line, id, "specification");
+  store(line, id, "spec", docExample("4. Specification criteria").replace("t-0042", id));
+  end(line, id, "specification");
+  const started = start(line, id, "implementation");
+  return { line, id, checkout, worktree: started.workspace.path, started };
+}
+
+/** Writes files in the task's worktree and commits them. */
+export function commit(worktree, files) {
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(worktree, name)), { recursive: true });
+    writeFileSync(join(worktree, name), content);
+  }
+  gitIn(worktree, "add", "--all");
+  gitIn(worktree, "commit", "--quiet", "-m", "work");
+}

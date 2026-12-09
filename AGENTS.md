@@ -24,6 +24,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 | `bin/` | The plugin's executables. `filierai` is the plugin's command-line tool, with a `line` and a `project` group; Claude Code puts the folder on the command path |
 | `line/` | The modules of the line's tool, in Node, each with a `node --test` suite. Its one dependency is pinned in `package.json` |
 | `project/` | The modules of the tool's `project` group, which read a project's `filierai/` folder, in Node, each with a `node --test` suite. It matches paths with the line's `line/globs.mjs`, so both read a checks map the same way |
+| `hooks/` | The plugin's hooks, in `hooks.json`: one entry per hook, each described in `docs/design/line-single-task.md` |
 | `skills/` | The plugin's skills: `setup`, `close`, `friction`. The formats of the `filierai/` folder are designed in `docs/design/project-folder.md`; `skills/setup/references/formats.md` is the setup skill's copy |
 | `scripts/` | Repository checks, in Node with no dependencies, each with a `node --test` suite |
 | `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |

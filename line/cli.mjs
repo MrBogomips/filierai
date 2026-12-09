@@ -2,6 +2,7 @@
 // result or its refusal into output and an exit status. The commands themselves live in their own modules.
 
 import { readFileSync } from "node:fs";
+import { hook } from "./commands-hooks.mjs";
 import { abandon, answer, end, gate, next, request, restart, start, store } from "./commands-chain.mjs";
 import { confirm, declare, enter, propose } from "./commands-intake.mjs";
 import { check, init, rebuild } from "./commands.mjs";
@@ -27,6 +28,7 @@ export const COMMANDS = Object.freeze({
   end,
   enter,
   gate,
+  hook,
   init,
   next,
   propose,
@@ -72,8 +74,9 @@ export async function run(argv, io, commands = COMMANDS) {
 
   try {
     const cwd = io.cwd ?? process.cwd();
-    const result = await commands[name].run({ args, json, cwd, platform: io.platform ?? github(cwd) });
-    io.stdout(json ? `${JSON.stringify(result.data)}\n` : `${result.text}\n`);
+    const result = await commands[name].run({ args, json, cwd, platform: io.platform ?? github(cwd), stdin: io.stdin });
+    if (json) io.stdout(`${JSON.stringify(result.data)}\n`);
+    else if (result.text !== "") io.stdout(`${result.text}\n`);
     // A command that did its work and found that the task does not go on, such as a gate that holds.
     return result.failed ? EXIT.failed : EXIT.ok;
   } catch (error) {
