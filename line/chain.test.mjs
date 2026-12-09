@@ -288,7 +288,7 @@ describe("a person's approval", () => {
     assert.throws(() => answer(line, owner, id, "phase", AS_OWNER), refuses(/--approve or --reject/));
     assert.throws(() => answer(line, standIn("someone-else"), id, "phase", { ...AS_OWNER, approve: true }), refuses(/does not hold the role/));
     assert.throws(() => answer(line, owner, id, "phase", { ...AS_OWNER, approve: true }), refuses(/no request about its phase/));
-    assert.throws(() => answer(line, owner, id, "weather", { ...AS_OWNER, approve: true }), refuses(/phase, raise or declarations/));
+    assert.throws(() => answer(line, owner, id, "weather", { ...AS_OWNER, approve: true }), refuses(/phase, raise, declarations or pull-request/));
     assert.throws(() => request(line, id, "pull-request"), refuses(/not something the supervisor asks about/));
   });
 });

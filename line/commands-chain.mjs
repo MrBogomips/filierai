@@ -39,15 +39,16 @@ export const start = {
 
 export const end = {
   summary: "Ends a task's running phase; an implementation through its gate: end <task> <phase> [--spec-change --reason <text>]",
-  async run({ args, cwd }) {
+  async run({ args, cwd, platform }) {
     const { values, positionals } = read(args, { "spec-change": FLAG, reason: TEXT });
     const [task, phase] = positionals;
-    const result = chain.end(openLine(cwd), task, phase, { specChange: values["spec-change"] === true, reason: values.reason });
+    const result = chain.end(openLine(cwd), task, phase, { specChange: values["spec-change"] === true, reason: values.reason, platform });
     const ended = result.events.findLast((event) => event.type === "phase-ended");
     const lines = [
       ...(result.gate ? [gateLine(task, result.gate)] : []),
       ...(result.waits ? [`the diff of ${task} is beyond the task: a person answers with answer ${task} ${result.waits}`] : []),
       ...(ended ? [`${phase} of ${task} ended ${ended.outcome}`] : []),
+      ...(result.pullRequest ? [`pull request: ${result.pullRequest.url}`] : []),
       ...(result.header.status === "escalated" ? [`${task} is escalated: a person restarts it or abandons it`] : []),
       recorded(result),
     ];
@@ -92,14 +93,14 @@ export const request = {
 };
 
 export const answer = {
-  summary: "Records a person's answer: answer <task> phase|raise|declarations --approve|--reject --role <role> [--reason <text>]",
+  summary: "Records a person's answer: answer <task> phase|raise|declarations|pull-request --approve|--reject --role <role> [--reason <text>]",
   async run({ args, cwd, platform }) {
     const { values, positionals } = read(args, { ...PERSON, approve: FLAG, reject: FLAG });
     const [task, subject] = positionals;
     if (values.approve && values.reject) throw new Refusal("an answer is --approve or --reject, not both");
     const approve = values.approve ? true : values.reject ? false : undefined;
     const result = chain.answer(openLine(cwd), platform, task, subject, { approve, role: values.role, reason: values.reason });
-    const line = `${{ raise: "the raise", declarations: "what the diff touches beyond the declarations" }[subject] ?? "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
+    const line = `${{ raise: "the raise", declarations: "what the diff touches beyond the declarations", "pull-request": "the pull request" }[subject] ?? "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
     return { text: withNotes([line, recorded(result)], result.notes), data: result };
   },
 };
