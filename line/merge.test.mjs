@@ -1,47 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { answer, end, next, restart, start } from "./chain.mjs";
 import { merge, publish } from "./merge.mjs";
 import { github, readPullRequest, standIn } from "./platform.mjs";
-import { checks, verdict } from "./review.mjs";
 import { checkState, readTask } from "./tasks.mjs";
 import { AS_OWNER, change, commit, implementing } from "./testing/implementing.mjs";
+import { BRANCH, implemented, merging } from "./testing/merging.mjs";
 import { OWNER, gitIn } from "./testing/repos.mjs";
 
 const refuses = (pattern) => (error) => error.name === "Refusal" && pattern.test(error.message);
 const types = (result) => result.events.map((event) => event.type);
-const BRANCH = "task/t-0001-cancel-an-order-twice";
 const LOW_MERGE = "approvals: []\n    merge: pull-request";
-
-/** A task whose implementation ended on one commit, with the platform that got its branch. */
-function implemented(t, options = {}) {
-  const { account = OWNER.account, ...rest } = options;
-  const made = implementing(t, { remote: true, ...rest });
-  const platform = standIn(account, { repo: made.bare });
-  commit(made.worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
-  const ended = end(made.line, made.id, "implementation", { platform });
-  return { ...made, platform, ended };
-}
-
-/** The same task, taken through its review to the start of the merge phase. */
-function merging(t, options) {
-  const made = implemented(t, options);
-  const { line, id, platform } = made;
-  start(line, id, "review");
-  checks(line, id);
-  const dir = mkdtempSync(join(tmpdir(), "filierai-verdict-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const criteria = ["ac-1", "ac-2", "ac-3"].map((criterion) => {
-    writeFileSync(join(dir, `${criterion}.txt`), "proof\n");
-    return { id: criterion, verdict: "satisfied", evidence: `${criterion}.txt` };
-  });
-  verdict(line, platform, id, `---\n${JSON.stringify({ task: id, reviewer: "independent", findings: 0, criteria })}\n---\n`, { dir });
-  start(line, id, "merge");
-  return made;
-}
 
 describe("a task's branch, once its implementation has passed", () => {
   it("is pushed, and gets a draft pull request to the integration branch", (t) => {
@@ -129,9 +100,8 @@ describe("the approval of the pull request", () => {
 
     platform.review(BRANCH, OWNER.account, gitIn(worktree, "rev-parse", "HEAD"));
     const approved = merge(line, platform, id);
-    assert.deepEqual(types(approved), ["approval"]);
+    assert.deepEqual(types(approved).slice(0, 2), ["approval", "merge-queued"]);
     assert.deepEqual([approved.events[0].actor, approved.events[0].outcome], [`person:${OWNER.role}`, "approved"]);
-    assert.equal(readTask(line, id).state.pullRequestApproved, true);
     assert.deepEqual(checkState(line).problems, []);
   });
 
@@ -161,14 +131,14 @@ describe("the approval of the pull request", () => {
     platform.review(BRANCH, OWNER.account);
     assert.deepEqual(types(merge(line, platform, id)), []);
     platform.require(BRANCH);
-    assert.deepEqual(types(merge(line, platform, id)), ["approval"]);
+    assert.equal(types(merge(line, platform, id))[0], "approval");
   });
 
   it("is not asked for where the treatment merges without a person", (t) => {
     const auto = (files) => change(LOW_MERGE, "approvals: []\n    merge: auto")(change("confirm: auto", "confirm: person")(files));
     const { line, id, platform } = merging(t, { files: auto });
     const result = merge(line, platform, id);
-    assert.deepEqual([types(result), result.waits, platform.pullRequest(BRANCH).draft], [[], null, false]);
+    assert.deepEqual([types(result)[0], result.waits, platform.pullRequest(BRANCH).state], ["merge-queued", null, "merged"]);
   });
 
   it("is refused outside the merge phase", (t) => {

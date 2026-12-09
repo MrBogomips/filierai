@@ -92,7 +92,7 @@ filierai/
 | `spec.md`, `plan.md` | The intake station drafts the plan and later stations refine it; the specification station writes the specification. | The tool, which validates what a station hands it. |
 | `status.md`, `events.yml` | The tool. It is deterministic: the supervisor and the other agents call it. | The tool. |
 | `evidence/`, `reviews/` | The reviewer, which hands the tool its verdict file and what it collects. | The tool. |
-| `closure.md` | The tool, when the task closes. | The tool. |
+| `closure.md` | The tool, when the task closes: the commit on the integration branch, the pull request, the counts of rounds, reworks and merge conflicts, and the phases with their outcomes. | The tool. |
 
 Rules of the state branch:
 
@@ -586,7 +586,7 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | `chain-changed` | The chain was set or changed. | – | required | `chain` |
 | `phase-started` | A phase began. | – | required unless `cause` is `chain` | `cause`: `chain`, `rework`, `merge-conflict`, `rejected-approval`, `spec-change` or `person` |
 | `phase-ended` | A phase ended. | `passed`, `failed` or `skipped` | required unless `passed` | – |
-| `gate-checked` | A gate ran. The actor is `tool` or `hook`. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 each time `implementation` starts; `head`, the commit of the task's branch that the `implementation-exit` gate checked |
+| `gate-checked` | A gate ran. The actor is `tool` or `hook`. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 each time `implementation` starts or, for `merge-queue`, each time `merge` starts; `head`, the commit of the task's branch that the `implementation-exit` gate checked |
 | `review-verdict` | One reviewer gave its verdict, in the `review` phase. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`; `tool` also for `domain`, when the checks map selects no domain reviewer for the diff. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
 | `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff |
 | `approval` | The person answered. | `approved` or `rejected` | required when `rejected` | `subject` |

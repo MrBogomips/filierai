@@ -9,13 +9,16 @@ export const merge = {
   async run({ args, cwd, platform }) {
     const [task] = read(args).positionals;
     const result = queue.merge(openLine(cwd), platform, task);
-    const approved = result.events.find((event) => event.type === "approval");
+    const of = (type) => result.events.find((event) => event.type === type);
     const lines = [
       `pull request: ${result.pullRequest.url}`,
-      ...(approved ? [`approved by ${approved.actor}`] : []),
+      ...(of("approval") ? [`approved by ${of("approval").actor}`] : []),
+      ...(of("merge-conflict") ? [`${task} did not merge: ${of("merge-conflict").reason}`] : []),
+      ...(of("escalated") ? [`${task} is escalated: ${of("escalated").reason}`] : []),
+      ...(result.merged ? [`${task} is merged as ${result.merged}, and closed`] : []),
       ...(result.waits ? [`${task} waits for ${result.waits}`] : []),
       recorded(result),
     ];
-    return { text: withNotes(lines, result.notes), data: result };
+    return { text: withNotes(lines, result.notes), data: result, failed: result.failed === true };
   },
 };

@@ -7,6 +7,7 @@
 import { pastReworks, treatmentOf } from "./chain-rules.mjs";
 import { rolesOf } from "./documents.mjs";
 import { GitError, Refusal, git } from "./git.mjs";
+import { land } from "./queue.mjs";
 import { readTask, recordEvents } from "./tasks.mjs";
 import { branchOf, headOf, requireWorkspace, uncommittedIn } from "./workspace.mjs";
 
@@ -49,6 +50,10 @@ export function publish(line, platform, id) {
   const { state, task, header } = readTask(line, id);
   const { head, path } = implemented(line, state, task);
   const branch = branchOf(task);
+  const found = platform.pullRequest(branch);
+  // A pull request merged on the platform at this commit is the task's; one merged at another is an earlier
+  // round's. Nothing is pushed after the merge: the platform may have removed the branch.
+  if (found?.state === "merged" && found.head === head) return found;
   if (line.remote) {
     try {
       // The project's hooks run for this push, in the task's worktree: it is the project's code, not the line's
@@ -59,10 +64,9 @@ export function publish(line, platform, id) {
       throw new Refusal(`the branch ${branch} could not be pushed to ${line.remote}: ${error.message}`);
     }
   }
-  const found = platform.pullRequest(branch);
-  // A pull request merged on the platform at this commit is the task's; one merged at another is an earlier round's.
-  if (found?.state === "merged" && found.head === head) return found;
-  const request = found?.state === "open" ? found : platform.openPullRequest({ branch, base: line.integration, title: header.title, body: describe(id, header) });
+  // The platform shows the push a moment later: the pull request is read again after it.
+  const shown = line.remote ? platform.pullRequest(branch) : found;
+  const request = shown?.state === "open" ? shown : platform.openPullRequest({ branch, base: line.integration, title: header.title, body: describe(id, header) });
   if (request.head !== head) throw new Refusal(`the pull request ${request.url} is at ${request.head.slice(0, 12)}, not at the commit the implementation ended on, ${head.slice(0, 12)}`);
   return request;
 }
@@ -80,12 +84,16 @@ function describe(id, header) {
  * @param {object} line
  * @param {import("./platform.mjs").Platform} platform
  * @param {string} id - The task.
- * @param {{ now?: () => Date }} [options]
+ * Once the pull request is approved, or at once where the treatment asks for no approval, the task goes through
+ * the merge queue and closes: see `land`.
+ *
+ * @param {{ now?: () => Date, check?: (root: string, base: string) => string[] }} [options]
  * @returns {object} What `recordEvents` returns, with `pullRequest` and `waits`: what the task waits for, in
- *   words, or null when this step asked for nothing more.
+ *   words, or null; `failed` when the task did not merge; `merged`, the commit on the integration branch.
  */
-export function merge(line, platform, id, options) {
-  const { state: before } = readTask(line, id);
+export function merge(line, platform, id, { check, ...options } = {}) {
+  const { state: before, task } = readTask(line, id);
+  if (task.archived) throw new Refusal(`the task ${id} has left the line`);
   if (before.phase !== PHASE) throw new Refusal(`${id} is not in ${PHASE}: start ${id} ${PHASE} comes first`);
   const request = publish(line, platform, id);
   const mode = treatmentOf(line, before).merge;
@@ -113,7 +121,9 @@ export function merge(line, platform, id, options) {
     },
     options,
   );
-  return { ...result, pullRequest: request, waits };
+  if (waits !== null || result.events.some((event) => event.type === "approval-requested")) return { ...result, pullRequest: request, waits };
+  const landed = land(line, platform, id, request, { ...options, ...(check ? { check } : {}) });
+  return { ...landed, events: [...result.events, ...landed.events], notes: [...result.notes, ...landed.notes], pullRequest: request };
 }
 
 const waitingFor = (mode, id, request) =>
@@ -147,7 +157,7 @@ export function pullRequestAnswer(line, platform, state, id, { actor, approve, r
   const { task } = readTask(line, id);
   const request = platform.pullRequest(branchOf(task));
   const { head } = implemented(line, state, task);
-  if (request?.state !== "open" || request.head !== head) {
+  if (!["open", "merged"].includes(request?.state) || request.head !== head) {
     throw new Refusal(`the pull request of ${id} is not open at ${head.slice(0, 12)}, the commit the implementation ended on: run merge ${id}`);
   }
   return [approval];
