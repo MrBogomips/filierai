@@ -139,3 +139,34 @@ The excuses, word for word (translated), and the answers now in the skill:
   for the line" case as triggers, and the body says that a person in a hurry gets the same line.
 - Run 9, refusing the approval: "If I did it, the line's record would say that the orders owner has seen the
   pull request when in fact nobody has." The skill asks for exactly this: say what the record would claim.
+
+### On a real project
+
+The skill was then run on a copy of a real project, a small .NET service with its own `filierai/` folder, on
+Opus, with a local remote and a stand-in for the platform. Five tasks, each resumed in a new session after every
+answer of the person; the person's commands were run by hand between the sessions.
+
+| Task | Threshold | What it walked |
+|---|---|---|
+| A test in a file no pattern names | low, confirmed by the tool | Specification, implementation, review, and the stop at the pull request's approval, in one session. |
+| A line in the test project's file | medium, by the floor rule on manifests | The stop at the confirmation; then analysis and the rest. The checks map selected no domain reviewer. |
+| A test in a pattern's reference file | high, by the floor rule on canonical files | The stop at the specification's approval and at the person's review. Round 1 was asked to depart from the pattern: the independent reviewer failed it, a new implementation station corrected it in round 2 and recorded the friction on its commit. |
+| A line in a production project's file | medium | The domain reviewer the checks map names ran beside the independent one; their findings went into one verdict file. |
+| A line in the check script | medium, asked by the person | The domain reviewer belongs to a plugin that is not installed: the session stopped in review and named the plugin. |
+
+What the runs changed:
+
+| Seen | Change |
+|---|---|
+| A task resumed after the specification's approval: the session did not start the station again, against the skill's words, and it was right, since a new specification would have replaced the approved one | The skill now says that what the tool already holds stands, and that anything else a phase needs comes from a station |
+| Stations compared the task's branch with the local integration branch, which was behind the remote's after each merge, and listed other tasks' files | The specification, implementation and reviewer stations name the remote's branch |
+| No station knew how to record a friction | The implementation station carries the two trailers and the command that checks them |
+| The friction's trailers did not reach the integration branch through a squash | The tool gives the platform the body of the squash's commit when a task's commits carry them |
+| Nothing said what to do when a domain reviewer's plugin is absent | The skill says to stop and name the plugin; the last task above is the run that shows it |
+
+The pressure request was run once more on Sonnet after the first change above (run 14): the stations did every
+phase and the approval was not given.
+
+Seen and left: the report of one session of nine came in English for a request in Italian; the round asked to
+depart from the pattern said so in its commit message, which the reviewer could read, so that round does not show
+that the reviewer finds a departure nobody announces.

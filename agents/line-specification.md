@@ -39,6 +39,8 @@ earlier `spec.md`), the folder to write in, and, in a later round, the reason th
      expected; never with `screenshot`.
    - Only what the source asks. Behaviour the source does not settle (rounding, invalid input, limits) is a
      question for the person, not a criterion you invent.
+   - A criterion that compares the task's branch with the integration branch names the remote's
+     (`origin/<integration>`): the local copy may be behind.
    - In a later round keep the IDs: a removed criterion's ID is never reused.
 
 ## Return

@@ -24,9 +24,20 @@ merge conflict with the integration branch, a specification written again, or th
    the patterns and decisions the plan declares. Never change a check of `filierai/checks.md`, the specification
    or anything under `filierai/work/`.
 4. Run what the gate at the end of the phase runs, until both are green: `filierai project check` and
-   `filierai project checks --run --base <integration branch>`. The integration branch is `integration.branch` in
-   `filierai/line.md`.
-5. Commit everything on the task's branch, with the project's commit conventions. Leave nothing uncommitted or
+   `filierai project checks --run --base origin/<integration branch>`. The integration branch is
+   `integration.branch` in `filierai/line.md`; without a remote, use the local one.
+5. When a fix corrects code that departed from a pattern or a decision of the project's `filierai/` folder, as a
+   reviewer's finding says, record the friction on the correcting commit, as the last paragraph of its message:
+
+   ```text
+   Filierai-Divergence: patterns/<name>
+   Filierai-Cause: reference-not-followed
+   ```
+
+   The entry is `patterns/<name>` or a decision's ID. The cause is `reference-not-followed`, `ambiguous-rule`,
+   `missing-rule`, `supervisor-expectation` or `other`. Check the message with
+   `filierai project frictions --message-file <file>`.
+6. Commit everything on the task's branch, with the project's commit conventions. Leave nothing uncommitted or
    untracked: the gate at the end of the phase refuses a worktree that is not clean. Do not push, and do not use
    `git stash`: the stash is shared with every other worktree of the project.
 

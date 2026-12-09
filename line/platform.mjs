@@ -23,8 +23,9 @@ import { Refusal, tryGit } from "./git.mjs";
  * @property {(request: { branch: string, base: string, title: string, body: string }) => PullRequest}
  *   openPullRequest - Opens a draft pull request.
  * @property {(number: number) => void} markReady - Takes a pull request out of draft.
- * @property {(number: number, how: { method: "squash" | "merge" | "rebase", head: string }) => void}
- *   mergePullRequest - Merges a pull request, only if it is at `head`. The task's branch is left alone.
+ * @property {(number: number, how: { method: "squash" | "merge" | "rebase", head: string, body?: string }) => void}
+ *   mergePullRequest - Merges a pull request, only if it is at `head`. The task's branch is left alone. `body`,
+ *   when given, is the body of the merge's commit; without it the platform writes its own.
  */
 
 const GH_TIMEOUT_MS = 60_000;
@@ -107,8 +108,8 @@ export function github(cwd, run = client) {
     markReady(number) {
       ask(`mark the pull request ${number} ready`, ["pr", "ready", String(number)]);
     },
-    mergePullRequest(number, { method, head }) {
-      ask(`merge the pull request ${number}`, ["pr", "merge", String(number), `--${method}`, "--match-head-commit", head]);
+    mergePullRequest(number, { method, head, body }) {
+      ask(`merge the pull request ${number}`, ["pr", "merge", String(number), `--${method}`, "--match-head-commit", head, ...(body ? ["--body", body] : [])]);
     },
   };
   return platform;
@@ -136,11 +137,11 @@ export function standIn(account, { repo } = {}) {
   };
   // What the platform does at a merge, on the repository it was given: one commit on the base branch, with the
   // task's branch as a second parent only for the `merge` method.
-  const landOn = (kept, head, method) => {
+  const landOn = (kept, head, method, body) => {
     const base = plumbing(["rev-parse", "--verify", `refs/heads/${kept.base}^{commit}`]);
     const tree = plumbing(["merge-tree", "--write-tree", base, head]).split("\n")[0];
     const parents = method === "merge" ? ["-p", base, "-p", head] : ["-p", base];
-    const commit = plumbing(["commit-tree", tree, ...parents, "-m", `${kept.title} (#${kept.number})`]);
+    const commit = plumbing(["commit-tree", tree, ...parents, "-m", `${kept.title} (#${kept.number})`, ...(body ? ["-m", body] : [])]);
     plumbing(["update-ref", `refs/heads/${kept.base}`, commit, base]);
     Object.assign(kept, { state: "merged", head, mergeCommit: commit });
   };
@@ -170,12 +171,12 @@ export function standIn(account, { repo } = {}) {
     markReady(number) {
       byNumber(number).draft = false;
     },
-    mergePullRequest(number, { method, head }) {
+    mergePullRequest(number, { method, head, body }) {
       const kept = byNumber(number);
       const branch = [...requests.keys()].find((name) => requests.get(name) === kept);
       if (kept.state !== "open" || kept.draft) throw new Refusal(`the stand-in platform does not merge the pull request ${number}: it is ${kept.draft ? "a draft" : kept.state}`);
       if (headOf(branch) !== head) throw new Refusal(`the stand-in platform does not merge the pull request ${number}: its head is not ${head}`);
-      landOn(kept, head, method);
+      landOn(kept, head, method, body);
     },
     review(branch, login, commit = headOf(branch)) {
       requests.get(branch).approvals.push({ login, commit });

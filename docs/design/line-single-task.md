@@ -119,7 +119,11 @@ Rules that hold for every command:
   person has confirmed once.
 - **Arguments.** Everything after a lone `--` is an argument, whatever it looks like: a file whose name starts
   with a hyphen is passed that way.
-- **Help.** `--help` after a command's name prints the command's arguments and runs nothing.
+- **Frictions in a squash.** A squash keeps one commit message. When the commits of a task carry friction trailers
+(`Filierai-Divergence`, `Filierai-Cause`), `merge` gives the platform the body of the squash's commit: those
+trailers, oldest first. Without frictions the platform writes the message its own way.
+
+**Help.** `--help` after a command's name prints the command's arguments and runs nothing.
 - **Output.** Every command prints a result for a person by default, and the same result as JSON with `--json`,
   which is what the supervisor and the hooks read.
 
