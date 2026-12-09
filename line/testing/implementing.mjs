@@ -22,7 +22,7 @@ const CHECK = { "check.sh": "#!/bin/sh\ntest ! -f src/broken\n" };
 
 /** A task in implementation, with its worktree. */
 export function implementing(t, { files = (given) => given, threshold = "low", declares = {} } = {}) {
-  const { checkout } = makeProject(t, { remote: false, files: files({ ...projectFiles(), ...CHECK }) });
+  const { checkout, root } = makeProject(t, { remote: false, files: files({ ...projectFiles(), ...CHECK }) });
   chmodSync(join(checkout, "check.sh"), 0o755);
   gitIn(checkout, "add", "check.sh");
   gitIn(checkout, "commit", "--quiet", "-m", "the check runs");
@@ -37,7 +37,7 @@ export function implementing(t, { files = (given) => given, threshold = "low", d
   store(line, id, "spec", docExample("4. Specification criteria").replace("t-0042", id));
   end(line, id, "specification");
   const started = start(line, id, "implementation");
-  return { line, id, checkout, worktree: started.workspace.path, started };
+  return { line, id, checkout, root, worktree: started.workspace.path, started };
 }
 
 /** Writes files in the task's worktree and commits them. */

@@ -28,17 +28,8 @@ const listed = (names) => (names.length > LISTED ? `${names.slice(0, LISTED).joi
  * @returns {string[]} What is not green; empty when all is.
  */
 export function projectCheck(root, base) {
-  const env = { ...process.env };
-  for (const name of INHERITED) delete env[name];
   const deadline = Date.now() + CHECK_TIMEOUT_MS;
-  const run = (...args) =>
-    spawnSync(process.execPath, [TOOL, "project", ...args, "--root", root], {
-      cwd: root,
-      env,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: Math.max(1, deadline - Date.now()),
-    });
+  const run = (...args) => runProject(root, args, deadline);
   const problems = [];
   for (const [what, args] of [
     ["the filierai/ folder is not valid", ["check"]],
@@ -53,6 +44,26 @@ export function projectCheck(root, base) {
     problems.push(`${what}:\n${output.length > SHOWN ? `${output.slice(0, SHOWN)}\n…` : output}${timedOut}${map}`);
   }
   return problems;
+}
+
+/**
+ * Runs a command of the tool's `project` group in a worktree.
+ *
+ * @param {string} root - The worktree.
+ * @param {string[]} args - The command and its options.
+ * @param {number} [deadline] - When the command is given up, as a time in milliseconds.
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
+export function runProject(root, args, deadline = Date.now() + CHECK_TIMEOUT_MS) {
+  const env = { ...process.env };
+  for (const name of INHERITED) delete env[name];
+  return spawnSync(process.execPath, [TOOL, "project", ...args, "--root", root], {
+    cwd: root,
+    env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: Math.max(1, deadline - Date.now()),
+  });
 }
 
 /**
