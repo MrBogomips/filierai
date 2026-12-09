@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { hook } from "./commands-hooks.mjs";
 import { abandon, answer, end, gate, next, request, restart, start, store } from "./commands-chain.mjs";
 import { confirm, declare, enter, propose } from "./commands-intake.mjs";
+import { board, show } from "./commands-board.mjs";
 import { merge } from "./commands-merge.mjs";
 import { checks, verdict } from "./commands-review.mjs";
 import { check, init, rebuild } from "./commands.mjs";
@@ -24,6 +25,7 @@ const USAGE = `usage: filierai ${GROUP} <command> [--json] [arguments] [-- argum
 export const COMMANDS = Object.freeze({
   abandon,
   answer,
+  board,
   check,
   checks,
   confirm,
@@ -39,6 +41,7 @@ export const COMMANDS = Object.freeze({
   rebuild,
   request,
   restart,
+  show,
   start,
   store,
   verdict,

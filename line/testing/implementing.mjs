@@ -44,7 +44,7 @@ export function addTask(line, task, declares = {}, threshold = "low") {
   store(line, id, "spec", docExample("4. Specification criteria").replace("t-0042", id));
   end(line, id, "specification");
   const started = start(line, id, "implementation");
-  return { id, worktree: started.workspace.path, started };
+  return { id, worktree: started.workspace?.path, started };
 }
 
 /** Writes files in the task's worktree and commits them. */
