@@ -7,7 +7,7 @@ import { exitGate } from "./gates.mjs";
 import { confirm, declare, enter, propose } from "./intake.mjs";
 import { standIn } from "./platform.mjs";
 import { initLine, openLine } from "./state.mjs";
-import { checkState } from "./tasks.mjs";
+import { checkState, recordEvents } from "./tasks.mjs";
 import { docExample } from "./testing/doc-examples.mjs";
 import { INTEGRATION, OWNER, gitIn, makeProject, projectFiles } from "./testing/repos.mjs";
 
@@ -76,6 +76,16 @@ describe("the task's workspace", () => {
     assert.throws(() => start(line, id), refuses(/is in implementation/));
   });
 
+  it("refuses, and does not crash, when git cannot create it; start creates it once the cause is gone", (t) => {
+    const { line, id, worktree, checkout } = implementing(t);
+    gitIn(checkout, "worktree", "remove", "--force", worktree);
+    gitIn(checkout, "branch", "-D", "task/t-0001-cancel-an-order-twice");
+    gitIn(checkout, "branch", "task");
+    assert.throws(() => start(line, id), refuses(/cannot be created[\s\S]*then run filierai line start t-0001/));
+    gitIn(checkout, "branch", "-D", "task");
+    assert.equal(start(line, id).workspace.created, true);
+  });
+
   it("serves the tool when it is called from inside it", (t) => {
     const { id, worktree } = implementing(t);
     assert.equal(next(openLine(worktree), id).phase, "implementation");
@@ -136,6 +146,35 @@ describe("the gate at the end of implementation", () => {
     assert.equal(end(line, id, "implementation").gate.attempt, 1);
   });
 
+  it("records nothing when the branch moves, or a file is left, while the checks run", (t) => {
+    const { line, id, worktree } = implementing(t);
+    const moves = () => {
+      commit(worktree, { "src/broken": "x\n" });
+      return [];
+    };
+    assert.throws(() => end(line, id, "implementation", { check: moves }), refuses(/the worktree of t-0001 changed while its gate ran/));
+    const leaves = () => {
+      writeFileSync(join(worktree, "build.log"), "x\n");
+      return [];
+    };
+    assert.throws(() => end(line, id, "implementation", { check: leaves }), refuses(/changed while its gate ran/));
+    assert.equal(next(line, id).status, "active");
+    assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("does not let the phase end on a hook's pass", (t) => {
+    const { line, id } = implementing(t);
+    assert.equal(exitGate(line, id, { actor: "hook" }).gate.outcome, "passed");
+    const passed = { type: "phase-ended", actor: "supervisor", phase: "implementation", round: 1, outcome: "passed" };
+    assert.throws(() => recordEvents(line, id, [passed]), refuses(/without a passed implementation-exit gate of the tool/));
+  });
+
+  it("runs from inside the task's worktree", (t) => {
+    const { id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n" });
+    assert.equal(end(openLine(worktree), id, "implementation").ended, true);
+  });
+
   it("is refused for a task that is not in implementation", (t) => {
     const { line, id } = implementing(t);
     end(line, id, "implementation");
@@ -159,6 +198,25 @@ describe("a diff beyond the task", () => {
     assert.deepEqual(answered.header.declares.paths, ["src/Billing/**", "Directory.Packages.props"]);
     assert.deepEqual([answered.header.threshold.confirmed, next(line, id).command], ["medium", `start ${id} review`]);
     assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("refuses an approval when the branch moved after its gate, and still takes a rejection", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "docs/intro.md": "# Intro\n\nMore.\n" });
+    end(line, id, "implementation");
+    assert.throws(() => exitGate(line, id), refuses(/waits for a person's answer/));
+    writeFileSync(join(worktree, "left.txt"), "x\n");
+    assert.throws(() => answer(line, owner, id, "declarations", { ...AS_OWNER, approve: true }), refuses(/holds work that is not committed \(left.txt\)/));
+    commit(worktree, { "src/broken": "x\n" });
+    assert.throws(() => answer(line, owner, id, "declarations", { ...AS_OWNER, approve: true }), refuses(/moved after its gate passed/));
+    assert.deepEqual(types(answer(line, owner, id, "declarations", { ...AS_OWNER, approve: false, reason: "it moved" })), ["approval", "phase-ended"]);
+  });
+
+  it("takes a file of the register that is not a decision as a path like any other", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "filierai/decisions/README.md": "# Decisions\n" });
+    const ended = end(line, id, "implementation", { check: () => [] });
+    assert.deepEqual([ended.events[1].data.decisions, ended.events[1].data.paths], [[], ["filierai/decisions/README.md"]]);
   });
 
   it("when the raise is rejected, goes back to implementation as a rework", (t) => {

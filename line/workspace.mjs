@@ -36,7 +36,12 @@ export function ensureWorkspace(line, task) {
   const exists = tryGit(line.checkout, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok;
   // No upstream: a branch that tracked the integration branch would push to it.
   const create = exists ? [path, branch] : ["--no-track", "-b", branch, path, line.integrationRef];
-  git(line.checkout, ["worktree", "add", "--quiet", ...create]);
+  try {
+    git(line.checkout, ["worktree", "add", "--quiet", ...create]);
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    throw new Refusal(`the worktree of ${branch} cannot be created at ${WORKSPACES}/${task.folder}: ${error.message}\nfix what git reports, then run filierai line start ${task.id}`);
+  }
   return { path, branch, created: true };
 }
 
@@ -79,14 +84,35 @@ export function readDiff(line, path) {
     throw new Refusal(`the branch in ${path} shares no history with ${line.integration}`);
   }
   const fields = git(path, ["diff", "--no-renames", "--numstat", "-z", base, "HEAD"]).split("\0").filter(Boolean);
-  const changes = fields.map((field) => field.split("\t"));
+  // A file's name may hold a tab: it is everything after the two counts.
+  const changes = fields.map((field) => {
+    const [added, removed, ...name] = field.split("\t");
+    return [added, removed, name.join("\t")];
+  });
   // A binary file has no line count: it counts as changed, with no lines.
   const lines = (count) => (count === "-" ? 0 : Number(count));
-  const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all"]).split("\0").filter(Boolean);
   return {
     base,
+    head: headOf(path),
     paths: changes.map(([, , file]) => file),
     size: changes.reduce((sum, [added, removed]) => sum + lines(added) + lines(removed), 0),
-    uncommitted: status.map((entry) => entry.slice(3)),
+    uncommitted: uncommittedIn(path),
   };
+}
+
+/** The commit a worktree is at. */
+export const headOf = (path) => git(path, ["rev-parse", "HEAD"]).trim();
+
+/** The files of a worktree with work that is not committed, untracked ones included. */
+export function uncommittedIn(path) {
+  const entries = tryGit(path, ["status", "--porcelain", "-z", "--untracked-files=all"]);
+  if (!entries.ok) throw new Refusal(`git cannot read the state of ${path}: ${entries.stderr}`);
+  const files = [];
+  const fields = entries.stdout.split("\0").filter(Boolean);
+  for (let index = 0; index < fields.length; index += 1) {
+    files.push(fields[index].slice(3));
+    // A rename or a copy is followed by the name the file had, as a field of its own.
+    if (/^[RC]|^.[RC]/.test(fields[index])) index += 1;
+  }
+  return files;
 }

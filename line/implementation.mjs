@@ -7,10 +7,12 @@ import { exitGate, maxHolds } from "./gates.mjs";
 import { Refusal } from "./git.mjs";
 import { isLiteral, matchesAny } from "./globs.mjs";
 import { readRuleSources } from "./sources.mjs";
-import { readTask } from "./tasks.mjs";
+import { findTask, readTask } from "./tasks.mjs";
+import { headOf, requireWorkspace, uncommittedIn } from "./workspace.mjs";
 
 const PHASE = "implementation";
-const DECISIONS = /^filierai\/decisions\/([^/]+)\.md$/;
+// A decision's file is named after its ID; another file of the register is a path like any other.
+const DECISIONS = /^filierai\/decisions\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.md$/;
 
 const rank = (line, threshold) => line.config.thresholds.indexOf(threshold);
 const union = (one, other) => [...new Set([...one, ...other])];
@@ -109,12 +111,13 @@ function afterGate(line, state, gate, diff, sources) {
  * @param {string} [reason] - The person's reason, with a rejection.
  * @returns {object[]} The events after the answer's own.
  */
-export function answerAboutDiff(line, state, approve, reason) {
+export function answerAboutDiff(line, state, id, approve, reason) {
   const at = { phase: PHASE, round: state.round };
   if (!approve) {
     const failed = { type: "phase-ended", actor: "tool", ...at, outcome: "failed", reason: `the diff beyond the task was rejected: ${reason}` };
     return [failed, ...pastReworks(line, state, PHASE)];
   }
+  requireUnmoved(line, state, id);
   const { declares, undeclared: beyond } = state;
   const paths = union(declares.paths, beyond.paths);
   const data = {
@@ -126,6 +129,18 @@ export function answerAboutDiff(line, state, approve, reason) {
   };
   const declared = isBeyond(beyond) ? [{ type: "declared", actor: "tool", ...at, reason: "a person accepted what the diff touches", data }] : [];
   return [...declared, { type: "phase-ended", actor: "tool", ...at, outcome: "passed" }];
+}
+
+/**
+ * An approval ends the phase on the diff the gate passed and the person was asked about: the branch must still be
+ * at that commit, with nothing uncommitted.
+ */
+function requireUnmoved(line, state, id) {
+  const path = requireWorkspace(line, findTask(line.work, id));
+  const back = `bring the branch back to ${state.exitHead?.slice(0, 12)}, or reject the diff: the next implementation ends through its gate again`;
+  if (!state.exitGatePassed || headOf(path) !== state.exitHead) throw new Refusal(`the branch of ${id} moved after its gate passed: ${back}`);
+  const uncommitted = uncommittedIn(path);
+  if (uncommitted.length > 0) throw new Refusal(`the worktree of ${id} holds work that is not committed (${uncommitted.slice(0, 5).join(", ")}): ${back}`);
 }
 
 /** A person's answer to the request about the declarations a diff went beyond. */
@@ -140,5 +155,5 @@ export function declarationsAnswer(line, state, id, { actor, approve, reason }) 
     ...(reason ? { reason } : {}),
     data: { subject: "declarations" },
   };
-  return [approval, ...answerAboutDiff(line, state, approve, reason)];
+  return [approval, ...answerAboutDiff(line, state, id, approve, reason)];
 }

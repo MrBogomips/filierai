@@ -202,12 +202,18 @@ to a session sooner.
 included; no path under `filierai/work/` in the diff; the project's FilierAI check green, which is
 `filierai project check` and `filierai project checks --run` against the integration branch. The diff is the one
 from the point where the task's branch left the integration branch: what moved there since is not the task's.
-The checks run before the tool locks the state, and the event is recorded only if the task has not moved
-meanwhile.
+The checks run before the tool locks the state, and the event is recorded only if neither the task nor its
+worktree has moved meanwhile: the event names the commit that was checked. A project check that does not end in
+thirty minutes holds the gate.
+
+A task that adds, changes or removes a check of the checks map does not pass this gate: a person rules on such
+a change, and this version has no step for that. A person makes the change outside the line.
 
 When the gate passes, `end` matches the floor rules against the diff and compares it with the declarations. A
 diff touches beyond them: a changed file that no declared path covers; a pattern in force whose canonical file
-it changes; a decision whose file in the register it changes.
+it changes; a decision whose file in the register it changes. While the person's answer is pending the gate
+does not run. An approval ends the phase only if the branch is still at the commit the gate passed, with nothing
+uncommitted; otherwise the person rejects, or the branch goes back to that commit.
 
 - As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
   is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.

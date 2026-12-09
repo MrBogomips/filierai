@@ -70,6 +70,7 @@ function initialState() {
     suspended: new Map(), // divergence -> scope
     escalated: false,
     exitGatePassed: false,
+    exitHead: null, // the commit of the task's branch that the tool's gate passed
     exitAttempts: 0, // runs of the implementation-exit gate since the implementation started
     exitHolds: 0, // those that held
     undeclared: null, // the data of the last undeclared-diff since the implementation started
@@ -308,6 +309,7 @@ const APPLY = {
     if (event.data.cause === "merge-conflict") state.conflicts += 1;
     state.escalated = false;
     state.exitGatePassed = false;
+    state.exitHead = null;
     state.exitAttempts = 0;
     state.exitHolds = 0;
     state.undeclared = null;
@@ -337,8 +339,10 @@ const APPLY = {
     }
     // Only the tool's own check counts for what comes after a gate.
     if (event.actor !== "tool") return;
-    if (event.data.gate === "implementation-exit") state.exitGatePassed = passed;
-    else state.mergeGatePassed = passed;
+    if (event.data.gate === "implementation-exit") {
+      state.exitGatePassed = passed;
+      state.exitHead = passed ? (event.data.head ?? null) : null;
+    } else state.mergeGatePassed = passed;
   },
   "undeclared-diff": (state, event) => (state.undeclared = structuredClone(event.data)),
   "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),

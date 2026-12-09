@@ -356,7 +356,7 @@ function raiseAnswer(line, state, id, { actor, approve, reason }) {
     data: { threshold: approve ? raise.to : raise.from },
   };
   // The answer to a raise that a diff asked for ends the implementation that waited for it.
-  const ends = raise.trigger === "undeclared-diff" ? answerAboutDiff(line, state, approve, reason) : [];
+  const ends = raise.trigger === "undeclared-diff" ? answerAboutDiff(line, state, id, approve, reason) : [];
   if (!approve) return [reassessed, ...ends];
 
   // The chain only grows: the phases of the new treatment are added to those the task already has.
