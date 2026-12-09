@@ -205,7 +205,8 @@ Filierai-Cause: reference-not-followed
 `ambiguous-rule`, `missing-rule`, `supervisor-expectation`, `other`.
 
 A commit may carry several frictions, as the squash of a task's commits does: each `Filierai-Divergence` stands next
-to its `Filierai-Cause`, divergence first. A divergence or a cause without its pair makes the whole commit malformed,
+to its `Filierai-Cause`. Write the divergence first; the check pairs adjacent trailers in either order, and ignores
+other trailers between pairs. A divergence or a cause without its pair makes the whole commit malformed,
 and none of its frictions is counted.
 
 ## Where the formats are kept
