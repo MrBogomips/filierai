@@ -11,7 +11,8 @@ const TOOL = fileURLToPath(new URL("../bin/filierai", import.meta.url));
 const EXIT_GATE = "implementation-exit";
 // Enough of a failed check's output to see what failed.
 const SHOWN = 2000;
-// A project's checks may build and test everything; past this they are taken as hanging, and the gate holds.
+// A project's checks may build and test everything; past this, for all of them together, they are taken as
+// hanging, and the gate holds. The hook that runs the gate has a time limit just above it: see hooks/hooks.json.
 const CHECK_TIMEOUT_MS = 30 * 60 * 1000;
 const MAP_CHANGED = /^(ADDED|CHANGED|REMOVED) /m;
 const LISTED = 5;
@@ -29,7 +30,15 @@ const listed = (names) => (names.length > LISTED ? `${names.slice(0, LISTED).joi
 export function projectCheck(root, base) {
   const env = { ...process.env };
   for (const name of INHERITED) delete env[name];
-  const run = (...args) => spawnSync(process.execPath, [TOOL, "project", ...args, "--root", root], { cwd: root, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CHECK_TIMEOUT_MS });
+  const deadline = Date.now() + CHECK_TIMEOUT_MS;
+  const run = (...args) =>
+    spawnSync(process.execPath, [TOOL, "project", ...args, "--root", root], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: Math.max(1, deadline - Date.now()),
+    });
   const problems = [];
   for (const [what, args] of [
     ["the filierai/ folder is not valid", ["check"]],

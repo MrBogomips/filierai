@@ -53,7 +53,9 @@ function environment() {
  * @throws {GitError} When git cannot be started.
  */
 export function tryGit(cwd, args, { input } = {}) {
-  const result = spawnSync("git", [...NO_HOOKS, ...args], { cwd, env: environment(), input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  // Without an input git gets no standard input at all: the session's own, a hook's for one, is never git's to read.
+  const stdio = [input === undefined ? "ignore" : "pipe", "pipe", "pipe"];
+  const result = spawnSync("git", [...NO_HOOKS, ...args], { cwd, env: environment(), input, stdio, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw new GitError(args, { ...result, stderr: "" });
   return { ok: result.status === 0, stdout: result.stdout.replace(/\r?\n$/, ""), stderr: result.stderr };
 }

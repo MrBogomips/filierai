@@ -79,6 +79,7 @@ events.
 | `next <task>` | supervisor | Nothing. Says what the task needs now: a station to start, an answer from a person, or nothing because it is blocked, escalated or done. |
 | `start <task> [<phase>]` | supervisor | `phase-started`, with the phase, the cause and the round the tool derives from the log; a phase that is named must be that one. When `implementation` starts it makes sure the task has its branch and its worktree, and says where; run on a task in `implementation` whose worktree is gone, it puts the worktree back and records nothing. Before it, `unblocked` when a hold has ended. Or `blocked`, when a dependency, a missing decision or the capacity holds the task; a task that is still held by the same thing records nothing. |
 | `store <task> spec <file>` | supervisor, for the specification station | Stores `spec.md` after validating the criteria, as a commit with no event, while the task is in `specification`. The phase does not end without it. |
+| `hook <name>` | the plugin's hooks | For `subagent-stop`: `gate-checked` under the actor `hook`. For `state-guard`: nothing. |
 | `gate <task> implementation-exit [--hook]` | hook, or the supervisor | `gate-checked`, under the actor `tool`, or `hook` with `--hook`. It fails when the gate holds. |
 | `end <task> <phase>` | supervisor | `phase-ended`. For `implementation` it first runs the gate; a hold is recorded and the command fails with the phase still open. When the gate passes it compares the diff with the threshold and the declarations: a diff beyond them is recorded with `undeclared-diff` and `reassessment-proposed`, or `approval-requested` for the declarations, and the phase stays open until the person answers. With `--spec-change`, `implementation` ends `failed` and `specification` is next. After a failure past a limit: `escalated`. |
 | `checks <task>` | supervisor | Runs the checks the map selects for the diff; the `review-verdict` of the `checks` reviewer. |
@@ -204,7 +205,7 @@ included; no path under `filierai/work/` in the diff; the project's FilierAI che
 from the point where the task's branch left the integration branch: what moved there since is not the task's.
 The checks run before the tool locks the state, and the event is recorded only if neither the task nor its
 worktree has moved meanwhile: the event names the commit that was checked. A project check that does not end in
-thirty minutes holds the gate.
+thirty minutes, for all its commands together, holds the gate.
 
 A task that adds, changes or removes a check of the checks map does not pass this gate: a person rules on such
 a change, and this version has no step for that. A person makes the change outside the line.
@@ -215,8 +216,8 @@ it changes; a decision whose file in the register it changes. While the person's
 does not run. An approval ends the phase only if the branch is still at the commit the gate passed, with nothing
 uncommitted; otherwise the person rejects, or the branch goes back to that commit.
 
-- As a hook: a `SubagentStop` command hook, matched on the implementation station, runs `gate` when the subagent
-  is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
+- As a hook: a `SubagentStop` command hook, matched on the implementation station, runs the gate when the
+  subagent is about to stop. If the gate holds, the hook blocks the stop and gives the reason, and the subagent goes on.
   The tool counts the attempts in the log, those of the hook and its own together, from the start of the
   implementation; after `max_holds` holds the hook lets the stop through.
 - As a check: `end` runs the gate again, whatever the hook did. A hold is recorded and `end` fails without
@@ -232,6 +233,22 @@ integration branch as it is now. It has no hook: no session is waiting on it.
 **Guard on the state.** A `PreToolUse` command hook refuses an edit of a file in the state worktree and tells the
 agent to call the tool. It is a courtesy to the agent, not the protection: `check` finds a log that was edited by
 hand, because the header no longer matches it or the sequence is broken.
+
+**The hooks file.** `hooks/hooks.json` holds every hook of the plugin, one entry per hook. Each calls the tool
+through the plugin's own folder, `"${CLAUDE_PLUGIN_ROOT}/bin/filierai" line hook <name>`, and gets the hook's
+input on standard input. JSON takes no comments, so each entry is described here; an entry added to the file is
+added to this table.
+
+| Event | Matcher | Hook | What it is for | Time limit |
+|---|---|---|---|---|
+| `SubagentStop` | `^filierai:line-implementation$`, the implementation station only | `subagent-stop` | Runs the `implementation-exit` gate and keeps the station at work while it holds. | 1900 s: longer than the gate lets the project's checks run |
+| `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit` | `state-guard` | Refuses an edit of a file in the state worktree. | 10 s |
+
+A hook runs in every session of every project that has the plugin. So `hook` never fails and never stops a
+session it does not know about: where there is no line, where no task or more than one is in `implementation`,
+where the task waits for a person, where the state is locked or the input cannot be read, it prints nothing and
+the session goes on. Only a gate that holds, and an edit of the state, get an answer. The same holds when the
+tool's dependency is not installed.
 
 Provisional:
 

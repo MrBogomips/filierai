@@ -26,6 +26,8 @@ import(Object.hasOwn(GROUPS, process.argv[2]) ? GROUPS[process.argv[2]] : GROUPS
     process.exitCode = status;
   })
   .catch((error) => {
+    // A hook runs in every session that has the plugin: it never fails one, whatever is wrong here.
+    if (process.argv[2] === "line" && process.argv[3] === "hook") return;
     if (error?.code === "ERR_MODULE_NOT_FOUND") {
       io.stderr(`filierai: ${error.message}\nIf a dependency is missing, run "npm ci" in the plugin's folder.\n`);
     } else {
