@@ -4,4 +4,6 @@ allowBuilds:
   sharp: false
 minimumReleaseAgeExclude:
   - '@astrojs/starlight@0.43.2'
-  - '@mrbogomips/*'
+  - '@mrbogomips/components@0.7.0'
+  - '@mrbogomips/seo@0.9.4'
+  - '@mrbogomips/theme@0.10.3'

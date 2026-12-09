@@ -44,11 +44,9 @@ function run(line, id, phase) {
 
 /** Records what the gate, the reviewers and the merge queue will record in later versions of the tool. */
 const record = (line, id, ...drafts) => recordEvents(line, id, drafts);
-const gatePassed = (round) => ({ type: "gate-checked", actor: "tool", phase: "implementation", round, outcome: "passed", data: { gate: "implementation-exit", attempt: 1 } });
 
-function implement(line, id, round = 1) {
+function implement(line, id) {
   start(line, id, "implementation");
-  record(line, id, gatePassed(round));
   end(line, id, "implementation");
 }
 
@@ -180,7 +178,6 @@ describe("start", () => {
     assert.match(held.held.reason, /t-0001 is between its implementation and a passed review, and the line runs 1 at a time/);
     assert.deepEqual([held.header.status, held.header.blocked_by], ["blocked", []]);
 
-    record(line, first, gatePassed(1));
     end(line, first, "implementation");
     assert.equal(start(line, second).started, false);
     review(line, first);
@@ -291,7 +288,7 @@ describe("a person's approval", () => {
     assert.throws(() => answer(line, owner, id, "phase", AS_OWNER), refuses(/--approve or --reject/));
     assert.throws(() => answer(line, standIn("someone-else"), id, "phase", { ...AS_OWNER, approve: true }), refuses(/does not hold the role/));
     assert.throws(() => answer(line, owner, id, "phase", { ...AS_OWNER, approve: true }), refuses(/no request about its phase/));
-    assert.throws(() => answer(line, owner, id, "weather", { ...AS_OWNER, approve: true }), refuses(/phase or raise/));
+    assert.throws(() => answer(line, owner, id, "weather", { ...AS_OWNER, approve: true }), refuses(/phase, raise or declarations/));
     assert.throws(() => request(line, id, "pull-request"), refuses(/not something the supervisor asks about/));
   });
 });

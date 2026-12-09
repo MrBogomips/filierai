@@ -3,6 +3,7 @@
 
 import * as chain from "./chain.mjs";
 import { FLAG, TEXT, read, readHandedFile, recorded, withNotes } from "./command-helpers.mjs";
+import { exitGate } from "./gates.mjs";
 import { Refusal } from "./git.mjs";
 import { openLine } from "./state.mjs";
 
@@ -27,18 +28,46 @@ export const start = {
     const line = result.started
       ? `${task} is in ${result.header.phase}, round ${result.header.round}`
       : `${task} is held (${result.held.cause}): ${result.held.reason}`;
-    return { text: withNotes([line, recorded(result)], result.notes), data: result };
+    const lines = [
+      result.workspace?.created && !result.started ? `put back the worktree of ${task}` : line,
+      ...(result.workspace ? [`worktree: ${result.workspace.path} (branch ${result.workspace.branch})`] : []),
+      recorded(result),
+    ];
+    return { text: withNotes(lines, result.notes), data: result };
   },
 };
 
 export const end = {
-  summary: "Ends a task's running phase: end <task> <phase> [--spec-change --reason <text>]",
+  summary: "Ends a task's running phase; an implementation through its gate: end <task> <phase> [--spec-change --reason <text>]",
   async run({ args, cwd }) {
     const { values, positionals } = read(args, { "spec-change": FLAG, reason: TEXT });
     const [task, phase] = positionals;
     const result = chain.end(openLine(cwd), task, phase, { specChange: values["spec-change"] === true, reason: values.reason });
-    const outcome = result.events.at(-1).outcome;
-    return { text: withNotes([`${phase} of ${task} ended ${outcome}`, recorded(result)], result.notes), data: result };
+    const ended = result.events.findLast((event) => event.type === "phase-ended");
+    const lines = [
+      ...(result.gate ? [gateLine(task, result.gate)] : []),
+      ...(result.waits ? [`the diff of ${task} is beyond the task: a person answers with answer ${task} ${result.waits}`] : []),
+      ...(ended ? [`${phase} of ${task} ended ${ended.outcome}`] : []),
+      ...(result.header.status === "escalated" ? [`${task} is escalated: a person restarts it or abandons it`] : []),
+      recorded(result),
+    ];
+    return { text: withNotes(lines, result.notes), data: result, failed: result.gate?.outcome === "held" };
+  },
+};
+
+const gateLine = (task, gate) =>
+  gate.outcome === "passed"
+    ? `the gate of ${task} passed (attempt ${gate.attempt})`
+    : `the gate of ${task} holds (attempt ${gate.attempt}, hold ${gate.holds}):\n${gate.reason}`;
+
+export const gate = {
+  summary: "Runs the gate at the end of a task's implementation: gate <task> implementation-exit [--hook]",
+  async run({ args, cwd }) {
+    const { values, positionals } = read(args, { hook: FLAG });
+    const [task, name] = positionals;
+    if (name !== "implementation-exit") throw new Refusal(`"${name ?? ""}" is not a gate to run by hand: gate <task> implementation-exit`);
+    const result = exitGate(openLine(cwd), task, { actor: values.hook ? "hook" : "tool" });
+    return { text: withNotes([gateLine(task, result.gate), recorded(result)], result.notes), data: result, failed: result.gate.outcome === "held" };
   },
 };
 
@@ -63,14 +92,14 @@ export const request = {
 };
 
 export const answer = {
-  summary: "Records a person's answer: answer <task> phase|raise --approve|--reject --role <role> [--reason <text>]",
+  summary: "Records a person's answer: answer <task> phase|raise|declarations --approve|--reject --role <role> [--reason <text>]",
   async run({ args, cwd, platform }) {
     const { values, positionals } = read(args, { ...PERSON, approve: FLAG, reject: FLAG });
     const [task, subject] = positionals;
     if (values.approve && values.reject) throw new Refusal("an answer is --approve or --reject, not both");
     const approve = values.approve ? true : values.reject ? false : undefined;
     const result = chain.answer(openLine(cwd), platform, task, subject, { approve, role: values.role, reason: values.reason });
-    const line = `${subject === "raise" ? "the raise" : "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
+    const line = `${{ raise: "the raise", declarations: "what the diff touches beyond the declarations" }[subject] ?? "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
     return { text: withNotes([line, recorded(result)], result.notes), data: result };
   },
 };

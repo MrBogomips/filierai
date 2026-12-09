@@ -7,24 +7,21 @@ import { join } from "node:path";
 import { parseSpec } from "./documents.mjs";
 import { Refusal, git, tryGit } from "./git.mjs";
 import { personActing } from "./intake.mjs";
+import { escalation, needsApproval, treatmentOf, where } from "./chain-rules.mjs";
+import { answerAboutDiff, declarationsAnswer, endImplementation } from "./implementation.mjs";
 import { NEW_ROUND_CAUSES, nextInChain } from "./log.mjs";
 import { statusOf } from "./projection.mjs";
 import { readRuleSources } from "./sources.mjs";
-import { listTasks, readTask, readTasksOnLine, recordEvents, storeDocument } from "./tasks.mjs";
+import { findTask, listTasks, readTask, readTasksOnLine, recordEvents, storeDocument } from "./tasks.mjs";
+import { ensureWorkspace, workspaceOf } from "./workspace.mjs";
 import { PHASES } from "./vocabulary.mjs";
 
 const SPEC_FILE = "spec.md";
 const EVENTS_FILE = "events.yml";
 const STATION_OF = { analysis: "analysis", specification: "specification", implementation: "implementation", review: "reviewer" };
-// A person always answers for this phase, whatever the treatment's approvals say.
-const ALWAYS_APPROVED = ["human-review"];
 // Phases that end through a command of their own.
 const ENDED_BY = { review: "verdict", merge: "merge" };
 
-const treatmentOf = (line, state) => line.config.treatments[state.confirmed.threshold];
-/** The fields that say where in the chain an event happened. */
-const where = (state) => (state.chainStarted ? { ...(state.phase ? { phase: state.phase } : {}), round: state.round } : {});
-const needsApproval = (line, state, phase) => ALWAYS_APPROVED.includes(phase) || treatmentOf(line, state).approvals.includes(phase);
 
 /**
  * The phase a task starts next, and why.
@@ -101,8 +98,9 @@ function runningStep(line, state, id, step) {
 
 /** `next`: reads a task and says what it needs. */
 export function next(line, id) {
-  const { state, header } = readTask(line, id);
-  return { id, title: header.title, ...nextStep(line, state, id) };
+  const { state, header, task } = readTask(line, id);
+  const worktree = state.phase === "implementation" ? { worktree: workspaceOf(line, task) } : {};
+  return { id, title: header.title, ...nextStep(line, state, id), ...worktree };
 }
 
 /**
@@ -117,6 +115,8 @@ export function next(line, id) {
  *   and what holds it.
  */
 export function start(line, id, phase, options) {
+  const restored = restoreWorkspace(line, id);
+  if (restored) return restored;
   let held = null;
   let sources = null;
   const result = recordEvents(
@@ -151,7 +151,19 @@ export function start(line, id, phase, options) {
     },
     options,
   );
-  return { ...result, started: held === null, held };
+  const started = held === null;
+  const begins = result.events.some((event) => event.type === "phase-started" && event.phase === "implementation");
+  // The phase is recorded first: when the worktree cannot be created, running start again puts it back.
+  return { ...result, started, held, ...(begins ? { workspace: ensureWorkspace(line, findTask(line.work, id)) } : {}) };
+}
+
+/** For a task in implementation whose worktree is gone: puts it back, and records nothing. */
+function restoreWorkspace(line, id) {
+  const { state, header, task } = readTask(line, id);
+  if (state.phase !== "implementation") return null;
+  const workspace = ensureWorkspace(line, task);
+  if (!workspace.created) return null;
+  return { id, events: [], header, commit: null, notes: [], started: false, held: null, workspace };
 }
 
 /** A task that waits for a person starts nothing, and records no hold either. */
@@ -208,6 +220,8 @@ function holdOn(line, state, task, work, next, sources) {
  *   implementation ends `failed` because a criterion cannot stand as written, with the reason.
  */
 export function end(line, id, phase, { specChange = false, reason, ...options } = {}) {
+  // An implementation ends through its gate and the comparison of its diff, unless a criterion must change.
+  if (phase === "implementation" && !specChange) return endImplementation(line, id, options);
   return recordEvents(
     line,
     id,
@@ -310,8 +324,8 @@ export function answer(line, platform, id, subject, { approve, role, reason, ...
   const actor = personActing(line, platform, role);
   if (typeof approve !== "boolean") throw new Refusal("say what the answer is: --approve or --reject");
   if (!approve && !reason) throw new Refusal("a rejection says why: --reason <text>");
-  const answers = { phase: phaseAnswer, raise: raiseAnswer };
-  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase or raise`);
+  const answers = { phase: phaseAnswer, raise: raiseAnswer, declarations: declarationsAnswer };
+  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase, raise or declarations`);
   return recordEvents(line, id, (state) => answers[subject](line, state, id, { actor, approve, reason }), options);
 }
 
@@ -330,14 +344,6 @@ function phaseAnswer(line, state, id, { actor, approve, reason }) {
   return [approval, ended, ...escalation(line, state, state.phase)];
 }
 
-/** The escalation that follows a failure past the limit of reworks, if this one is. */
-export function escalation(line, state, failedPhase) {
-  if (!["review", "human-review"].includes(failedPhase)) return [];
-  const { max_reworks: limit } = treatmentOf(line, state);
-  if (state.reworks < limit) return [];
-  return [{ type: "escalated", actor: "tool", round: state.round, reason: `${failedPhase} failed after ${limit} reworks, the most the treatment allows`, data: { limit: "max-reworks" } }];
-}
-
 function raiseAnswer(line, state, id, { actor, approve, reason }) {
   const raise = state.reassessmentOpen;
   if (!raise) throw new Refusal(`${id} has no proposed raise waiting for an answer`);
@@ -349,7 +355,9 @@ function raiseAnswer(line, state, id, { actor, approve, reason }) {
     ...(reason ? { reason } : {}),
     data: { threshold: approve ? raise.to : raise.from },
   };
-  if (!approve) return [reassessed];
+  // The answer to a raise that a diff asked for ends the implementation that waited for it.
+  const ends = raise.trigger === "undeclared-diff" ? answerAboutDiff(line, state, id, approve, reason) : [];
+  if (!approve) return [reassessed, ...ends];
 
   // The chain only grows: the phases of the new treatment are added to those the task already has.
   const added = line.config.treatments[raise.to].chain.filter((phase) => !state.chain.includes(phase));
@@ -369,6 +377,7 @@ function raiseAnswer(line, state, id, { actor, approve, reason }) {
       outcome: "skipped",
       reason: `added by the raise to ${raise.to} when the task was already past it`,
     })),
+    ...ends,
   ];
 }
 

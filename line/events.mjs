@@ -88,6 +88,7 @@ const TYPES = {
     data(fields) {
       fields.oneOf("gate", GATES);
       fields.integer("attempt", 1);
+      fields.like("head", COMMIT, "a commit hash", null);
     },
   },
   "review-verdict": {

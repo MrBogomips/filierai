@@ -51,7 +51,7 @@ function initialState() {
     proposalStale: false, // the declarations changed after the proposal, before the chain started
     confirmed: null, // { threshold, by, at }
     reassessments: 0,
-    reassessmentOpen: null, // { from, to }
+    reassessmentOpen: null, // { from, to, trigger }
     chain: [],
     chainStarted: false,
     phase: null,
@@ -70,6 +70,10 @@ function initialState() {
     suspended: new Map(), // divergence -> scope
     escalated: false,
     exitGatePassed: false,
+    exitHead: null, // the commit of the task's branch that the tool's gate passed
+    exitAttempts: 0, // runs of the implementation-exit gate since the implementation started
+    exitHolds: 0, // those that held
+    undeclared: null, // the data of the last undeclared-diff since the implementation started
     verdicts: new Map(), // reviewer -> outcome, in the current round
     mergeQueued: false,
     mergeGatePassed: false,
@@ -137,7 +141,9 @@ const RULES = {
 
   "gate-checked"(state, event) {
     if (event.data.gate === "implementation-exit") {
-      return state.phase === "implementation" ? [] : ["checks the end of an implementation that is not running"];
+      if (state.phase !== "implementation") return ["checks the end of an implementation that is not running"];
+      const attempt = state.exitAttempts + 1;
+      return event.data.attempt === attempt ? [] : [`must be attempt ${attempt} of the gate since the implementation started`];
     }
     return state.phase === "merge" && state.mergeQueued ? [] : ["checks a merge that is not queued"];
   },
@@ -285,7 +291,7 @@ const APPLY = {
     state.proposalOpen = false;
     if (event.actor !== "tool") state.personConfirmed = true;
   },
-  "reassessment-proposed": (state, event) => (state.reassessmentOpen = { from: event.data.from, to: event.data.to }),
+  "reassessment-proposed": (state, event) => (state.reassessmentOpen = { from: event.data.from, to: event.data.to, trigger: event.data.trigger }),
   "threshold-reassessed"(state, event) {
     state.reassessmentOpen = null;
     if (event.outcome !== "approved") return;
@@ -303,6 +309,10 @@ const APPLY = {
     if (event.data.cause === "merge-conflict") state.conflicts += 1;
     state.escalated = false;
     state.exitGatePassed = false;
+    state.exitHead = null;
+    state.exitAttempts = 0;
+    state.exitHolds = 0;
+    state.undeclared = null;
     state.mergeQueued = false;
     state.mergeGatePassed = false;
     state.merged = false;
@@ -322,11 +332,19 @@ const APPLY = {
     if (event.phase === releases && event.outcome === "passed") state.atWork = false;
   },
   "gate-checked"(state, event) {
-    if (event.actor !== "tool") return;
     const passed = event.outcome === "passed";
-    if (event.data.gate === "implementation-exit") state.exitGatePassed = passed;
-    else state.mergeGatePassed = passed;
+    if (event.data.gate === "implementation-exit") {
+      state.exitAttempts = event.data.attempt;
+      if (!passed) state.exitHolds += 1;
+    }
+    // Only the tool's own check counts for what comes after a gate.
+    if (event.actor !== "tool") return;
+    if (event.data.gate === "implementation-exit") {
+      state.exitGatePassed = passed;
+      state.exitHead = passed ? (event.data.head ?? null) : null;
+    } else state.mergeGatePassed = passed;
   },
+  "undeclared-diff": (state, event) => (state.undeclared = structuredClone(event.data)),
   "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),
   "approval-requested": (state, event) => (state.approvalOpen = event.data.subject),
   approval(state, event) {
