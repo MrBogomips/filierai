@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { end, start, store } from "../chain.mjs";
+import { answer, end, request, start, store } from "../chain.mjs";
 import { confirm, declare, enter, propose } from "../intake.mjs";
 import { standIn } from "../platform.mjs";
 import { initLine, openLine } from "../state.mjs";
@@ -42,9 +42,14 @@ export function addTask(line, task, declares = {}, threshold = "low") {
   if (!proposed.confirmed) confirm(line, owner, id, AS_OWNER);
   start(line, id, "specification");
   store(line, id, "spec", docExample("4. Specification criteria").replace("t-0042", id));
+  // Where the treatment asks a person to approve the specification, the owner does.
+  if (line.config.treatments[threshold].approvals.includes("specification")) {
+    request(line, id, "phase");
+    answer(line, owner, id, "phase", { ...AS_OWNER, approve: true });
+  }
   end(line, id, "specification");
   const started = start(line, id, "implementation");
-  return { id, worktree: started.workspace.path, started };
+  return { id, worktree: started.workspace?.path, started };
 }
 
 /** Writes files in the task's worktree and commits them. */

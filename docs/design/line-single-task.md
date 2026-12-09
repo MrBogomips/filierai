@@ -351,7 +351,11 @@ With `merge: auto`, step 2 has no request and no wait.
 
 ## The board
 
-`board` prints the tasks on the line, grouped by where they are, from the headers in the state worktree.
+`board` prints the tasks on the line, grouped by where they are, from the logs in the state worktree. A task
+is where its running phase is, or where the phase it starts next is; before its threshold is confirmed it is in
+the intake. The groups closest to the integration branch come first. The tasks that were closed or abandoned
+today come last. The third column says what the status is about: the round, what a waiting task waits for, what
+blocks a blocked one, the limit an escalated one passed.
 
 ```text
 $ filierai line board
@@ -360,31 +364,41 @@ line state 3f2a9c1 · integration branch dev · 1 task at a time
 IMPLEMENTATION
   t-0042  high      active   round 2             Cancel an order twice without an error
   t-0043  medium    blocked  capacity            Export orders as CSV
+
 INTAKE
   t-0044  (medium)  waiting  threshold proposed  Rename the order status labels
+
 CLOSED TODAY
   t-0041  low       closed   round 1             Fix the typo in the invoice footer
 ```
 
-`show` prints one task: its steps with the state of each, the outcome of every round, the threshold with who
-confirmed it, and what the task waits for.
+A task on the line whose log cannot be read is listed at the end, under `NOT READABLE`, with the reason, and
+the others are shown. `check` reports the unreadable logs of the archive. An escalated task stays in the group
+of the phase it stopped in.
+
+`show` prints one task: its steps with the state of each, the threshold with who confirmed it, the phases
+that failed with the reason, and what the task needs now. `show --path` prints only the task's folder in the
+state worktree.
 
 ```text
 $ filierai line show t-0042
-t-0042  Cancel an order twice without an error          github#128 · orders
+t-0042  Cancel an order twice without an error  ·  github#128 · orders
+status     active
 threshold  high (floor high: fr-canonical, fr-dependencies) · confirmed by orders-owner, 7 Dec 10:12
 
   analysis        passed
   specification   passed   approved by orders-owner
   implementation  active   round 2
-  review          pending  round 2
+  review          pending
   human-review    pending
   merge           pending
 
 round 1  review failed: criterion ac-2 has no passing proof (independent)
+
+next  supervisor: the implementation station works, then the phase ends (end t-0042 implementation)
 ```
 
-Both commands only read. The web view of a later version reads the same files.
+With `--json` both print the same content as data. Both commands only read. The web view of a later version reads the same files.
 
 ## How it is tested
 

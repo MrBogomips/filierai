@@ -132,7 +132,7 @@ const RULES = {
   "reassessment-proposed"(state, event) {
     if (!state.chainStarted) return ["proposes a raise before the chain has started"];
     if (state.reassessmentOpen) return ["proposes a raise while another waits for its answer"];
-    return event.data.from === state.confirmed.threshold ? [] : ["starts from a threshold that is not the one in force"];
+    return event.data.from === state.confirmed?.threshold ? [] : ["starts from a threshold that is not the one in force"];
   },
 
   "threshold-reassessed"(state, event) {
