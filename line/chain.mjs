@@ -8,7 +8,7 @@ import { parseSpec } from "./documents.mjs";
 import { Refusal, git, tryGit, GitError } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { escalation, needsApproval, treatmentOf, where } from "./chain-rules.mjs";
-import { answerAboutDiff, declarationsAnswer, endImplementation } from "./implementation.mjs";
+import { answerAboutDiff, checksAnswer, declarationsAnswer, endImplementation } from "./implementation.mjs";
 import { NEW_ROUND_CAUSES, nextInChain } from "./log.mjs";
 import { publish, pullRequestAnswer } from "./merge.mjs";
 import { statusOf } from "./projection.mjs";
@@ -79,6 +79,9 @@ export function nextStep(line, state, id) {
     }
     return step("person", "a person approves the pull request, on the platform or with answer", { command: `merge ${id} | answer ${id} pull-request` });
   }
+  if (state.approvalOpen === "checks") {
+    return step("person", "a person reads the checks the task adds, rewrites or removes in filierai/checks.md, and answers", { command: `answer ${id} checks` });
+  }
   if (state.approvalOpen) return step("person", `a person answers the request about the ${state.approvalOpen}`, { command: `answer ${id} ${state.approvalOpen}` });
   if (!state.chainStarted) {
     if (!state.declares) return step("supervisor", "the intake station drafts the plan", { station: "intake", command: `declare ${id} <plan file>` });
@@ -107,6 +110,10 @@ function runningStep(line, state, id, step) {
     const command = tools ? `checks ${id}` : `verdict ${id} <verdict file>`;
     const then = tools && !waiting.includes("checks") ? "; when checks has named the domain reviewers, verdict takes their file" : "";
     return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}${then}`, { ...rest, reviewers: waiting, command });
+  }
+  // The checks a person read run now: the gate runs again, and the station has nothing to do before it.
+  if (phase === "implementation" && state.checksToRun) {
+    return step("supervisor", "a person read the checks the task changes: the gate runs them", { phase, command: `end ${id} ${phase}` });
   }
   if (ENDED_BY[phase]) return step("supervisor", `the ${phase} goes on`, { ...rest, command: `${ENDED_BY[phase]} ${id}` });
   if (needsApproval(line, state, phase) && !state.phaseApproved) {
@@ -345,8 +352,8 @@ export function answer(line, platform, id, subject, { approve, role, reason, ...
   if (typeof approve !== "boolean") throw new Refusal("say what the answer is: --approve or --reject");
   if (!approve && !reason) throw new Refusal("a rejection says why: --reason <text>");
   const forPullRequest = (given, state, task, choice) => pullRequestAnswer(given, platform, state, task, choice);
-  const answers = { phase: phaseAnswer, raise: raiseAnswer, declarations: declarationsAnswer, "pull-request": forPullRequest };
-  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase, raise, declarations or pull-request`);
+  const answers = { phase: phaseAnswer, raise: raiseAnswer, declarations: declarationsAnswer, checks: checksAnswer, "pull-request": forPullRequest };
+  if (!Object.hasOwn(answers, subject)) throw new Refusal(`"${subject ?? ""}" is not something a person answers here: phase, raise, declarations, checks or pull-request`);
   const result = recordEvents(line, id, (state) => answers[subject](line, state, id, { actor, approve, reason }), options);
   return published(line, platform, id, result);
 }

@@ -7,7 +7,7 @@ import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { escalation, treatmentOf } from "./chain-rules.mjs";
 import { parseSpec } from "./documents.mjs";
 import { readFrontMatter } from "./front-matter.mjs";
-import { runProject } from "./gates.mjs";
+import { approvedMap, runProject } from "./gates.mjs";
 import { Refusal } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { readTask, recordEvents } from "./tasks.mjs";
@@ -52,12 +52,13 @@ function endIfAllAnswered(line, state, given) {
  *
  * @param {string} root - The task's worktree.
  * @param {string} base - The ref of the integration branch.
+ * @param {string | null} [approved] - The checks map a person read, whose checks run as the task wrote them.
  * @returns {{ problems: string[], reviewers: { id: string, agent: string, paths: string[] }[] | null }} What is
  *   not green, one line each, and the domain reviewers the checks map selects for the diff; null when the checks
  *   did not run, so nobody knows.
  */
-export function projectChecks(root, base) {
-  const result = runProject(root, ["checks", "--run", "--base", base, "--json"]);
+export function projectChecks(root, base, approved = null) {
+  const result = runProject(root, ["checks", "--run", "--base", base, "--json", ...approvedMap(approved)]);
   let data;
   try {
     data = JSON.parse(result.stdout);
@@ -95,7 +96,7 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
 
   const path = requireWorkspace(line, task);
   const stale = notWhatWasImplemented(before, path);
-  const ran = stale.length > 0 ? { problems: stale, reviewers: null } : run(path, line.integrationRef);
+  const ran = stale.length > 0 ? { problems: stale, reviewers: null } : run(path, line.integrationRef, before.checksRead);
 
   const result = recordEvents(
     line,

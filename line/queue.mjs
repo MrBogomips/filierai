@@ -29,8 +29,8 @@ const short = (commit) => commit.slice(0, 12);
  * @param {string} id - The task, in the merge phase, with its pull request approved where it needs to be.
  * @param {import("./platform.mjs").PullRequest} request - Its pull request, at the commit the implementation
  *   ended on.
- * @param {{ check?: (root: string, base: string) => string[], now?: () => Date }} [options] - `check`: the
- *   project's checks, which return what is not green.
+ * @param {{ check?: (root: string, base: string, approved: string | null) => string[], now?: () => Date }} [options] -
+ *   `check`: the project's checks, which return what is not green; `approved` is the checks map a person read.
  * @returns {{ events: object[], header: object, notes: string[], failed?: boolean, waits: string | null,
  *   merged?: string }} Every event recorded, the task's header after the last, and `merged`, the commit on the
  *   integration branch. `failed` when the task did not merge: a conflict, or checks that fail.
@@ -86,7 +86,7 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
     let problems;
     try {
       if (trial.conflicts) return conflict(`the branch conflicts with ${line.integration} at ${short(tip)}: ${trial.conflicts.join(", ")}`);
-      problems = check(trial.path, tip);
+      problems = check(trial.path, tip, before.checksRead);
     } finally {
       trial.remove();
     }
@@ -131,7 +131,7 @@ export function land(line, platform, id, request, { check = projectCheck, ...opt
       // method, and never less.
       const fork = tryGit(line.checkout, ["merge-base", head, request.mergeCommit]);
       if (!fork.ok) throw new Refusal(`the tool cannot tell what ${request.url} brought to ${line.integration}: ${short(head)} and ${short(request.mergeCommit)} share no history`);
-      problems = check(trial.path, fork.stdout);
+      problems = check(trial.path, fork.stdout, before.checksRead);
     } finally {
       trial.remove();
     }

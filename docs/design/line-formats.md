@@ -588,7 +588,7 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 | `phase-ended` | A phase ended. | `passed`, `failed` or `skipped` | required unless `passed` | – |
 | `gate-checked` | A gate ran. The actor is `tool` or `hook`. | `passed` or `held` | required when `held` | `gate`: `implementation-exit` or `merge-queue`; `attempt`, which restarts at 1 each time `implementation` starts or, for `merge-queue`, each time `merge` starts; `base`, for a `merge-queue` gate that passed, the commit of the integration branch the code was merged with; `head`, the commit of the task's branch that the `implementation-exit` gate checked |
 | `review-verdict` | One reviewer gave its verdict, in the `review` phase. The actor is `tool` for `checks`, `agent:reviewer` for `independent` and `domain`, `person:<role>` for `area-owner`; `tool` also for `domain`, when the checks map selects no domain reviewer for the diff. | `passed` or `failed` | required when `failed` | `reviewer`: a value of the treatment's `reviewers`; `findings`; `criteria`, from the `independent` reviewer only |
-| `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff |
+| `approval-requested` | The line asked a person for an answer. | – | – | `subject`: `phase` for a phase listed in `approvals` or the `human-review` phase, `pull-request` for the merge, `declarations` for an undeclared diff, `checks` for checks of the map that the task adds, rewrites or removes. With `checks`: `map`, the Git object ID of the task's `filierai/checks.md`, and `added`, `changed`, `removed`, the IDs of those checks |
 | `approval` | The person answered. | `approved` or `rejected` | required when `rejected` | `subject` |
 | `undeclared-diff` | The diff touched something the task did not declare, or its floor is above the confirmed threshold. | – | required | What the diff touched beyond the declarations: `decisions`, `canonical`, `paths`, each possibly empty; `floor` and `rules`, the floor of the diff |
 | `blocked` | Something holds the task. | – | required | `cause`: `task-lock`, `depends-on`, `decision` for a decision `requires_decision` waits for, or `capacity` for the `max_parallel` limit; `by`: the task or decision IDs that hold the task, at least one; empty for `capacity` |
@@ -641,6 +641,14 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
   `declared` event, a rejection is a rework. Under `optimistic` the event is only recorded.
   While either answer is pending the `implementation` phase stays open and the task is `waiting`: the phase ends
   `passed` after an approval and `failed` after a rejection.
+- **Checks map.** A task whose diff adds, rewrites or removes a check of `filierai/checks.md`, read or not by the
+  checks its diff selects, does not run its checks at the end of implementation: the tool records an
+  `approval-requested` event with `subject: checks`, naming the map, and no `gate-checked`, so the request is not
+  a hold. While it is pending the task is `waiting`. An approval leaves the phase open: the next run of the gate
+  runs the checks of that map as the task wrote them, here, in the review and in the merge queue. A map that
+  changes again, on the task's branch or by a merge with the integration branch, is a new map and needs a new
+  approval. A rejection ends `implementation` `failed`, as a rework. The structural categories of the map stay
+  those of the integration branch, with the ones the task adds: the request is about the checks only.
 - **Declarations before the chain.** A `declared` event that changes the declarations after a
   `threshold-proposed`, while the chain has not started, makes that proposal stale, confirmed or not: no
   confirmation and no phase follows until a new `threshold-proposed` has matched the floor rules against the new

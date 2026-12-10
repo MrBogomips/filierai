@@ -16,6 +16,8 @@ export const FLOOR_CONDITIONS = Object.freeze([
   "dependency-manifest",
   "size",
 ]);
+/** What a person is asked to approve: a phase, a pull request, a diff beyond the declarations, a changed checks map. */
+export const APPROVAL_SUBJECTS = Object.freeze(["phase", "pull-request", "declarations", "checks"]);
 export const GATES = Object.freeze(["implementation-exit", "merge-queue"]);
 export const PROOFS = Object.freeze(["test", "architecture-test", "story", "screenshot"]);
 export const CRITERION_VERDICTS = Object.freeze(["satisfied", "not-satisfied", "not-verifiable"]);

@@ -35,7 +35,7 @@ export const COMMANDS = Object.freeze({
     run: commandCoverage,
   },
   checks: {
-    summary: "select the checks a change needs, and run the computational ones with --run [--base <rev>]",
+    summary: "select the checks a change needs, and run the computational ones with --run [--base <rev>] [--approved <map>]",
     run: commandChecks,
   },
   plugins: {
@@ -83,7 +83,7 @@ export async function run(argv, io) {
   }
 }
 
-const VALUED = new Set(["--root", "--base", "--range", "--message-file", "--from"]);
+const VALUED = new Set(["--root", "--base", "--range", "--message-file", "--from", "--approved"]);
 const FLAGS = new Set(["--json", "--run"]);
 
 function parseOptions(args) {
@@ -133,7 +133,7 @@ async function commandCoverage({ root }) {
   return { text: lines.join("\n"), data: { taxonomy: taxonomy.version, counts, nodes: rows }, failed: false };
 }
 
-async function commandChecks({ root, base, run: execute }) {
+async function commandChecks({ root, base, run: execute, approved }) {
   const folder = readFolder(root);
   if (!folder.checks) throw refuse("the project has no filierai/checks.md");
   const since = base ?? "HEAD";
@@ -143,7 +143,10 @@ async function commandChecks({ root, base, run: execute }) {
   // A base map that cannot be read trusts nothing: every check of the change waits for a person to read it.
   const read = baseChecksMap(root, since);
   const baseMap = read && !mapShapeProblem(read) ? read : null;
-  const compared = compareMaps(baseMap, folder.checks.header);
+  const map = mapId(root);
+  const isApproved = approved !== undefined && approved === map;
+  const comparison = compareMaps(baseMap, folder.checks.header);
+  const compared = isApproved ? readByAPerson(comparison, folder.checks.header) : comparison;
   const selection = selectChecks(compared.map, paths, folder.decisions.map((entry) => entry.header));
   const trusted = selection.computational.filter((check) => compared.trusted.includes(check.id));
   const ran = execute ? runChecks(trusted, root) : [];
@@ -157,6 +160,8 @@ async function commandChecks({ root, base, run: execute }) {
   const deviation = compared.changed.length + compared.removed.length > 0;
   const failed = deviation || results.some((result) => result.outcome !== "passed");
   const lines = [`${paths.length} paths changed since ${since}.`];
+  if (isApproved) lines.push(`A person read this checks map (${map}): its checks run as the change wrote them.`);
+  else if (approved !== undefined) lines.push(`The checks map changed since a person read it (${approved}): it is ${map} now.`);
   for (const check of selection.computational) {
     const result = results.find((item) => item.id === check.id);
     lines.push(`${(result?.outcome ?? "selected").toUpperCase().padEnd(8)} ${check.id}: ${check.runs}`);
@@ -166,14 +171,43 @@ async function commandChecks({ root, base, run: execute }) {
     const covered = area.decisions.length ? `covered by ${area.decisions.join(", ")}` : "no decision covers it";
     lines.push(`STRUCTURAL ${area.category}: ${area.paths.length} paths, ${covered}`);
   }
-  for (const id of compared.added) lines.push(`ADDED ${id}: the change adds this check`);
-  for (const id of compared.changed) lines.push(`CHANGED ${id}: the change rewrites this check; the base's version ran`);
-  for (const id of compared.removed) lines.push(`REMOVED ${id}: the change removes this check; the base's version ran`);
+  const details = differences(baseMap, folder.checks.header, compared);
+  for (const check of details.added) lines.push(`ADDED ${check.id}: the change adds this check: ${summarize(check)}`);
+  for (const { id, before, after } of details.changed) {
+    lines.push(`CHANGED ${id}: the change rewrites this check; the base's version ran\n  before: ${summarize(before)}\n  after:  ${summarize(after)}`);
+  }
+  for (const check of details.removed) lines.push(`REMOVED ${check.id}: the change removes this check; the base's version ran: ${summarize(check)}`);
   if (selection.computational.length + selection.reviewers.length === 0) lines.push("No check selected.");
   const { added, changed, removed } = compared;
-  const data = { base: since, paths, ...selection, results, added, changed, removed };
+  const data = { base: since, paths, ...selection, results, added, changed, removed, map, approved: isApproved, details };
   return { text: lines.join("\n"), data, failed };
 }
+
+// What identifies a checks map a person read: the Git object ID of the file as the change holds it.
+function mapId(root) {
+  return git(root, ["hash-object", "--", `${FOLDER}/checks.md`]).trim();
+}
+
+// A map a person read: its checks run as the change wrote them. Its structural categories stay as the comparison
+// left them, because the person was asked about the checks only.
+function readByAPerson(compared, change) {
+  const checks = change.checks ?? [];
+  return { map: { ...compared.map, checks }, trusted: checks.map((check) => check.id), added: [], changed: [], removed: [] };
+}
+
+// The checks the change added, rewrote or removed, whole, for the person who reads them.
+function differences(base, change, compared) {
+  const byId = (map) => new Map((map?.checks ?? []).map((check) => [check.id, check]));
+  const before = byId(base);
+  const after = byId(change);
+  return {
+    added: compared.added.map((id) => after.get(id)),
+    changed: compared.changed.map((id) => ({ id, before: before.get(id), after: after.get(id) })),
+    removed: compared.removed.map((id) => before.get(id)),
+  };
+}
+
+const summarize = (check) => `runs ${JSON.stringify(check.runs)} when touching ${JSON.stringify(check.when_touching ?? [])}`;
 
 // The checks map at the merge base of the change, or null when the base has none.
 function baseChecksMap(root, base) {

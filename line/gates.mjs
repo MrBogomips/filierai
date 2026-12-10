@@ -14,7 +14,6 @@ const SHOWN = 2000;
 // A project's checks may build and test everything; past this, for all of them together, they are taken as
 // hanging, and the gate holds. The hook that runs the gate has a time limit just above it: see hooks/hooks.json.
 const CHECK_TIMEOUT_MS = 30 * 60 * 1000;
-const MAP_CHANGED = /^(ADDED|CHANGED|REMOVED) /m;
 const LISTED = 5;
 
 const listed = (names) => (names.length > LISTED ? `${names.slice(0, LISTED).join(", ")} and ${names.length - LISTED} more` : names.join(", "));
@@ -25,25 +24,50 @@ const listed = (names) => (names.length > LISTED ? `${names.slice(0, LISTED).joi
  *
  * @param {string} root - The worktree.
  * @param {string} base - The ref of the integration branch.
+ * @param {string | null} [approved] - The checks map a person read, whose checks run as the task wrote them.
  * @returns {string[]} What is not green; empty when all is.
  */
-export function projectCheck(root, base) {
+export function projectCheck(root, base, approved = null) {
   const deadline = Date.now() + CHECK_TIMEOUT_MS;
   const run = (...args) => runProject(root, args, deadline);
   const problems = [];
   for (const [what, args] of [
     ["the filierai/ folder is not valid", ["check"]],
-    ["the checks of the project are not green", ["checks", "--run", "--base", base]],
+    ["the checks of the project are not green", ["checks", "--run", "--base", base, ...approvedMap(approved)]],
   ]) {
     const result = run(...args);
     if (result.status === 0) continue;
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? String(result.error) : ""}`.trim();
     const timedOut = result.error?.code === "ETIMEDOUT" ? `\nthe check did not end in ${CHECK_TIMEOUT_MS / 60000} minutes` : "";
-    // A person rules on a change of the checks map; the line has no step for that yet.
-    const map = MAP_CHANGED.test(output) ? "\nthe task changes the checks map: the line cannot take such a change yet, a person makes it outside the line" : "";
-    problems.push(`${what}:\n${output.length > SHOWN ? `${output.slice(0, SHOWN)}\n…` : output}${timedOut}${map}`);
+    problems.push(`${what}:\n${output.length > SHOWN ? `${output.slice(0, SHOWN)}\n…` : output}${timedOut}`);
   }
   return problems;
+}
+
+/** The option that names the checks map a person read, when there is one. */
+export const approvedMap = (approved) => (approved ? ["--approved", approved] : []);
+
+/**
+ * Compares the checks map of a worktree with the one of the integration branch, without running any check.
+ *
+ * @param {string} root - The worktree.
+ * @param {string} base - The ref of the integration branch.
+ * @param {string | null} [approved] - The checks map a person read.
+ * @returns {{ map: string, added: string[], changed: string[], removed: string[], details: object } | null} The
+ *   checks the task adds, rewrites or removes and that no person has read, with the map that holds them; null when
+ *   there are none, or when the map cannot be read, which the project's check then reports.
+ */
+export function mapChange(root, base, approved = null) {
+  const result = runProject(root, ["checks", "--base", base, "--json", ...approvedMap(approved)]);
+  let data;
+  try {
+    data = JSON.parse(result.stdout);
+  } catch {
+    return null;
+  }
+  if (data.error || !Array.isArray(data.added)) return null;
+  const { map, added, changed, removed, details } = data;
+  return added.length + changed.length + removed.length > 0 ? { map, added, changed, removed, details } : null;
 }
 
 /**
@@ -77,17 +101,20 @@ export function runProject(root, args, deadline = Date.now() + CHECK_TIMEOUT_MS)
  * @param {string} id - The task.
  * @param {{
  *   actor?: "tool" | "hook",
- *   check?: (root: string, base: string) => string[],
+ *   check?: (root: string, base: string, approved: string | null) => string[],
+ *   readMap?: typeof mapChange,
  *   then?: (state: object, gate: { outcome: string, holds: number }, diff: object) => object[],
  *   now?: () => Date,
- * }} [options] - `check`: the project's check. `then`: what the caller records after the gate, in the same
+ * }} [options] - `check`: the project's check; `readMap`: what the task changes in the checks map. `then`: what the caller records after the gate, in the same
  *   commit, from the state before the gate's event; `holds` counts this run.
  * @returns {object} What `recordEvents` returns, with `gate`: the `outcome`, `passed` or `held`, the `attempt`,
- *   the `holds` since the implementation started and, when held, the `reason`; and `diff`.
+ *   the `holds` since the implementation started and, when held, the `reason`; and `diff`. When the task changes
+ *   checks of the map that no person has read, the gate records nothing: its `outcome` is `waits`, with the
+ *   `change`.
  * @throws {Refusal} When the task is not in implementation, or has no worktree.
  */
-export function exitGate(line, id, { actor = "tool", check = projectCheck, then = () => [], ...options } = {}) {
-  const { state: before } = readTask(line, id);
+export function exitGate(line, id, { actor = "tool", check = projectCheck, readMap = mapChange, then = () => [], ...options } = {}) {
+  const { state: before, header } = readTask(line, id);
   if (before.phase !== "implementation") throw new Refusal(`${id} is not in implementation: its gate has nothing to check`);
   if (before.reassessmentOpen || before.approvalOpen) throw new Refusal(`${id} waits for a person's answer: its gate runs again in the next implementation`);
   const path = requireWorkspace(line, findTask(line.work, id));
@@ -97,7 +124,13 @@ export function exitGate(line, id, { actor = "tool", check = projectCheck, then 
   if (diff.uncommitted.length > 0) problems.push(`work that is not committed: ${listed(diff.uncommitted)}`);
   const ofTheState = diff.paths.filter((file) => file.startsWith(`${STATE_FOLDER}/`));
   if (ofTheState.length > 0) problems.push(`the branch changes ${STATE_FOLDER}/, which only the tool writes, on its own branch: ${listed(ofTheState)}`);
-  problems.push(...check(path, line.integrationRef));
+  // Checks the task added, rewrote or removed wait for a person, before any check runs: the station cannot answer
+  // for them, so they are not a hold.
+  if (problems.length === 0) {
+    const change = readMap(path, line.integrationRef, before.checksRead);
+    if (change) return { events: [], header, notes: [], gate: { outcome: "waits", change }, diff };
+  }
+  problems.push(...check(path, line.integrationRef, before.checksRead));
   const outcome = problems.length === 0 ? "passed" : "held";
   const reason = problems.join("\n");
 

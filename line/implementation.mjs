@@ -7,7 +7,7 @@ import { exitGate, maxHolds } from "./gates.mjs";
 import { Refusal } from "./git.mjs";
 import { isLiteral, matchesAny } from "./globs.mjs";
 import { readRuleSources } from "./sources.mjs";
-import { findTask, readTask } from "./tasks.mjs";
+import { findTask, readTask, recordEvents } from "./tasks.mjs";
 import { headOf, requireWorkspace, uncommittedIn } from "./workspace.mjs";
 
 const PHASE = "implementation";
@@ -50,8 +50,8 @@ const isBeyond = (beyond) => beyond.decisions.length + beyond.canonical.length +
  * @param {object} line - The line, from `openLine`.
  * @param {string} id - The task.
  * @param {{ check?: Function, now?: () => Date }} [options] - `check`: the project's check, as in `exitGate`.
- * @returns {object} What `exitGate` returns, with `ended`: whether the phase ended, and `waits`: `raise` or
- *   `declarations` when the phase stays open for a person's answer, else null.
+ * @returns {object} What `exitGate` returns, with `ended`: whether the phase ended, and `waits`: `raise`,
+ *   `declarations` or `checks` when the phase stays open for a person's answer, else null.
  * @throws {Refusal} When the task is not in implementation, or waits for an answer.
  */
 export function endImplementation(line, id, options = {}) {
@@ -63,6 +63,7 @@ export function endImplementation(line, id, options = {}) {
   }
   const sources = readRuleSources(line);
   const result = exitGate(line, id, { ...options, actor: "tool", then: (now, gate, diff) => afterGate(line, now, gate, diff, sources) });
+  if (result.gate.outcome === "waits") return { ...askAboutChecks(line, id, result, options), ended: false, waits: "checks" };
   const types = result.events.map((event) => event.type);
   const waits = types.includes("reassessment-proposed") ? "raise" : types.includes("approval-requested") ? "declarations" : null;
   return { ...result, ended: types.includes("phase-ended"), waits };
@@ -98,6 +99,50 @@ function afterGate(line, state, gate, diff, sources) {
   // Without locks on what tasks declare, a diff beyond the declarations is only recorded.
   if (line.config.conflict_strategy.mode !== "decision-locks") return [undeclared, passed];
   return [undeclared, { type: "approval-requested", actor: "tool", ...at, data: { subject: "declarations" } }];
+}
+
+/**
+ * Asks a person to read the checks a task adds, rewrites or removes. The phase stays open; once they are approved,
+ * the gate runs again and runs them as the task wrote them.
+ */
+function askAboutChecks(line, id, result, options) {
+  const { gate, diff } = result;
+  const { map, added, changed, removed } = gate.change;
+  const path = requireWorkspace(line, findTask(line.work, id));
+  const { state: before } = readTask(line, id);
+  const recorded = recordEvents(
+    line,
+    id,
+    (state) => {
+      if (state.phase !== PHASE || state.round !== before.round || state.approvalOpen || state.reassessmentOpen || headOf(path) !== diff.head) {
+        throw new Refusal(`${id} moved while its checks map was read: run the command again`);
+      }
+      const data = { subject: "checks", map, added, changed, removed };
+      return [{ type: "approval-requested", actor: "tool", phase: PHASE, round: state.round, data }];
+    },
+    options,
+  );
+  return { ...recorded, gate, diff };
+}
+
+/**
+ * A person's answer to the request about the checks a task adds, rewrites or removes. Approved, the gate runs them
+ * next, as the task wrote them; rejected, the phase fails and the next implementation takes them out.
+ */
+export function checksAnswer(line, state, id, { actor, approve, reason }) {
+  if (state.approvalOpen !== "checks") throw new Refusal(`${id} has no request about its checks map waiting for an answer`);
+  const approval = {
+    type: "approval",
+    actor,
+    phase: PHASE,
+    round: state.round,
+    outcome: approve ? "approved" : "rejected",
+    ...(reason ? { reason } : {}),
+    data: { subject: "checks" },
+  };
+  if (approve) return [approval];
+  const failed = { type: "phase-ended", actor: "tool", phase: PHASE, round: state.round, outcome: "failed", reason: `the checks the task changes were rejected: ${reason}` };
+  return [approval, failed, ...pastReworks(line, state, PHASE)];
 }
 
 /**

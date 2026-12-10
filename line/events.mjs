@@ -6,7 +6,7 @@ import { readChain } from "./config.mjs";
 import { PATTERN_REFERENCE, readDeclarations } from "./documents.mjs";
 import { readYaml } from "./front-matter.mjs";
 import { ID, Problems, TASK_ID, isObject, isText, matches, reader } from "./validate.mjs";
-import { CRITERION_VERDICTS, GATES, PHASES, REVIEWERS, STATIONS } from "./vocabulary.mjs";
+import { APPROVAL_SUBJECTS, CRITERION_VERDICTS, GATES, PHASES, REVIEWERS, STATIONS } from "./vocabulary.mjs";
 
 const ACTOR = new RegExp(`^(?:person:${ID.source.slice(1, -1)}|supervisor|agent:(?:${STATIONS.join("|")})|tool|hook)$`);
 const DIVERGENCE = /^dv-\d+$/;
@@ -98,7 +98,7 @@ const TYPES = {
     reason: { when: (event) => event.outcome === "failed", text: "is required when failed" },
     data: readVerdict,
   },
-  "approval-requested": { data: readSubject },
+  "approval-requested": { data: readRequest },
   approval: { actors: PERSON, outcomes: ["approved", "rejected"], reason: WHEN_REJECTED, data: readSubject },
   "undeclared-diff": {
     reason: ALWAYS,
@@ -227,7 +227,15 @@ function checkEvent(problems, event, path, thresholds) {
 }
 
 function readSubject(fields) {
-  fields.oneOf("subject", ["phase", "pull-request", "declarations"]);
+  return fields.oneOf("subject", APPROVAL_SUBJECTS);
+}
+
+// A request about the checks map names the map a person is asked to read, and the checks it adds, rewrites or
+// removes.
+function readRequest(fields) {
+  if (readSubject(fields) !== "checks") return;
+  fields.text("map");
+  for (const key of ["added", "changed", "removed"]) fields.list(key, isText, "a check ID", { fallback: [] });
 }
 
 // The tool answers for the domain reviewers too, when the checks map selects none for the diff.
