@@ -45,7 +45,7 @@ describe("the sources of the floor rules", () => {
     assert.deepEqual(sources.structuralPaths, ["src/**/Migrations/**"]);
     assert.deepEqual(sources.structuralDecisions, ["dh-0009"]);
     assert.deepEqual(sources.canonicalFiles, ["src/Orders/Order.cs", "tests/Architecture/LayerTests.cs"]);
-    assert.deepEqual([...sources.decisions.keys()], ["dh-0009", "dh-0027"]);
+    assert.deepEqual([...sources.decisions.keys()], ["dh-0009", "dh-0027", "dh-0033"]);
     assert.deepEqual([...sources.patterns.keys()], ["patterns/aggregate-access"]);
   });
 

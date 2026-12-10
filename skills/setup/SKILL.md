@@ -66,6 +66,13 @@ Write, from the answers:
   reason to exist;
 - a short `## FilierAI` section in `AGENTS.md`: the folder, `filierai project check`, and that an agent reads the
   decisions and patterns that concern its change before writing code.
+- `line.md`: the line's configuration. Propose the defaults of its form, with the project's integration branch;
+  `max_parallel`, the conflict strategy and the treatments are the person's, and the conflict strategy is a decision
+  that `line.md` realizes. `fr-migration` lists the paths of the project's data migrations, from the `data-schema`
+  paths of `checks.md`: the migrations folder, not the model's configuration. `fr-dependencies` lists the
+  dependency manifests and lock files of the decided build, as the checks map names them. A project without data
+  migrations has no `fr-migration`. The line starts once the setup is merged: the person runs `filierai line init
+  <integration branch>`.
 
 Set the `pattern_refs` key of each installed domain plugin's tailoring file to `filierai/patterns`, so that the plugin
 and FilierAI read the same pattern files. A tailoring file a plugin writes later comes with its own default:

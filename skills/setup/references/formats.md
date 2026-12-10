@@ -12,6 +12,7 @@ filierai/
   patterns/<pattern>.md    canonical references, one per pattern the project adopted
   interviews/<date>-<slug>/<node>.md   one answer per taxonomy node
   checks.md                which checks run when a change touches which paths
+  line.md                  the line's configuration: thresholds, floor rules, treatments
 ```
 
 Outside the folder FilierAI writes only a section of `AGENTS.md`, the `CODEOWNERS` lines, the CI configuration and
@@ -171,6 +172,91 @@ forward slashes, without `./`, `..`, a leading slash or an empty segment. In a g
 name that starts with a dot. `runs` is one command from the project root, or `reviewer: <agent>` for an inferential check. `structural` lists the
 paths of each structural category; a change there with no confirmed structural decision of that category gets a
 candidate decision at closure. An agent may add checks to a change, never remove them.
+
+## Line configuration, `line.md`
+
+```yaml
+---
+max_parallel: 1
+state_branch: filierai-line
+integration:
+  branch: main
+  method: squash
+conflict_strategy:
+  mode: decision-locks
+  decision: dh-0012
+reassessment: false
+
+thresholds: [low, medium, high, structural]
+
+floor_rules:
+  - id: fr-structural
+    when: structural-category
+    floor: structural
+  - id: fr-canonical
+    when: canonical-file
+    floor: high
+  - id: fr-line-folder
+    when: line-folder
+    floor: high
+  - id: fr-migration
+    when: migration
+    paths: ["src/Shop.Infrastructure/Persistence/Migrations/**"]
+    floor: high
+  - id: fr-dependencies
+    when: dependency-manifest
+    paths: ["**/*.csproj", "Directory.Packages.props", "global.json", "nuget.config"]
+    floor: medium
+  - id: fr-size
+    when: size
+    over_lines: 400
+    floor: medium
+
+gates:
+  implementation-exit:
+    max_holds: 3
+
+treatments:
+  low:
+    confirm: auto
+    chain: [specification, implementation, review, merge]
+    max_reworks: 2
+    reviewers: [checks, independent]
+    approvals: []
+    merge: pull-request
+  medium:
+    confirm: person
+    chain: [analysis, specification, implementation, review, merge]
+    max_reworks: 2
+    reviewers: [checks, independent, domain]
+    approvals: []
+    merge: pull-request
+  high:
+    confirm: person
+    chain: [analysis, specification, implementation, review, human-review, merge]
+    max_reworks: 3
+    reviewers: [checks, independent, domain]
+    approvals: [specification]
+    merge: pull-request
+  structural:
+    confirm: person
+    chain: [analysis, specification, implementation, review, human-review, merge]
+    max_reworks: 3
+    reviewers: [checks, independent, domain, area-owner]
+    approvals: [specification]
+    requires_decision: true
+    merge: pull-request-codeowners
+---
+```
+
+The values above are the defaults to propose. `integration.branch` is the project's integration branch, never the
+state branch. `conflict_strategy.decision` names the decision that records the mode, with
+`realized_by: [filierai/line.md]`. `thresholds` run from the lowest risk to the highest, and each has a treatment.
+`when` is one of `structural-category`, `canonical-file`, `line-folder`, `migration`, `dependency-manifest`, `size`;
+`migration` and `dependency-manifest` need `paths`, globs from the project root, and only `size` takes
+`over_lines`. A rule that matches nothing in the project is left out. `confirm: auto` stays on the lowest threshold
+only, and no treatment has `merge: auto`. This version runs one task at a time: `max_parallel: 1` and
+`reassessment: false`. The body says, in a few lines, how the line runs.
 
 ## Friction trailers
 

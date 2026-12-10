@@ -64,6 +64,7 @@ structural:
     "filierai/decisions/dh-0009.md": entry(
       "id: dh-0009\ntitle: One schema per module\ntype: other\nstatus: confirmed\nstructural: true\nstructural_category: data-schema\narea: orders\ndecided_by: orders-owner\ndate: 2026-01-12\nsources: [docs/intro.md]\nrealized_by: [filierai/checks.md]",
     ),
+    "filierai/decisions/dh-0033.md": entry("id: dh-0033\ntitle: Tasks lock the decisions and patterns they declare\ntype: other\nstatus: confirmed\nstructural: false\narea: orders\ndecided_by: orders-owner\ndate: 2026-01-12\nsources: [docs/intro.md]\nrealized_by: [filierai/line.md]"),
     "filierai/patterns/aggregate-access.md": entry(
       "pattern: aggregate-access\nrules: [DDD-A1]\nreference: src/Orders/Order.cs:1\ncommit: abc1234\nstatus: confirmed\nverification: [tests/Architecture/LayerTests.cs:1]\narea: orders\nowner: orders-owner\napplies_to: the aggregates of the orders module\nlast_reviewed: 2026-01-12",
     ),

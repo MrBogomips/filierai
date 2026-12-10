@@ -88,7 +88,7 @@ filierai/
 
 | File | Content written by | Stored by |
 |------|--------------------|-----------|
-| `line.md`, `roles.md` | People, or an agent a person asks. Validated by the script. | A pull request to the integration branch. |
+| `line.md`, `roles.md` | People, or an agent a person asks: the setup writes `roles.md` before its interview and `line.md` at the end of its `start` phase. `filierai project check` validates `line.md`; the tool validates both when it reads them. | A pull request to the integration branch. |
 | `spec.md`, `plan.md` | The intake station drafts the plan and later stations refine it; the specification station writes the specification. | The tool, which validates what a station hands it. |
 | `status.md`, `events.yml` | The tool. It is deterministic: the supervisor and the other agents call it. | The tool. |
 | `evidence/`, `reviews/` | The reviewer, which hands the tool its verdict file and what it collects. | The tool. |

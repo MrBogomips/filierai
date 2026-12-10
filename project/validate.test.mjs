@@ -249,3 +249,66 @@ describe("the checks map", () => {
     assert.match(errors(findingsFor(changes)).join(), /listed twice/);
   });
 });
+
+describe("the line's configuration", () => {
+  const path = "filierai/line.md";
+  const LINE = `---
+integration:
+  branch: main
+conflict_strategy:
+  mode: decision-locks
+  decision: dh-0001
+max_parallel: 1
+thresholds: [low, high]
+floor_rules:
+  - id: fr-migration
+    when: migration
+    paths: ["src/**/Migrations/**"]
+    floor: high
+  - id: fr-dependencies
+    when: dependency-manifest
+    paths: ["package.json", "package-lock.json"]
+    floor: high
+gates:
+  implementation-exit:
+    max_holds: 3
+treatments:
+  low:
+    confirm: auto
+    chain: [specification, implementation, review, merge]
+    max_reworks: 2
+    reviewers: [checks, independent]
+    approvals: []
+    merge: pull-request
+  high:
+    confirm: person
+    chain: [analysis, specification, implementation, review, human-review, merge]
+    max_reworks: 3
+    reviewers: [checks, independent, domain]
+    approvals: [specification]
+    merge: pull-request
+---
+
+# The line
+`;
+
+  it("accepts a valid configuration", () => {
+    assert.deepEqual(errors(findingsFor({ [path]: LINE })), []);
+  });
+
+  it("is not required", () => {
+    assert.deepEqual(errors(findingsFor()).filter((error) => error.startsWith(path)), []);
+  });
+
+  it("reports the problems the line would refuse it for", () => {
+    const changes = { [path]: LINE.replace('    paths: ["src/**/Migrations/**"]\n', "").replace("max_holds: 3", "max_holds: 0") };
+    const found = errors(findingsFor(changes)).join("\n");
+    assert.match(found, /floor_rules\[0\]\.paths/);
+    assert.match(found, /max_holds/);
+  });
+
+  it("rejects a conflict strategy whose decision is not in the register", () => {
+    const changes = { [path]: LINE.replace("decision: dh-0001", "decision: dh-0042") };
+    assert.match(errors(findingsFor(changes)).join(), /conflict_strategy\.decision: .*dh-0042/);
+  });
+});
