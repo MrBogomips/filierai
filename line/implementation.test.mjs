@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { answer, end, next, restart, start } from "./chain.mjs";
@@ -231,5 +231,74 @@ describe("a diff beyond the task", () => {
     const { line, id, worktree } = implementing(t, { files: change("mode: decision-locks", "mode: optimistic") });
     commit(worktree, { "docs/intro.md": "# Intro\n\nMore.\n" });
     assert.deepEqual(types(end(line, id, "implementation")), ["gate-checked", "undeclared-diff", "phase-ended"]);
+  });
+});
+
+describe("a task that changes the checks map", () => {
+  const MAP = "filierai/checks.md";
+  const withCheck = (worktree, runs, when = "src/**") => {
+    const text = readFileSync(join(worktree, MAP), "utf8");
+    const added = `  - {id: c-added, when_touching: ["${when}"], runs: "${runs}", type: computational, decisions: [dh-0027]}\n`;
+    return { [MAP]: text.replace("structural:", `${added}structural:`) };
+  };
+
+  it("asks a person to read the checks it adds, without a hold and without running them", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 1") });
+    const ended = end(line, id, "implementation");
+    assert.deepEqual(types(ended), ["approval-requested"]);
+    assert.deepEqual([ended.waits, ended.ended, ended.gate.outcome], ["checks", false, "waits"]);
+    assert.deepEqual(ended.events[0].data.added, ["c-added"]);
+    assert.equal(ended.header.status, "waiting");
+    assert.deepEqual([next(line, id).waits_for, next(line, id).command], ["person", `answer ${id} checks`]);
+    assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("asks also for a check the diff does not select", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 0", "elsewhere/**") });
+    assert.equal(end(line, id, "implementation").waits, "checks");
+  });
+
+  it("does not hold the station when the hook runs the gate", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 0") });
+    const gate = exitGate(line, id, { actor: "hook" });
+    assert.deepEqual([gate.gate.outcome, gate.events], ["waits", []]);
+  });
+
+  it("once approved, runs the gate again with the checks as the task wrote them", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 4") });
+    end(line, id, "implementation");
+    const approved = answer(line, owner, id, "checks", { ...AS_OWNER, approve: true });
+    assert.deepEqual(types(approved), ["approval"]);
+    const step = next(line, id);
+    assert.deepEqual([step.waits_for, step.command, step.station], ["supervisor", `end ${id} implementation`, undefined]);
+
+    const held = end(line, id, "implementation");
+    assert.equal(held.gate.outcome, "held");
+    assert.match(held.gate.reason, /FAILED\s+c-added/);
+    assert.match(held.gate.reason, /--approved [0-9a-f]+\/[0-9a-f]+/);
+    assert.equal(next(line, id).station, "implementation");
+
+    commit(worktree, { [MAP]: readFileSync(join(worktree, MAP), "utf8").replace("exit 4", "exit 0") });
+    const again = end(line, id, "implementation");
+    assert.deepEqual([again.waits, types(again)], ["checks", ["approval-requested"]]);
+    answer(line, owner, id, "checks", { ...AS_OWNER, approve: true });
+    // The gate passes; a change of the filierai/ folder is also above the low threshold, by the line-folder rule.
+    const passed = end(line, id, "implementation");
+    assert.equal(passed.gate.outcome, "passed");
+    assert.deepEqual(types(passed), ["gate-checked", "undeclared-diff", "reassessment-proposed"]);
+    assert.deepEqual(checkState(line).problems, []);
+  });
+
+  it("when rejected, goes back to implementation as a rework", (t) => {
+    const { line, id, worktree } = implementing(t);
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 0") });
+    end(line, id, "implementation");
+    answer(line, owner, id, "checks", { ...AS_OWNER, approve: false, reason: "a check of its own is out of scope" });
+    assert.equal(next(line, id).cause, "rework");
+    assert.deepEqual(checkState(line).problems, []);
   });
 });

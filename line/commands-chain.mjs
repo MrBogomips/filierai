@@ -46,7 +46,8 @@ export const end = {
     const ended = result.events.findLast((event) => event.type === "phase-ended");
     const lines = [
       ...(result.gate ? [gateLine(task, result.gate)] : []),
-      ...(result.waits ? [`the diff of ${task} is beyond the task: a person answers with answer ${task} ${result.waits}`] : []),
+      ...(result.waits === "checks" ? [checksLine(task, result.gate.change)] : []),
+      ...(result.waits && result.waits !== "checks" ? [`the diff of ${task} is beyond the task: a person answers with answer ${task} ${result.waits}`] : []),
       ...(ended ? [`${phase} of ${task} ended ${ended.outcome}`] : []),
       ...(result.pullRequest ? [`pull request: ${result.pullRequest.url}`] : []),
       ...(result.header.status === "escalated" ? [`${task} is escalated: a person restarts it or abandons it`] : []),
@@ -56,8 +57,22 @@ export const end = {
   },
 };
 
+// What a person reads before answering: each check the task adds, rewrites or removes, whole.
+function checksLine(task, change) {
+  const show = (check) => `runs ${JSON.stringify(check?.runs)} when touching ${JSON.stringify(check?.when_touching ?? [])}`;
+  const { added = [], changed = [], removed = [] } = change.details ?? {};
+  return [
+    `${task} changes the checks map: a person reads these checks, then answers with answer ${task} checks`,
+    ...added.map((check) => `  ADDED ${check.id}: ${show(check)}`),
+    ...changed.map(({ id, before, after }) => `  CHANGED ${id}: ${show(before)}\n    now ${show(after)}`),
+    ...removed.map((check) => `  REMOVED ${check.id}: ${show(check)}`),
+  ].join("\n");
+}
+
 const gateLine = (task, gate) =>
-  gate.outcome === "passed"
+  gate.outcome === "waits"
+    ? `the gate of ${task} waits: the task changes checks of the map that no person has read (${[...gate.change.added, ...gate.change.changed, ...gate.change.removed].join(", ")}); end asks a person to read them`
+    : gate.outcome === "passed"
     ? `the gate of ${task} passed (attempt ${gate.attempt})`
     : `the gate of ${task} holds (attempt ${gate.attempt}, hold ${gate.holds}):\n${gate.reason}`;
 
@@ -93,14 +108,14 @@ export const request = {
 };
 
 export const answer = {
-  summary: "Records a person's answer: answer <task> phase|raise|declarations|pull-request --approve|--reject --role <role> [--reason <text>]",
+  summary: "Records a person's answer: answer <task> phase|raise|declarations|checks|pull-request --approve|--reject --role <role> [--reason <text>]",
   async run({ args, cwd, platform }) {
     const { values, positionals } = read(args, { ...PERSON, approve: FLAG, reject: FLAG });
     const [task, subject] = positionals;
     if (values.approve && values.reject) throw new Refusal("an answer is --approve or --reject, not both");
     const approve = values.approve ? true : values.reject ? false : undefined;
     const result = chain.answer(openLine(cwd), platform, task, subject, { approve, role: values.role, reason: values.reason });
-    const line = `${{ raise: "the raise", declarations: "what the diff touches beyond the declarations", "pull-request": "the pull request" }[subject] ?? "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
+    const line = `${{ raise: "the raise", declarations: "what the diff touches beyond the declarations", checks: "the checks the task changes", "pull-request": "the pull request" }[subject] ?? "the phase"} of ${task} is ${approve ? "approved" : "rejected"}; the task is ${result.header.status}`;
     return { text: withNotes([line, recorded(result)], result.notes), data: result };
   },
 };

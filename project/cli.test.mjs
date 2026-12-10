@@ -235,3 +235,56 @@ describe("frictions", () => {
     assert.match(result.out, /Friction: patterns\/endpoint \(missing-rule\)\nFriction: dh-0001 \(other\)/);
   }));
 });
+
+describe("checks of a map a person read", () => {
+  const added = '  - id: c-added\n    when_touching: ["src/**"]\n    runs: "exit 0"\n    type: computational\n';
+  const start = (root) => {
+    git(root, "init", "-q");
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "start");
+  };
+
+  it("names the map and gives the checks the change added, rewrote or removed, whole", withProject({}, async ({ root, write }) => {
+    start(root);
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace('runs: "exit 0"', 'runs: "exit 9"').replace("structural:", `${added}structural:`));
+    const data = JSON.parse((await runIn(["project", "checks", "--json", "--root", root])).out);
+    assert.match(data.map, /^[0-9a-f]{40,64}\/[0-9a-f]{40,64}$/);
+    assert.equal(data.approved, false);
+    assert.deepEqual(data.added, ["c-added"]);
+    assert.equal(data.details.added[0].runs, "exit 0");
+    assert.equal(data.details.changed[0].before.runs, "exit 0");
+    assert.equal(data.details.changed[0].after.runs, "exit 9");
+  }));
+
+  it("reports a check the change adds even when the diff selects none", withProject({}, async ({ root, write }) => {
+    start(root);
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace("structural:", `${added.replace("src/**", "nowhere/**")}structural:`));
+    const result = await runIn(["project", "checks", "--run", "--json", "--root", root]);
+    assert.deepEqual(JSON.parse(result.out).added, ["c-added"]);
+  }));
+
+  it("runs the change's checks when it is the map a person read", withProject({}, async ({ root, write }) => {
+    start(root);
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace("structural:", `${added}structural:`));
+    write("src/Api/InstrumentsEndpoints.cs", "changed\n");
+    const { map } = JSON.parse((await runIn(["project", "checks", "--json", "--root", root])).out);
+    const result = await runIn(["project", "checks", "--run", "--json", "--approved", map, "--root", root]);
+    const data = JSON.parse(result.out);
+    assert.equal(result.status, EXIT.ok, result.out);
+    assert.equal(data.approved, true);
+    assert.deepEqual(data.added, []);
+    assert.equal(data.results.find((check) => check.id === "c-added").outcome, "passed");
+  }));
+
+  it("trusts nothing new when the map changed since a person read it", withProject({}, async ({ root, write }) => {
+    start(root);
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace("structural:", `${added}structural:`));
+    write("src/Api/InstrumentsEndpoints.cs", "changed\n");
+    const { map } = JSON.parse((await runIn(["project", "checks", "--json", "--root", root])).out);
+    write("filierai/checks.md", FILES["filierai/checks.md"].replace("structural:", `${added.replace("exit 0", "exit 5")}structural:`));
+    const result = await runIn(["project", "checks", "--run", "--approved", map, "--root", root]);
+    assert.equal(result.status, EXIT.failed);
+    assert.match(result.out, /changed since a person read it/);
+    assert.match(result.out, /NOT-RUN\s+c-added/);
+  }));
+});

@@ -237,7 +237,7 @@ describe("types", () => {
     assert.deepEqual(one("approval", { outcome: "rejected", data: { subject: "release" } }), [
       "events[0].actor must be a person for approval",
       "events[0].reason is required when rejected",
-      "events[0].data.subject must be one of: phase, pull-request, declarations",
+      "events[0].data.subject must be one of: phase, pull-request, declarations, checks",
     ]);
   });
 
@@ -268,7 +268,7 @@ describe("types", () => {
   it("approval-requested names its subject", () => {
     assert.deepEqual(one("approval-requested", { data: { subject: "pull-request" } }), []);
     assert.deepEqual(one("approval-requested", { data: { subject: "lunch" } }), [
-      "events[0].data.subject must be one of: phase, pull-request, declarations",
+      "events[0].data.subject must be one of: phase, pull-request, declarations, checks",
     ]);
   });
 

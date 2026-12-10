@@ -67,6 +67,10 @@ function initialState() {
     reworks: 0, // phases started with the cause rework
     conflicts: 0, // phases started with the cause merge-conflict
     approvalOpen: null, // the subject
+    checksAsked: null, // the checks map a person is asked to read, while the request is open
+    checksChanged: null, // { added, changed, removed }: the IDs of the checks in that map that the task changes
+    checksRead: null, // the last checks map a person approved: its checks run as the task wrote them
+    checksToRun: false, // a person approved the checks map, and the gate has not run since
     blocked: null, // the ids that hold the task
     suspended: new Map(), // divergence -> scope
     escalated: false,
@@ -160,7 +164,8 @@ const RULES = {
 
   "approval-requested"(state, event) {
     if (state.approvalOpen) return ["asks while another request waits for its answer"];
-    const needs = { phase: state.phase !== null, "pull-request": state.phase === "merge", declarations: state.phase === "implementation" };
+    const implementing = state.phase === "implementation";
+    const needs = { phase: state.phase !== null, "pull-request": state.phase === "merge", declarations: implementing, checks: implementing };
     return needs[event.data.subject] ? [] : [`asks about ${event.data.subject} in a phase that does not have it`];
   },
 
@@ -338,6 +343,7 @@ const APPLY = {
     state.steps.set(event.phase, event.outcome);
     if (event.outcome === "skipped") return;
     state.phase = null;
+    state.checksToRun = false;
     if (event.phase === "implementation" && event.outcome === "passed") state.implementedHead = state.exitHead;
     state.lastEnded = { phase: event.phase, outcome: event.outcome, rejected: event.actor === "tool" && rejectionBefore(state) };
     // A chain without a review gives the place back when its implementation has passed.
@@ -346,6 +352,7 @@ const APPLY = {
   },
   "gate-checked"(state, event) {
     const passed = event.outcome === "passed";
+    if (event.data.gate === "implementation-exit") state.checksToRun = false;
     if (event.data.gate === "implementation-exit") {
       state.exitAttempts = event.data.attempt;
       if (!passed) state.exitHolds += 1;
@@ -362,9 +369,24 @@ const APPLY = {
   },
   "undeclared-diff": (state, event) => (state.undeclared = structuredClone(event.data)),
   "review-verdict": (state, event) => state.verdicts.set(event.data.reviewer, event.outcome),
-  "approval-requested": (state, event) => (state.approvalOpen = event.data.subject),
+  "approval-requested"(state, event) {
+    state.approvalOpen = event.data.subject;
+    if (event.data.subject === "checks") {
+      state.checksAsked = event.data.map;
+      const { added = [], changed = [], removed = [] } = event.data;
+      state.checksChanged = { added, changed, removed };
+    }
+  },
   approval(state, event) {
     state.approvalOpen = null;
+    if (event.data.subject === "checks") {
+      if (event.outcome !== "rejected") {
+        state.checksRead = state.checksAsked;
+        state.checksToRun = true;
+      }
+      state.checksAsked = null;
+      state.checksChanged = null;
+    }
     if (event.outcome !== "rejected" && event.data.subject === "phase") state.phaseApproved = true;
     if (event.outcome !== "rejected" && event.data.subject === "pull-request") state.pullRequestApproved = true;
   },

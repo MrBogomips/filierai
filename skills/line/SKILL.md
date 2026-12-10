@@ -21,12 +21,13 @@ For each task you were asked to move (`filierai line board` lists them), repeat:
      `command` starts with `merge`, run `filierai line merge <task>` once first. Only `merge` reads an approval the
      person gave on the platform. If the task still waits for a person after it, stop.
    - `supervisor`: you move, as below. `command` is the tool's command for this step.
-2. When `command` takes what a station makes (`declare`, `propose`, `store`, `end`, `request`, `verdict`), start the
-   `station` that `next` names, wait for what it returns, then run the commands of its row below. On a task you
-   find half way, what the tool already holds stands: a specification it stored, an approval, commits its gate
-   passed. Anything else a phase needs comes from a station you start, never from you. Any other `command`
-   (`start ...`, `checks ...`, `merge ...`) you run as it is, whatever `station` says: in a review, `checks` comes
-   before any reviewer.
+2. When `next` names a `station` and `command` takes what a station makes (`declare`, `propose`, `store`, `end`,
+   `request`, `verdict`), start that station, wait for what it returns, then run the commands of its row below. On
+   a task you find half way, what the tool already holds stands: a specification it stored, an approval, commits
+   its gate passed. Anything else a phase needs comes from a station you start, never from you. When `next` names
+   no `station`, and for any other `command` (`start ...`, `checks ...`, `merge ...`) whatever `station` says, run
+   the command as it is: in a review, `checks` comes before any reviewer; after a person has read the checks a
+   task changes, `end` runs them.
 3. After every command, ask `next` again: a command may leave the task waiting for a person, or blocked by another
    task (`start` then says what holds it), and then you stop for this task.
 4. A command that fails says why. Give the reason to the station whose file was refused and run the command again
