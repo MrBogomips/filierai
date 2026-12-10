@@ -27,7 +27,7 @@ along the line:
 - `filierai project`, the command the skills rely on: it validates the folder, shows the interview's coverage,
   selects and runs checks, reads the domain plugins' declarations and gathers frictions.
 
-The line is in acceptance testing on [V1, the laboratory equipment register](https://mrbogomips.github.io/filierai/cases/v1/),
+The line is in acceptance testing on [V1, the laboratory equipment register](https://mrbogomips.github.io/filierai-docs/cases/v1/),
 the first reference case.
 
 ## Requirements
@@ -51,7 +51,7 @@ Claude Code installs eng-skills from the same marketplace as a dependency.
 
 ## Documentation
 
-The documentation site, in English and Italian, is at <https://mrbogomips.github.io/filierai/>. It
+The documentation site, in English and Italian, is at <https://mrbogomips.github.io/filierai-docs/>. It
 documents the latest release only.
 
 ## License
