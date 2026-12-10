@@ -4,6 +4,7 @@
 
 import { basename, dirname } from "node:path";
 import { checkLineConfig } from "../line/config.mjs";
+import { readAnswers } from "./taxonomy.mjs";
 import { FOLDER } from "./folder.mjs";
 import {
   BODY_BUDGET,
@@ -64,7 +65,14 @@ export function validateFolder(folder, taxonomy, git = {}) {
 }
 
 // A domain plugin's tailoring reads pattern references from its own folder unless it points at FilierAI's.
-function validateTailoring(ctx, { file, patternRefs }) {
+function validateTailoring(ctx, { file, patternRefs, form }) {
+  if (form === "body") {
+    ctx.findings.push({
+      level: "signal",
+      file,
+      message: "pattern_refs is in the body, an earlier form: since contract 0.4 a tailoring file's keys are its front matter, and the plugin rewrites the file the next time it runs",
+    });
+  }
   if (patternRefs === null || patternRefs === PATTERNS_FOLDER) return;
   ctx.findings.push({
     level: "signal",
@@ -80,6 +88,9 @@ function validateIndex(ctx, entry) {
     f.error(`format must be "${FORMAT_VERSION}", the version of the folder's formats this tool reads`);
   }
   f.string("taxonomy");
+  if (header.taxonomy != null && ctx.taxonomy.version && String(header.taxonomy) !== ctx.taxonomy.version) {
+    f.signal(`the setup ran on taxonomy ${header.taxonomy}, FilierAI has ${ctx.taxonomy.version}: run it again to ask the new nodes and move the answers of retired ones, then set taxonomy`);
+  }
   if (!Array.isArray(header.plugins)) f.error("plugins must be a list, empty when no declaration was read");
   if (!Array.isArray(header.phases)) {
     f.error("phases must list the setup's phases");
@@ -147,6 +158,7 @@ function validateAnswer(ctx, entry) {
   if (!ID.session.test(session)) f.error(`the session folder "${session}" must be named <date>-<slug>`);
   const node = ctx.taxonomy.nodes.get(header.node);
   if (!node) f.error(`node "${header.node}" is not in the taxonomy`);
+  else if (node.status === "retired") f.signal(retiredMessage(ctx, header));
   else if (header.node !== basename(entry.file, ".md")) f.error(`node "${header.node}" must match the file name`);
   f.oneOf("outcome", OUTCOMES);
   if (header.outcome === "decided" && (header.answer == null || header.answer === "")) {
@@ -164,6 +176,14 @@ function validateAnswer(ctx, entry) {
   if (header.decision != null) f.refs("decision", { single: true });
   if (header.adr != null) f.refs("adr", { single: true });
   f.budget("interview");
+}
+
+// An answer on a retired node: what the interview reads it as, and what the setup does about it.
+function retiredMessage(ctx, header) {
+  const move = readAnswers(ctx.taxonomy.nodes, ctx.folder.interviews.map((entry) => entry.header)).moves.find((m) => m.from === header.node);
+  const to = move?.to;
+  if (move?.moved) return `node "${header.node}" is retired: the answer reads as one to ${to}, and the setup moves it there`;
+  return `node "${header.node}" is retired and its answer is not read: ${move?.why ?? "it has no replacement"}`;
 }
 
 function validateChecksMap(ctx, entry) {

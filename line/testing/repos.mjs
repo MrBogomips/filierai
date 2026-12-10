@@ -54,7 +54,7 @@ export function projectFiles() {
     "tests/Architecture/LayerTests.cs": "class LayerTests {}\n",
     "Directory.Packages.props": "<Project />\n",
     "docs/intro.md": "# Intro\n",
-    "filierai/README.md": entry('format: "0.1"\ntaxonomy: "0.5"\nplugins: []\nphases: []', "\n# FilierAI in this project\n"),
+    "filierai/README.md": entry('format: "0.1"\ntaxonomy: "0.6"\nplugins: []\nphases: []', "\n# FilierAI in this project\n"),
     "filierai/checks.md": entry(`
 checks:
   - {id: c-build-test, when_touching: ["src/**"], runs: "./check.sh", type: computational, decisions: [dh-0027]}

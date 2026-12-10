@@ -30,6 +30,12 @@ describe("a valid folder", () => {
     assert.deepEqual(errors(findings), []);
     assert.deepEqual(signals(findings), []);
   });
+
+  it("signals an index written on an earlier taxonomy", () => {
+    const findings = findingsFor(replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.5"'));
+    assert.deepEqual(errors(findings), []);
+    assert.match(signals(findings).join(), /the setup ran on taxonomy 0\.5, FilierAI has 0\.6/);
+  });
 });
 
 describe("the folder itself", () => {
@@ -164,7 +170,9 @@ describe("pattern commits on the integration branch", () => {
 });
 
 describe("tailoring files of the domain plugins", () => {
-  const tailoring = (value) => ({ ".eng-skills/api-design.md": `# Tailoring\n\n\`\`\`config\npattern_refs: ${value}\n\`\`\`\n` });
+  const tailoring = (value) => ({ ".eng-skills/api-design.md": `---\npattern_refs: ${value}\nother: kept\n---\n\n## Notes\n` });
+  const earlier = (value) => ({ ".eng-skills/api-design.md": `# Tailoring\n\n\`\`\`config\npattern_refs: ${value}\n\`\`\`\n` });
+  const about = (findings) => signals(findings).filter((s) => s.includes("pattern_refs"));
 
   it("signals a tailoring whose pattern_refs is not filierai/patterns", () => {
     assert.match(signals(findingsFor(tailoring("docs/patterns"))).join(),
@@ -172,7 +180,20 @@ describe("tailoring files of the domain plugins", () => {
   });
 
   it("accepts filierai/patterns, quoted or not", () => {
-    assert.deepEqual(signals(findingsFor(tailoring('"filierai/patterns"'))).filter((s) => s.includes("pattern_refs")), []);
+    assert.deepEqual(about(findingsFor(tailoring('"filierai/patterns"'))), []);
+    assert.deepEqual(about(findingsFor(tailoring("filierai/patterns/"))), []);
+  });
+
+  it("still reads a key in the body, the form before contract 0.4, and signals it", () => {
+    const found = about(findingsFor(earlier("docs/patterns")));
+    assert.equal(found.length, 2);
+    assert.match(found.join(), /in the body, an earlier form/);
+    assert.match(found.join(), /pattern_refs is docs\/patterns/);
+  });
+
+  it("reads the front matter over a body that says otherwise", () => {
+    const file = { ".eng-skills/api-design.md": "---\npattern_refs: filierai/patterns\n---\n\npattern_refs: docs/patterns\n" };
+    assert.deepEqual(about(findingsFor(file)), []);
   });
 });
 

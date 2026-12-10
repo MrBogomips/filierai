@@ -16,7 +16,7 @@ skill: null
 planned: false
 rules: []
 last_verified: '2026-12-07'
-order: 8
+order: 9
 ---
 
 # DevOps and platform

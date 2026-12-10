@@ -13,6 +13,7 @@ export const TAXONOMY_DIR = fileURLToPath(new URL("../taxonomy/", import.meta.ur
  * @typedef {{
  *   id: string, level: number, parent: string | null, question: string | null, options: string[],
  *   skip_if: string[], structural_category: string | null, plugin: string | null, order: number,
+ *   status?: "retired", replaced_by?: string | null,
  * }} TaxonomyNode
  */
 
@@ -32,6 +33,41 @@ export function readTaxonomy(dir = TAXONOMY_DIR) {
   return { version: String(index.generated_from.taxonomy), nodes };
 }
 
+/** Whether a node has left the taxonomy: its file stays, and the interview never asks it. */
+export const isRetired = (node) => node?.status === "retired";
+
+/**
+ * Reads answers recorded on retired nodes as answers to the nodes that replace them, as the contract asks of the
+ * consumer. Reading never moves a file: the setup does. An answer is not moved when the replacing node has an
+ * answer of its own, when the node was retired without a replacement, or when it skipped the node: the reason for
+ * skipping was given about a node that no longer exists, so the replacing node is asked again.
+ *
+ * @param {Map<string, TaxonomyNode>} nodes - The taxonomy.
+ * @param {{ node: string, outcome: string }[]} answers - The interview's answers.
+ * @returns {{ answers: object[], moves: { from: string, to: string | null, moved: boolean, why?: string }[] }}
+ *   The answers as the interview reads them, and what happened to each answer on a retired node.
+ */
+export function readAnswers(nodes, answers) {
+  const own = new Set(answers.filter((answer) => !isRetired(nodes.get(answer.node))).map((answer) => answer.node));
+  const moves = [];
+  const read = [];
+  for (const answer of answers) {
+    const node = nodes.get(answer.node);
+    if (!isRetired(node)) {
+      read.push(answer);
+      continue;
+    }
+    const to = node.replaced_by ?? null;
+    let why = null;
+    if (!to) why = "the node was retired without a replacement";
+    else if (own.has(to)) why = `${to} has an answer of its own`;
+    else if (answer.outcome === "skipped") why = `a skip of the retired node does not carry over: ${to} is asked again`;
+    moves.push({ from: answer.node, to, moved: why === null, ...(why ? { why } : {}) });
+    if (why === null) read.push({ ...answer, node: to, moved_from: answer.node });
+  }
+  return { answers: read, moves };
+}
+
 /**
  * Parses a `skip_if` condition, written `<node> == <value>` or `<node> != <value>`.
  *
@@ -46,6 +82,7 @@ export function parseCondition(condition) {
 /**
  * Says how far an interview has reached every node of the taxonomy.
  *
+ * Retired nodes are not listed: an answer recorded on one counts for the node that replaces it (`readAnswers`).
  * A node is covered by its own answer, by a skipped ancestor, or by a `skip_if` condition that the answers make
  * true. A condition on a node that has no answer yet is undecided, and does not skip; a skipped node reads as the
  * answer `none`, so that `frontend == none` holds when the frontend branch is skipped. A first-level node is a
@@ -58,8 +95,8 @@ export function parseCondition(condition) {
  *   is not skipped, or `unanswered`.
  */
 export function coverage(nodes, answers) {
-  const byNode = new Map(answers.map((answer) => [answer.node, answer]));
-  const ordered = [...nodes.values()].sort(byTaxonomyOrder(nodes));
+  const byNode = new Map(readAnswers(nodes, answers).answers.map((answer) => [answer.node, answer]));
+  const ordered = [...nodes.values()].filter((node) => !isRetired(node)).sort(byTaxonomyOrder(nodes));
   return ordered.map((node) => {
     const own = byNode.get(node.id);
     if (own) return { node: node.id, state: own.outcome, by: null };

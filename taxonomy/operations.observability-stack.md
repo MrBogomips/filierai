@@ -5,7 +5,7 @@ type: SBB
 scope: platform
 parent: operations
 question: Which products for logs, metrics and traces.
-options: [cloud-native, self-hosted-open-source, saas-vendor]
+options: [cloud-native, self-hosted-open-source, saas-vendor, none]
 recommended: null
 skip_if: []
 structural_category: null
@@ -14,7 +14,7 @@ plugin: ops-skills
 skill: observability
 planned: true
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-10'
 order: 69
 ---
 
@@ -22,4 +22,6 @@ order: 69
 
 Which products for logs, metrics and traces.
 
-Options: `cloud-native`, `self-hosted-open-source`, `saas-vendor`. Their trade-offs are not described yet in this taxonomy version.
+Options: `cloud-native`, `self-hosted-open-source`, `saas-vendor`, `none`. Their trade-offs are not described yet in this taxonomy version.
+
+`none` closes the node for a project that has no observability products: the choice is declared, not left open.

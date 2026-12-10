@@ -32,8 +32,8 @@ and git on the project's branch: no helper scripts, no temporary files, no calls
 Run `filierai project coverage` to see what is left, at the start and after each round.
 
 1. **Branches first.** For each first-level branch, ask once whether it applies, listing its nodes: a branch can
-   mix nodes of one method with nodes every project has (the tactical branch holds the database and persistence
-   nodes). When only some nodes do not apply, propose to skip those nodes, each with an answer file
+   mix nodes of one method with nodes every project has. The interview never asks a retired node: `filierai
+   project coverage` does not list it. When only some nodes do not apply, propose to skip those nodes, each with an answer file
    `outcome: skipped` and its reason, and keep the rest for the interview. Skip the whole branch, with one answer
    file on the first-level node and the reason in the person's words, only when none of its nodes applies. A branch
    that applies needs no file of its own.
@@ -53,6 +53,20 @@ Run `filierai project coverage` to see what is left, at the start and after each
 6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
    as `open` on the part they share and name the two owners.
 
+## Answers on retired nodes
+
+The taxonomy retires a node and names the node that replaces it. `filierai project check` signals each answer
+recorded on a retired node, and coverage reads it as the replacing node's while it stays where it is. Move it:
+
+- When the signal says the answer reads as one to the replacing node, rename the file in its session folder to the
+  replacing node and set `node` to it, keeping every other field. Then update every path that names the old file:
+  `sources` of decisions, the index in `README.md`, `realized_by` and the ADRs that cite it.
+- When the replacing node has an answer of its own, or the old answer was a skip, nothing is moved: a skip was
+  given about a node that no longer exists. Ask the replacing node in the interview if it has no answer, then
+  remove the old file and its paths.
+
+Tell the person what moved, in the same change.
+
 ## Phase `start`: repository start
 
 Write, from the answers:
@@ -66,6 +80,12 @@ Write, from the answers:
   reason to exist;
 - a short `## FilierAI` section in `AGENTS.md`: the folder, `filierai project check`, and that an agent reads the
   decisions and patterns that concern its change before writing code.
+- `.claude/settings.local.json`: `HARNESS_TRACE_DIR` in its `env`, set to the absolute path of the project's
+  `.filierai/traces` folder, written out in full: Claude Code does not expand variables there. The suite's plugins
+  that write traces put them there, one `<plugin>.jsonl` file each, and `filierai project traces` sums them. The
+  path is the person's machine's, so the file and the folder stay out of Git: check with `git check-ignore`, and add
+  what is not ignored to `.git/info/exclude`. Keep the other keys of the file. The variable reaches the sessions
+  started after it is set.
 - `line.md`: the line's configuration. Propose the defaults of its form, with the project's integration branch;
   `max_parallel`, the conflict strategy and the treatments are the person's, and the conflict strategy is a decision
   that `line.md` realizes. `fr-migration` lists the paths of the project's data migrations, from the `data-schema`

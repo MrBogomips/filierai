@@ -23,7 +23,7 @@ const missing = () => ({ status: null, stdout: "", stderr: "", error: new Error(
 
 const declaration = (name, values = {}) => ({
   name, installed: true, version: "0.10.0", status: "ok", warning: null,
-  contract: "0.3", principles: "0.3", taxonomy: "0.5", ...values,
+  contract: "0.4", principles: "0.5", taxonomy: "0.6", ...values,
 });
 const absent = (name) => ({ name, installed: false, version: null, status: "not-installed", contract: null });
 const SUITE = [declaration("eng-skills"), declaration("ui-skills"), declaration("sec-skills"), declaration("ops-skills")];

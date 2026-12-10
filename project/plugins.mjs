@@ -8,7 +8,10 @@ import { isAbsolute, join, resolve } from "node:path";
 import { parse } from "yaml";
 
 /** Contract versions whose declaration FilierAI reads. */
-export const READABLE_CONTRACTS = Object.freeze(["0.2", "0.3"]);
+export const READABLE_CONTRACTS = Object.freeze(["0.2", "0.3", "0.4"]);
+
+/** The contract this FilierAI follows. A plugin on an earlier readable one is read, with a warning. */
+export const CURRENT_CONTRACT = "0.4";
 
 /** The suite's domain plugins. eng-skills is a dependency of FilierAI; the others are used when installed. */
 export const SUITE_PLUGINS = Object.freeze(["eng-skills", "ui-skills", "sec-skills", "ops-skills"]);
@@ -69,12 +72,15 @@ function readOne(name, plugin) {
   }
   const contract = declaration.contract == null ? null : String(declaration.contract);
   const readable = READABLE_CONTRACTS.includes(contract);
+  let warning = null;
+  if (!readable) warning = `${name} declares contract ${contract}, which this FilierAI does not read (it reads ${READABLE_CONTRACTS.join(", ")})`;
+  else if (contract !== CURRENT_CONTRACT) {
+    warning = `${name} declares contract ${contract}, earlier than ${CURRENT_CONTRACT}: its nodes are read through the taxonomy's replacements, and it writes no traces; update it when a release follows ${CURRENT_CONTRACT}`;
+  }
   return row(name, {
     ...base,
     status: readable ? "ok" : "unknown-contract",
-    warning: readable
-      ? null
-      : `${name} declares contract ${contract}, which this FilierAI does not read (it reads ${READABLE_CONTRACTS.join(", ")})`,
+    warning,
     contract,
     principles: declaration.principles == null ? null : String(declaration.principles),
     taxonomy: declaration.taxonomy == null ? null : String(declaration.taxonomy),
@@ -123,17 +129,24 @@ function row(name, values) {
 }
 
 /**
- * Says which skill of an installed plugin carries the method of each node, from the declarations.
+ * Says which skill of an installed plugin carries the method of each node, from the declarations. A plugin on an
+ * earlier contract may declare a node the taxonomy has since retired: its method counts for the replacing node.
  *
  * @param {PluginDeclaration[]} declarations - The declarations.
+ * @param {Map<string, { status?: string, replaced_by?: string | null }>} [nodes] - The taxonomy, to follow
+ *   replacements; without it, nodes are taken as declared.
  * @returns {Map<string, string>} `<plugin>:<skill>` by node ID.
  */
-export function methodByNode(declarations) {
+export function methodByNode(declarations, nodes = new Map()) {
   const methods = new Map();
   for (const declaration of declarations) {
     if (declaration.status !== "ok") continue;
     for (const [skill, value] of Object.entries(declaration.skills)) {
-      for (const node of value.nodes) if (!methods.has(node)) methods.set(node, `${declaration.name}:${skill}`);
+      for (const declared of value.nodes) {
+        const known = nodes.get(declared);
+        const node = known?.status === "retired" ? known.replaced_by : declared;
+        if (node && !methods.has(node)) methods.set(node, `${declaration.name}:${skill}`);
+      }
     }
   }
   return methods;

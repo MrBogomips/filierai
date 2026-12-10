@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { coverage, parseCondition, readTaxonomy } from "./taxonomy.mjs";
+import { coverage, parseCondition, readAnswers, readTaxonomy } from "./taxonomy.mjs";
 
 const { version, nodes } = readTaxonomy();
 const stateOf = (rows, id) => rows.find((row) => row.node === id);
@@ -27,7 +27,7 @@ describe("skip_if conditions", () => {
 describe("coverage", () => {
   it("leaves every node unanswered before the interview, and every branch applying", () => {
     const rows = coverage(nodes, []);
-    assert.equal(rows.length, nodes.size);
+    assert.equal(rows.length, [...nodes.values()].filter((node) => node.status !== "retired").length);
     for (const row of rows) assert.equal(row.state, nodes.get(row.node).level === 1 ? "applies" : "unanswered");
   });
 
@@ -61,8 +61,40 @@ describe("coverage", () => {
   it("keeps a node's own answer over a skipped ancestor", () => {
     const rows = coverage(nodes, [
       { node: "tactical", outcome: "skipped" },
-      { node: "tactical.persistence", outcome: "open" },
+      { node: "tactical.read-side", outcome: "open" },
     ]);
-    assert.equal(stateOf(rows, "tactical.persistence").state, "open");
+    assert.equal(stateOf(rows, "tactical.read-side").state, "open");
+  });
+});
+
+describe("answers on retired nodes", () => {
+  const { nodes } = readTaxonomy();
+  const answer = (node, outcome = "decided", extra = {}) => ({ node, outcome, answer: "x", ...extra });
+
+  it("never lists a retired node", () => {
+    const rows = coverage(nodes, []);
+    assert.equal(rows.some((row) => row.node === "tactical.persistence"), false);
+    assert.ok(rows.some((row) => row.node === "persistence.data-access"));
+  });
+
+  it("reads an answer on a retired node as one to the node that replaces it", () => {
+    const { answers, moves } = readAnswers(nodes, [answer("tactical.persistence")]);
+    assert.deepEqual(answers.map((a) => [a.node, a.moved_from]), [["persistence.data-access", "tactical.persistence"]]);
+    assert.deepEqual(moves, [{ from: "tactical.persistence", to: "persistence.data-access", moved: true }]);
+    assert.equal(stateOf(coverage(nodes, [answer("tactical.persistence")]), "persistence.data-access").state, "decided");
+  });
+
+  it("keeps the replacing node's own answer", () => {
+    const { answers, moves } = readAnswers(nodes, [answer("tactical.orm", "decided", { answer: "full-orm" }), answer("persistence.orm", "decided", { answer: "micro-orm" })]);
+    assert.deepEqual(answers.map((a) => a.answer), ["micro-orm"]);
+    assert.equal(moves[0].moved, false);
+    assert.match(moves[0].why, /persistence\.orm has an answer of its own/);
+  });
+
+  it("does not carry a skip over: the replacing node is asked again", () => {
+    const { answers, moves } = readAnswers(nodes, [answer("tactical.database", "skipped", { reason: "no data" })]);
+    assert.deepEqual(answers, []);
+    assert.match(moves[0].why, /asked again/);
+    assert.equal(stateOf(coverage(nodes, [answer("tactical.database", "skipped")]), "persistence.database").state, "unanswered");
   });
 });
