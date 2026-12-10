@@ -1,7 +1,0 @@
-# No dependency runs an install script: both ship prebuilt binaries.
-allowBuilds:
-  esbuild: false
-  sharp: false
-minimumReleaseAgeExclude:
-  - '@astrojs/starlight@0.43.2'
-  - '@mrbogomips/*'

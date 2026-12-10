@@ -9,8 +9,7 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 
 ## Public repository
 
-- The repository is public. Everything in it is written in English, except the Italian pages of the site under
-  `site/src/content/docs/it/`.
+- The repository is public. Everything in it is written in English.
 - Read every change before pushing it. Published text never carries internal identifiers (requirement, decision or
   ticket IDs), local paths, client names or working notes.
 - No AI attribution of any kind in commits, pull requests, issues, comments, code or documents: no co-author lines,
@@ -31,12 +30,11 @@ This file holds the rules for every agent working in this repository. `CLAUDE.md
 | `tests/scenarios/` | Test material of the skills, outside their folders: for each skill, the requests it was measured on, the runs without it and with it, and why it exists |
 | `taxonomy/` | The suite taxonomy, a copy generated from a tagged release of `MrBogomips/filierai-hub`; never edited by hand |
 | `PRINCIPLES.md` | The suite's common principles, a copy generated from the same hub release; never edited by hand |
-| `site/` | The documentation site, on the MrBogomips site platform (Astro and Starlight) |
-| `.github/workflows/` | CI (`ci.yml`) and the site's publication (`pages.yml`) |
+| `.github/workflows/` | CI (`ci.yml`) |
 
 ## Commands
 
-Requirements: Node 24; pnpm 11 for the site.
+Requirements: Node 24.
 
 ```sh
 node --test scripts/*.test.mjs        # tests of the repository checks
@@ -47,11 +45,10 @@ node --test project/*.test.mjs        # tests of the project commands
 claude plugin validate .              # Claude Code's own manifest validation
 ```
 
-The site has its own commands: see `site/README.md`.
-
 ## Plugin manifest
 
-- `version` is the plugin's version, in semver. The site reads it from here: never repeat it elsewhere by hand.
+- `version` is the plugin's version, in semver. The documentation site, in `MrBogomips/filierai-docs`, documents
+  the release tagged with it: never repeat it elsewhere by hand.
 - The eng-skills dependency always carries a version range. Widen it only after checking FilierAI against the new
   eng-skills release.
 - `scripts/check-manifest.mjs` enforces both in CI: the range must have a lower and an upper bound.
@@ -78,16 +75,6 @@ The site has its own commands: see `site/README.md`.
 - FilierAI consumes the domain plugins' declarations and is not a domain plugin: it has no `filierai.yml` and does
   not run the hub's plugin checks.
 
-## Documentation site
-
-- The site documents only the latest release. Every page that shows reference content says which version it
-  documents.
-- Every page has an Italian twin with the same file name under `site/src/content/docs/it/`, except `404.md`.
-- Page titles, descriptions, headings, links and callouts follow `site/README.md`.
-- The site takes its look, URL, languages and checks from the site platform's packages: no colours, fonts or themes
-  of its own. In this repository "harness" means the engineering harness the plugin builds; the site tooling is
-  always "the site platform".
-
 ## Working documents
 
 | Location | Role | Git |
@@ -95,7 +82,6 @@ The site has its own commands: see `site/README.md`.
 | `docs/` | Documentation for the repository's readers (created when first needed) | committed |
 | `docs/design/` | The project's design documents: the plugin's formats and features. Each states whether it is a draft or approved | committed |
 | `docs/acceptance/` | Reports of acceptance runs: what was run, the outcome by criterion, and what the run does not show | committed |
-| `site/src/content/docs/` | The published documentation pages | committed |
 
 Session plans, scratch files and other working material of a single session stay out of this repository.
 
