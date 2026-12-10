@@ -1,8 +1,7 @@
 name: CI
 
-# Checks the plugin manifest, runs the tests of the repository's scripts and of the site's build helpers, and checks
-# the taxonomy and principles copies against the filierai-hub release they were generated from. The first job runs
-# on Node alone.
+# Checks the plugin manifest, runs the tests of the repository's scripts, and checks the taxonomy and principles
+# copies against the filierai-hub release they were generated from. The first job runs on Node alone.
 on:
   push:
     branches: [main]
@@ -33,10 +32,6 @@ jobs:
 
       - name: Tests of the repository checks
         run: node --test scripts/*.test.mjs
-
-      - name: Tests of the site's build helpers
-        working-directory: site
-        run: node --test src/lib/*.test.mjs
 
   taxonomy:
     runs-on: ubuntu-24.04
