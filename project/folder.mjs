@@ -108,9 +108,23 @@ function subfolders(folder) {
 function readTailoring(root) {
   return TAILORED_PLUGINS.flatMap((plugin) =>
     markdownFiles(join(root, `.${plugin}`)).map((path) => {
-      const match = readFileSync(path, "utf8").match(/^\s*pattern_refs:\s*(.+?)\s*$/m);
-      const value = match ? match[1].replace(/^["']|["']$/g, "").replace(/\/$/, "") : null;
-      return { file: relative(root, path), patternRefs: value };
+      const text = readFileSync(path, "utf8");
+      let header = null;
+      // A file without a front matter is in the earlier form, read below; a front matter that does not parse is
+      // reported, and its lines are not taken for that form.
+      if (/^---\r?\n/.test(text)) {
+        try {
+          header = readFrontMatter(text).header;
+        } catch (error) {
+          if (!error?.expected) throw error;
+          return { file: relative(root, path), patternRefs: null, form: "unreadable", problem: error.message };
+        }
+      }
+      const clean = (value) => String(value).replace(/^["']|["']$/g, "").replace(/\/$/, "");
+      if (header && header.pattern_refs != null) return { file: relative(root, path), patternRefs: clean(header.pattern_refs), form: "front-matter" };
+      // Before contract 0.4 the key could sit in a block of the body; the plugin rewrites the file when it runs.
+      const match = text.match(/^\s*pattern_refs:\s*(.+?)\s*$/m);
+      return { file: relative(root, path), patternRefs: match ? clean(match[1]) : null, form: match ? "body" : null };
     }),
   );
 }

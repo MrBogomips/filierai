@@ -4,6 +4,7 @@
 
 import { basename, dirname } from "node:path";
 import { checkLineConfig } from "../line/config.mjs";
+import { readAnswers } from "./taxonomy.mjs";
 import { FOLDER } from "./folder.mjs";
 import {
   BODY_BUDGET,
@@ -64,7 +65,18 @@ export function validateFolder(folder, taxonomy, git = {}) {
 }
 
 // A domain plugin's tailoring reads pattern references from its own folder unless it points at FilierAI's.
-function validateTailoring(ctx, { file, patternRefs }) {
+function validateTailoring(ctx, { file, patternRefs, form, problem }) {
+  if (form === "unreadable") {
+    ctx.findings.push({ level: "signal", file, message: `the front matter is not valid YAML, so pattern_refs is not read: ${problem}` });
+    return;
+  }
+  if (form === "body") {
+    ctx.findings.push({
+      level: "signal",
+      file,
+      message: "pattern_refs is in the body, an earlier form: since contract 0.4 a tailoring file's keys are its front matter, and the plugin rewrites the file the next time it runs",
+    });
+  }
   if (patternRefs === null || patternRefs === PATTERNS_FOLDER) return;
   ctx.findings.push({
     level: "signal",
@@ -80,6 +92,9 @@ function validateIndex(ctx, entry) {
     f.error(`format must be "${FORMAT_VERSION}", the version of the folder's formats this tool reads`);
   }
   f.string("taxonomy");
+  if (header.taxonomy != null && ctx.taxonomy.version && String(header.taxonomy) !== ctx.taxonomy.version) {
+    f.signal(`the setup ran on taxonomy ${header.taxonomy}, FilierAI has ${ctx.taxonomy.version}: run it again to ask the new nodes and move the answers of retired ones, then set taxonomy`);
+  }
   if (!Array.isArray(header.plugins)) f.error("plugins must be a list, empty when no declaration was read");
   if (!Array.isArray(header.phases)) {
     f.error("phases must list the setup's phases");
@@ -147,14 +162,13 @@ function validateAnswer(ctx, entry) {
   if (!ID.session.test(session)) f.error(`the session folder "${session}" must be named <date>-<slug>`);
   const node = ctx.taxonomy.nodes.get(header.node);
   if (!node) f.error(`node "${header.node}" is not in the taxonomy`);
+  else if (node.status === "retired") f.signal(retiredMessage(ctx, entry));
   else if (header.node !== basename(entry.file, ".md")) f.error(`node "${header.node}" must match the file name`);
   f.oneOf("outcome", OUTCOMES);
   if (header.outcome === "decided" && (header.answer == null || header.answer === "")) {
     f.error("a decided node needs its answer");
   }
-  if (node && header.outcome === "decided" && node.options?.length && !node.options.includes(header.answer)) {
-    f.signal(`answer "${header.answer}" is outside the node's options (${node.options.join(", ")})`);
-  }
+  optionsSignal(ctx, f, node, entry);
   if (["skipped", "open"].includes(header.outcome) && !nonEmpty(header.reason)) {
     f.error(`a ${header.outcome} node needs its reason`);
   }
@@ -164,6 +178,34 @@ function validateAnswer(ctx, entry) {
   if (header.decision != null) f.refs("decision", { single: true });
   if (header.adr != null) f.refs("adr", { single: true });
   f.budget("interview");
+}
+
+// A decided answer outside the options of the node it is read as: its own, or the replacing node of a retired one.
+// An answer on a retired node that is not read is not checked.
+function optionsSignal(ctx, f, node, entry) {
+  const { header } = entry;
+  if (!node || header.outcome !== "decided") return;
+  const move = node.status === "retired" ? moveOf(ctx, entry) : null;
+  const target = move ? (move.moved ? ctx.taxonomy.nodes.get(move.to) : null) : node;
+  if (!target?.options?.length || target.options.includes(header.answer)) return;
+  const whose = move ? `the options of ${target.id}` : "the node's options";
+  f.signal(`answer "${header.answer}" is outside ${whose} (${target.options.join(", ")})`);
+}
+
+// What happens to the answer of this file, found by its position among the interview's answers.
+function moveOf(ctx, entry) {
+  const answers = ctx.folder.interviews.map((item) => item.header);
+  const at = ctx.folder.interviews.indexOf(entry);
+  return readAnswers(ctx.taxonomy.nodes, answers).moves.find((m) => m.at === at) ?? null;
+}
+
+// An answer on a retired node: what the interview reads it as, and what the setup does about it.
+function retiredMessage(ctx, entry) {
+  const { header } = entry;
+  const move = moveOf(ctx, entry);
+  const to = move?.to;
+  if (move?.moved) return `node "${header.node}" is retired: the answer reads as one to ${to}, and the setup moves it there`;
+  return `node "${header.node}" is retired and its answer is not read: ${move?.why ?? "it has no replacement"}`;
 }
 
 function validateChecksMap(ctx, entry) {

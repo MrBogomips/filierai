@@ -30,6 +30,12 @@ describe("a valid folder", () => {
     assert.deepEqual(errors(findings), []);
     assert.deepEqual(signals(findings), []);
   });
+
+  it("signals an index written on an earlier taxonomy", () => {
+    const findings = findingsFor(replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.5"'));
+    assert.deepEqual(errors(findings), []);
+    assert.match(signals(findings).join(), /the setup ran on taxonomy 0\.5, FilierAI has 0\.6/);
+  });
 });
 
 describe("the folder itself", () => {
@@ -164,7 +170,9 @@ describe("pattern commits on the integration branch", () => {
 });
 
 describe("tailoring files of the domain plugins", () => {
-  const tailoring = (value) => ({ ".eng-skills/api-design.md": `# Tailoring\n\n\`\`\`config\npattern_refs: ${value}\n\`\`\`\n` });
+  const tailoring = (value) => ({ ".eng-skills/api-design.md": `---\npattern_refs: ${value}\nother: kept\n---\n\n## Notes\n` });
+  const earlier = (value) => ({ ".eng-skills/api-design.md": `# Tailoring\n\n\`\`\`config\npattern_refs: ${value}\n\`\`\`\n` });
+  const about = (findings) => signals(findings).filter((s) => s.includes("pattern_refs"));
 
   it("signals a tailoring whose pattern_refs is not filierai/patterns", () => {
     assert.match(signals(findingsFor(tailoring("docs/patterns"))).join(),
@@ -172,7 +180,27 @@ describe("tailoring files of the domain plugins", () => {
   });
 
   it("accepts filierai/patterns, quoted or not", () => {
-    assert.deepEqual(signals(findingsFor(tailoring('"filierai/patterns"'))).filter((s) => s.includes("pattern_refs")), []);
+    assert.deepEqual(about(findingsFor(tailoring('"filierai/patterns"'))), []);
+    assert.deepEqual(about(findingsFor(tailoring("filierai/patterns/"))), []);
+  });
+
+  it("still reads a key in the body, the form before contract 0.4, and signals it", () => {
+    const found = about(findingsFor(earlier("docs/patterns")));
+    assert.equal(found.length, 2);
+    assert.match(found.join(), /in the body, an earlier form/);
+    assert.match(found.join(), /pattern_refs is docs\/patterns/);
+  });
+
+  it("signals a front matter it cannot read, and does not take its lines for the earlier form", () => {
+    const file = { ".eng-skills/api-design.md": "---\npattern_refs: [docs\n---\n" };
+    const found = signals(findingsFor(file)).filter((s) => s.startsWith(".eng-skills/"));
+    assert.equal(found.length, 1, found.join("\n"));
+    assert.match(found[0], /front matter is not valid YAML/);
+  });
+
+  it("reads the front matter over a body that says otherwise", () => {
+    const file = { ".eng-skills/api-design.md": "---\npattern_refs: filierai/patterns\n---\n\npattern_refs: docs/patterns\n" };
+    assert.deepEqual(about(findingsFor(file)), []);
   });
 });
 
@@ -191,6 +219,47 @@ describe("interview answers", () => {
   it("signal an answer outside the node's options", () => {
     const changes = replaceIn("filierai/interviews/2026-12-08-start/architecture.style.md", "answer: monolith", "answer: blob");
     assert.match(signals(findingsFor(changes)).join(), /outside the node's options/);
+  });
+
+  describe("on a retired node", () => {
+    const retired = "filierai/interviews/2026-12-08-start/tactical.orm.md";
+    const ormAnswer = (answer) => ({
+      [retired]: FILES["filierai/interviews/2026-12-08-start/architecture.style.md"]
+        .replace("node: architecture.style", "node: tactical.orm").replace("answer: monolith", `answer: ${answer}`),
+    });
+    // The taxonomy with the options of one node changed, to tell the retired node's options from its replacement's.
+    const withOptions = (id, options) => {
+      const nodes = new Map(taxonomy.nodes);
+      nodes.set(id, { ...nodes.get(id), options });
+      return { ...taxonomy, nodes };
+    };
+    const findingsWith = (tax, changes) => {
+      const project = makeProject(changes);
+      try {
+        return validateFolder(readFolder(project.root), tax);
+      } finally {
+        project.cleanup();
+      }
+    };
+
+    it("check a moved answer against the options of the node that replaces it", () => {
+      const found = signals(findingsWith(withOptions("persistence.orm", ["micro-orm", "raw-sql"]), ormAnswer("full-orm"))).join();
+      assert.match(found, /answer "full-orm" is outside the options of persistence\.orm \(micro-orm, raw-sql\)/);
+    });
+
+    it("tell each file on the same retired node what happens to its own answer", () => {
+      const later = "filierai/interviews/2026-12-09-again/tactical.orm.md";
+      const skip = FILES["filierai/interviews/2026-12-08-start/tactical.md"].replace("node: tactical", "node: tactical.orm");
+      const found = signals(findingsWith(taxonomy, { ...ormAnswer("full-orm"), [later]: skip }));
+      assert.ok(found.some((s) => s.startsWith(`${later}:`) && /asked again/.test(s)), found.join("\n"));
+      assert.ok(found.some((s) => s.startsWith("filierai/interviews/2026-12-08-start/tactical.orm.md:") && /a later answer/.test(s)), found.join("\n"));
+    });
+
+    it("accept a moved answer the replacing node offers, whatever the retired node offered", () => {
+      const found = signals(findingsWith(withOptions("tactical.orm", ["other"]), ormAnswer("full-orm"))).join();
+      assert.doesNotMatch(found, /outside/);
+      assert.match(found, /reads as one to persistence\.orm/);
+    });
   });
 
   it("need the role a node is delegated to", () => {

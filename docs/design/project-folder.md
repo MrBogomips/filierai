@@ -31,8 +31,8 @@ filierai/
 ```
 
 Outside the folder FilierAI writes only its section of `AGENTS.md`, the code owners lines, the CI configuration and
-the `pattern_refs` key of the domain plugins' tailoring files (see [Patterns](#patterns)); the check signals a
-tailoring file, `.<plugin>/<skill>.md`, whose `pattern_refs` names another folder. Product decisions are not
+the `pattern_refs` key, in the front matter of the domain plugins' tailoring files (see [Patterns](#patterns)); the
+check signals a tailoring file, `.<plugin>/<skill>.md`, whose `pattern_refs` names another folder or sits in the body. Product decisions are not
 in the folder: they are ADRs, in the project's decision register.
 
 ## References
@@ -49,9 +49,9 @@ in the folder: they are ADRs, in the project's decision register.
 ```yaml
 ---
 format: "0.1"
-taxonomy: "0.5"
+taxonomy: "0.6"
 plugins:
-  - {name: eng-skills, version: 0.10.0, contract: "0.3", status: declared}
+  - {name: eng-skills, version: 0.10.0, contract: "0.4", status: declared}
   - {name: sec-skills, version: null, contract: null, status: not-installed}
 phases:
   - {id: start, status: approved, approved_by: tech-lead, date: 2026-12-08}
@@ -119,7 +119,7 @@ last_reviewed: 2026-12-08
 ```
 
 - **The same file as the domain plugin's.** The first fields, `pattern`, `rules`, `reference`, `commit` and
-  `variant`, are the code reference of the suite's interface contract (contract 0.3, C3). The file name is the
+  `variant`, are the code reference of the suite's interface contract (contract 0.4, C3). The file name is the
   pattern's ID, the ID of the domain plugin's pattern card. `variant` is the tailoring value of the rule's variant
   and is left out when the rule has none. The domain plugins read only those fields and keep the others, so one file
   serves both: setup sets the `pattern_refs` key of each domain plugin's tailoring to `filierai/patterns`.
@@ -157,6 +157,8 @@ date: 2026-12-08
 - A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
   other nodes. A first-level node that applies needs no file of its own.
 - A later session replaces an earlier answer to the same node.
+- An answer on a node the taxonomy has retired reads as one to the node that replaces it, unless that node has an
+  answer of its own or the answer is a skip; `filierai project check` signals it, and the setup moves the file.
 - Body: the recommendation with its pros and cons, and the person's comment. Budget: 25 lines.
 
 ## Checks map, `checks.md`

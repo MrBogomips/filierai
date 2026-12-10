@@ -15,12 +15,13 @@ plugin: eng-skills
 skill: null
 planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-10'
 order: 25
+status: retired
+replaced_by: persistence.concurrency
 ---
 
 # `tactical.concurrency`
 
-Optimistic or pessimistic concurrency, and where does the token live?
-
-Options: `optimistic`, `pessimistic`, `none`. Their trade-offs are not described yet in this taxonomy version.
+Retired in taxonomy 0.6 and replaced by `persistence.concurrency`, which keeps the question and the options. An answer recorded
+for this node moves to the new one.

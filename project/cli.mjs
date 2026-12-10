@@ -8,9 +8,10 @@ import { readFrontMatter } from "../line/front-matter.mjs";
 import { compareMaps, mapShapeProblem, runChecks, selectChecks } from "./checks.mjs";
 import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
-import { listInstalled, listSessionDirs, readDeclarations, SUITE_PLUGINS } from "./plugins.mjs";
+import { listInstalled, listSessionDirs, readDeclarations, retiredNodes, SUITE_PLUGINS } from "./plugins.mjs";
 import { applicableInstalls, compareSource, describePin, preferEnabled, readProjectSources } from "./sources.mjs";
 import { coverage, readTaxonomy } from "./taxonomy.mjs";
+import { readTraces, TRACE_VARIABLE } from "./traces.mjs";
 import { validateFolder } from "./validate.mjs";
 
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
@@ -41,6 +42,10 @@ export const COMMANDS = Object.freeze({
   plugins: {
     summary: "read the declarations of the suite's installed domain plugins [--from <plugin list JSON>]",
     run: commandPlugins,
+  },
+  traces: {
+    summary: "sum the runs the suite's plugins traced in HARNESS_TRACE_DIR, by plugin, skill and script [--dir <dir>]",
+    run: commandTraces,
   },
   frictions: {
     summary: "gather the frictions recorded in commits [--range <range>], or check one --message-file <file>",
@@ -83,7 +88,7 @@ export async function run(argv, io) {
   }
 }
 
-const VALUED = new Set(["--root", "--base", "--range", "--message-file", "--from", "--approved"]);
+const VALUED = new Set(["--root", "--base", "--range", "--message-file", "--from", "--approved", "--dir"]);
 const FLAGS = new Set(["--json", "--run"]);
 
 function parseOptions(args) {
@@ -254,15 +259,17 @@ async function commandPlugins({ root, from }) {
     ...plugins.filter(isFolder),
     ...preferEnabled(applicableInstalls(plugins.filter((plugin) => !isFolder(plugin)), root), sources.enabled),
   ];
+  const { nodes } = readTaxonomy();
   const declarations = readDeclarations(applicable).map((d) => ({
     ...d,
+    retired: retiredNodes(d, nodes),
     project: compareSource(sources.enabled.find((entry) => entry.name === d.name),
       applicable.filter((plugin) => String(plugin.id).split("@")[0] === d.name)),
   }));
   const sourceWarnings = declarations.map(sourceWarning).filter(Boolean);
-  const lines = declarations.map((d) => {
+  const lines = declarations.flatMap((d) => {
     const versions = d.contract ? ` contract ${d.contract}, principles ${d.principles}, taxonomy ${d.taxonomy}` : "";
-    return `${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`;
+    return [`${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`, ...d.retired.map(retiredLine(d.name))];
   });
   const warnings = [listError, ...sources.problems, ...declarations.map((d) => d.warning), ...sourceWarnings].filter(Boolean);
   lines.push(...warnings.map((warning) => `WARNING ${warning}`));
@@ -271,6 +278,12 @@ async function commandPlugins({ root, from }) {
     data: { plugins: declarations, warnings, listed, sourceProblems: sources.problems },
     failed: false,
   };
+}
+
+// A retired node a plugin still declares, and the node its method counts for.
+function retiredLine(plugin) {
+  return ({ skill, node, replaced_by: to }) =>
+    `  ${plugin}:${skill} declares ${node}, retired: ${to ? `read as ${to}` : "not read, the node has no replacement"}`;
 }
 
 // What the project enables, against what is installed: nothing when they agree.
@@ -346,6 +359,25 @@ function lines(text) {
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+async function commandTraces({ dir = process.env[TRACE_VARIABLE] }) {
+  if (!dir) throw refuse(`${TRACE_VARIABLE} is not set: the setup sets it in the project's .claude/settings.local.json, or give --dir`);
+  let traces;
+  try {
+    traces = readTraces(dir);
+  } catch (error) {
+    throw refuse(error.message);
+  }
+  const lines = traces.rows.map((row) => {
+    const what = [row.skill, row.script].filter(Boolean).join(" ");
+    const time = `${(row.duration_ms / 1000).toFixed(1)}s`;
+    return `${row.plugin} ${what}: ${row.runs} runs, ${row.ok} ok, ${row.failed} failed, ${row.not_run} not run, ${time}, last ${row.last}`;
+  });
+  lines.push(...traces.malformed.map((m) => `MALFORMED ${m.file}:${m.line}: ${m.problem}`));
+  const files = traces.files.length;
+  lines.push(`Traces: ${traces.events} events in ${files} files of ${dir}${traces.malformed.length ? `, ${traces.malformed.length} lines not read` : ""}`);
+  return { text: lines.join("\n"), data: traces, failed: false };
 }
 
 function usageError(io, problem) {

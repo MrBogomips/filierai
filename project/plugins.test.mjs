@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { methodByNode, pluginDirArgs, readDeclarations, readPluginDirs, SUITE_PLUGINS } from "./plugins.mjs";
+import { methodByNode, pluginDirArgs, retiredNodes, readDeclarations, readPluginDirs, SUITE_PLUGINS } from "./plugins.mjs";
+import { readTaxonomy } from "./taxonomy.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "filierai-plugins-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -17,9 +18,9 @@ function install(name, declaration) {
 
 const engSkills = install(
   "eng-skills",
-  `contract: "0.3"
-principles: "0.3"
-taxonomy: "0.5"
+  `contract: "0.4"
+principles: "0.5"
+taxonomy: "0.6"
 skills:
   clean-architecture:
     capabilities: [C1, C2]
@@ -42,7 +43,7 @@ describe("reading declarations", () => {
     const row = byName(rows, "eng-skills");
     assert.equal(row.status, "ok");
     assert.equal(row.warning, null);
-    assert.deepEqual([row.version, row.contract, row.principles, row.taxonomy], ["0.10.0", "0.3", "0.3", "0.5"]);
+    assert.deepEqual([row.version, row.contract, row.principles, row.taxonomy], ["0.10.0", "0.4", "0.5", "0.6"]);
     assert.deepEqual(row.skills["clean-architecture"].nodes, ["code.layering", "code.dependency-rule"]);
   });
 
@@ -51,6 +52,18 @@ describe("reading declarations", () => {
     const row = byName(readDeclarations([{ id: "sec-skills@m", version: "0.1.0", installPath: path }]), "sec-skills");
     assert.equal(row.status, "no-declaration");
     assert.match(row.warning, /sec-skills 0.1.0 has no filierai.yml/);
+  });
+
+  it("reads a plugin on contract 0.3 next to one on 0.4, with a warning and not an error", () => {
+    const older = install("ui-skills", 'contract: "0.3"\nprinciples: "0.3"\ntaxonomy: "0.5"\nskills:\n  ddd:\n    nodes: [tactical.persistence]\n');
+    const rows = readDeclarations([
+      { id: "eng-skills@m", installPath: engSkills },
+      { id: "ui-skills@m", installPath: older },
+    ]);
+    assert.equal(byName(rows, "eng-skills").warning, null);
+    const row = byName(rows, "ui-skills");
+    assert.equal(row.status, "ok");
+    assert.match(row.warning, /contract 0\.3, earlier than 0\.4/);
   });
 
   it("warns on a contract version it does not read", () => {
@@ -77,6 +90,27 @@ describe("method by node", () => {
     const rows = readDeclarations([{ id: "eng-skills@m", installPath: engSkills }]);
     assert.equal(methodByNode(rows).get("code.layering"), "eng-skills:clean-architecture");
     assert.equal(methodByNode(rows).has("tactical"), false);
+  });
+
+  it("gives the method a plugin declares on a retired node to the node that replaces it", () => {
+    const older = install("ui-skills-0-3", 'contract: "0.3"\nskills:\n  ddd:\n    nodes: [tactical.persistence]\n');
+    const rows = readDeclarations([{ id: "ui-skills@m", installPath: older }]);
+    const { nodes } = readTaxonomy();
+    const methods = methodByNode(rows, nodes);
+    assert.equal(methods.get("persistence.data-access"), "ui-skills:ddd");
+    assert.equal(methods.has("tactical.persistence"), false);
+  });
+});
+
+describe("retired nodes a plugin declares", () => {
+  it("lists each one with the node that replaces it", () => {
+    const older = install("ui-skills-retired", 'contract: "0.3"\nskills:\n  ddd:\n    nodes: [tactical.orm, code.layering]\n');
+    const rows = readDeclarations([{ id: "ui-skills@m", installPath: older }]);
+    const { nodes } = readTaxonomy();
+    assert.deepEqual(retiredNodes(byName(rows, "ui-skills"), nodes), [
+      { skill: "ddd", node: "tactical.orm", replaced_by: "persistence.orm" },
+    ]);
+    assert.deepEqual(retiredNodes(byName(rows, "eng-skills"), nodes), []);
   });
 });
 

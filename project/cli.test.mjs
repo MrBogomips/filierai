@@ -204,6 +204,19 @@ describe("plugins", () => {
     assert.equal(rows["ui-skills"].project, null);
   }));
 
+  it("says which node replaces a retired node a plugin declares", withProject({}, async ({ root }) => {
+    const path = join(root, "ui-skills");
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, "filierai.yml"), 'contract: "0.3"\nskills:\n  ddd:\n    nodes: [tactical.persistence]\n');
+    const list = join(root, "plugins.json");
+    writeFileSync(list, JSON.stringify([{ id: "ui-skills@m", version: "0.2.0", installPath: path }]));
+    const text = await runIn(["project", "plugins", "--from", list, "--root", root]);
+    assert.match(text.out, /ui-skills:ddd declares tactical\.persistence, retired: read as persistence\.data-access/);
+    const json = await runIn(["project", "plugins", "--json", "--from", list, "--root", root]);
+    const ui = JSON.parse(json.out).plugins.find((p) => p.name === "ui-skills");
+    assert.deepEqual(ui.retired, [{ skill: "ddd", node: "tactical.persistence", replaced_by: "persistence.data-access" }]);
+  }));
+
   it("keeps a plugin folder ahead of the project's own install", withProject({}, async ({ root }) => {
     mkdirSync(join(root, ".claude"), { recursive: true });
     writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "eng-skills@ref": true } }));

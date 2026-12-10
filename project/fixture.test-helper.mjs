@@ -12,7 +12,7 @@ export const FILES = Object.freeze({
   "docs/adr/0001-layered-crud.md": "# Layered CRUD\n",
   "filierai/README.md": `---
 format: "0.1"
-taxonomy: "0.5"
+taxonomy: "0.6"
 plugins:
   - {name: eng-skills, version: 0.9.0, status: no-declaration}
 phases:

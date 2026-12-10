@@ -14,12 +14,13 @@ plugin: eng-skills
 skill: null
 planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-10'
 order: 26
+status: retired
+replaced_by: persistence.orm
 ---
 
 # `tactical.orm`
 
-Which ORM or data access, and with which mapping conventions?
-
-Options: `full-orm`, `micro-orm`, `raw-sql`. Their trade-offs are not described yet in this taxonomy version.
+Retired in taxonomy 0.6 and replaced by `persistence.orm`, which keeps the question and the options. An answer recorded
+for this node moves to the new one.

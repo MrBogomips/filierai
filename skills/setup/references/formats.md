@@ -16,7 +16,7 @@ filierai/
 ```
 
 Outside the folder FilierAI writes only a section of `AGENTS.md`, the `CODEOWNERS` lines, the CI configuration and
-the `pattern_refs` key of the domain plugins' tailoring files.
+the `pattern_refs` key, in the front matter of the domain plugins' tailoring files.
 Product decisions are not here: they are ADRs, written by the plugin that keeps the project's decision register.
 
 ## References
@@ -33,7 +33,7 @@ Product decisions are not here: they are ADRs, written by the plugin that keeps 
 ```yaml
 ---
 format: "0.1"
-taxonomy: "0.5"
+taxonomy: "0.6"
 plugins:
   - {name: eng-skills, version: 0.9.0, contract: null, status: no-declaration}
   - {name: sec-skills, version: null, contract: null, status: not-installed}
@@ -142,7 +142,8 @@ date: 2026-12-08
 
 A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
 other nodes. A first-level node that applies needs no answer file: only its nodes do. `reason` is required for `skipped` and `open`. A later session
-replaces an earlier answer to the same node. Body: the recommendation with its pros and cons, and the person's
+replaces an earlier answer to the same node. An answer on a node the taxonomy has retired reads as one to the node that replaces it, unless that node has an
+answer of its own or the answer is a skip; `filierai project check` signals it, and the setup moves the file. Body: the recommendation with its pros and cons, and the person's
 comment. Budget: 25 lines.
 
 ## Checks map, `checks.md`

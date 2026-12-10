@@ -23,7 +23,7 @@ const missing = () => ({ status: null, stdout: "", stderr: "", error: new Error(
 
 const declaration = (name, values = {}) => ({
   name, installed: true, version: "0.10.0", status: "ok", warning: null,
-  contract: "0.3", principles: "0.3", taxonomy: "0.5", ...values,
+  contract: "0.4", principles: "0.5", taxonomy: "0.6", ...values,
 });
 const absent = (name) => ({ name, installed: false, version: null, status: "not-installed", contract: null });
 const SUITE = [declaration("eng-skills"), declaration("ui-skills"), declaration("sec-skills"), declaration("ops-skills")];
@@ -156,6 +156,17 @@ describe("the doctor", () => {
       assert.equal(byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills").remedy, "claude plugin enable ui-skills@ref");
     });
 
+    it("updates a plugin on an earlier contract in the project's scope, and says its pin holds it back", () => {
+      const ui = declaration("ui-skills", { source: "ref", contract: "0.3", taxonomy: "0.5", warning: "ui-skills declares contract 0.3, earlier than 0.4",
+        project: enables("ui-skills", "installed") });
+      const result = diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]);
+      const finding = byId(result, "plugin:ui-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.match(finding.detail, /contract 0\.3, earlier than 0\.4; the project's marketplace pins it at 0\.10\.0: an update needs a new pin first/);
+      assert.equal(finding.remedy, "claude plugin marketplace update ref && claude plugin update ui-skills@ref --scope project");
+      assert.equal(byId(result, "contract").remedy, "claude plugin update ui-skills@ref --scope project && claude plugin update filierai@mrbogomips");
+    });
+
     it("does not run the comparison when the project's settings cannot be read", () => {
       const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins: SUITE, listed: true, sourceProblems: [".claude/settings.json cannot be read"] })) }));
       assert.equal(byId(result, "plugin-sources").outcome, "not-run");
@@ -190,6 +201,27 @@ describe("the doctor", () => {
     assert.deepEqual(["plugin:eng-skills", "plugin:ui-skills", "plugin:sec-skills"].map((id) => byId(result, id).outcome),
       ["warning", "warning", "error"]);
     assert.equal(byId(result, "plugin:ui-skills").remedy, "claude plugin enable ui-skills@mrbogomips");
+  });
+
+  it("reads a plugin on contract 0.3 next to one on 0.4, and warns about the older one", () => {
+    const older = "ui-skills declares contract 0.3, earlier than 0.4: its nodes are read through the taxonomy's replacements";
+    const plugins = [
+      declaration("eng-skills"),
+      declaration("ui-skills", { version: "0.2.0", source: "ref", contract: "0.3", principles: "0.3", taxonomy: "0.5", warning: older }),
+      absent("sec-skills"), absent("ops-skills"),
+    ];
+    const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins, listed: true })) }));
+    assert.equal(byId(result, "plugin:eng-skills").outcome, "ok");
+    const ui = byId(result, "plugin:ui-skills");
+    assert.equal(ui.outcome, "warning");
+    assert.match(ui.detail, /contract 0\.3, earlier than 0\.4/);
+    assert.equal(ui.remedy, "claude plugin update ui-skills@ref");
+    const contract = byId(result, "contract");
+    assert.equal(contract.outcome, "warning");
+    assert.match(contract.detail, /ui-skills declares taxonomy 0\.5, FilierAI has 0\.6/);
+    assert.doesNotMatch(contract.detail, /eng-skills declares/);
+    assert.equal(contract.remedy, "claude plugin update ui-skills@ref && claude plugin update filierai@mrbogomips");
+    assert.equal(result.passed, true);
   });
 
   it("warns when a plugin declares another taxonomy, or eng-skills is outside the range", () => {

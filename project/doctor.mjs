@@ -151,11 +151,13 @@ function installFinding(plugin, listed) {
   const id = `plugin:${plugin.name}`;
   const required = plugin.name === REQUIRED_PLUGIN;
   // The marketplace the install came from, when its name is safe to paste in a command.
-  const marketplace = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(plugin.source ?? "") ? plugin.source : MARKETPLACE;
+  const marketplace = marketplaceOf(plugin);
   const install = `claude plugin install ${plugin.name}@${MARKETPLACE}`;
   const version = plugin.version ? ` ${plugin.version}` : "";
   switch (plugin.status) {
     case "ok":
+      // A plugin on an earlier contract FilierAI still reads: it works, and an update brings it to the current one.
+      if (plugin.warning) return earlierContract(plugin, version);
       return finding(id, OUTCOME.ok, `${plugin.name}${version}, contract ${plugin.contract}`);
     case "not-installed":
       if (!listed) return finding(id, OUTCOME.notRun, `${plugin.name}: the installed plugins could not be listed (claude plugin list)`);
@@ -173,6 +175,27 @@ function installFinding(plugin, listed) {
   }
 }
 
+// A plugin on an earlier contract FilierAI still reads. Installed from the project's own marketplace, it updates in
+// the project's scope, and only as far as the project's pin.
+function earlierContract(plugin, version) {
+  const pin = plugin.project?.state === "installed" ? describePin(plugin.project.pin) : null;
+  const held = pin ? `; the project's marketplace pins it at ${pin}: an update needs a new pin first` : "";
+  const refresh = plugin.project?.state === "installed" ? `claude plugin marketplace update ${marketplaceOf(plugin)} && ` : "";
+  return finding(`plugin:${plugin.name}`, OUTCOME.warning, `${plugin.name}${version}: ${plugin.warning.replace(/^\S+ /, "")}${held}`,
+    refresh + updateCommand(plugin));
+}
+
+// The command that updates a plugin, in the project's scope when the project enables it from its own marketplace.
+function updateCommand(plugin) {
+  const scope = plugin.project?.state === "installed" ? " --scope project" : "";
+  return `claude plugin update ${plugin.name}@${marketplaceOf(plugin)}${scope}`;
+}
+
+// The marketplace an install came from, when its name is safe to paste in a command; FilierAI's own otherwise.
+function marketplaceOf(plugin) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(plugin?.source ?? "") ? plugin.source : MARKETPLACE;
+}
+
 // The contract version itself is judged by `filierai project plugins`; this adds what only FilierAI's own copies and
 // manifest can say: the taxonomy and principles versions, and the range of the required dependency.
 function checkContract(ctx, data) {
@@ -181,12 +204,12 @@ function checkContract(ctx, data) {
   }
   const copies = readCopies(ctx.pluginRoot);
   const problems = [];
-  const behind = new Set();
+  const behind = new Map();
   for (const plugin of data.plugins.filter((p) => p.status === "ok")) {
     const before = problems.length;
     if (copies.taxonomy && plugin.taxonomy !== copies.taxonomy) problems.push(`${plugin.name} declares taxonomy ${plugin.taxonomy}, FilierAI has ${copies.taxonomy}`);
     if (copies.principles && plugin.principles !== copies.principles) problems.push(`${plugin.name} declares principles ${plugin.principles}, FilierAI has ${copies.principles}`);
-    if (problems.length > before) behind.add(plugin.name);
+    if (problems.length > before) behind.set(plugin.name, updateCommand(plugin));
   }
   const required = data.plugins.find((p) => p.name === REQUIRED_PLUGIN);
   const range = copies.range;
@@ -194,14 +217,14 @@ function checkContract(ctx, data) {
     const inRange = satisfies(required.version, range);
     if (inRange === false) {
       problems.push(`${REQUIRED_PLUGIN} ${required.version} is outside the range FilierAI accepts, ${range}`);
-      behind.add(REQUIRED_PLUGIN);
+      behind.set(REQUIRED_PLUGIN, updateCommand(required));
     }
     if (inRange === null) problems.push(`the range ${range} could not be read`);
   }
   if (problems.length === 0) {
     return finding("contract", OUTCOME.ok, `taxonomy ${copies.taxonomy ?? "?"}, principles ${copies.principles ?? "?"}`);
   }
-  const updates = [...behind, "filierai"].map((name) => `claude plugin update ${name}@${MARKETPLACE}`).join(" && ");
+  const updates = [...behind.values(), `claude plugin update filierai@${MARKETPLACE}`].join(" && ");
   return finding("contract", OUTCOME.warning, problems.join("; "), updates);
 }
 
