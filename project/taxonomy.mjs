@@ -38,33 +38,37 @@ export const isRetired = (node) => node?.status === "retired";
 
 /**
  * Reads answers recorded on retired nodes as answers to the nodes that replace them, as the contract asks of the
- * consumer. Reading never moves a file: the setup does. An answer is not moved when the replacing node has an
- * answer of its own, when the node was retired without a replacement, or when it skipped the node: the reason for
- * skipping was given about a node that no longer exists, so the replacing node is asked again.
+ * consumer. Reading never moves a file: the setup does. As a later session replaces an earlier answer, only the
+ * latest answer on a retired node is read. It is not moved when the replacing node has an answer of its own, when
+ * the node was retired without a replacement, or when it skipped the node: the reason for skipping was given about
+ * a node that no longer exists, so the replacing node is asked again.
  *
  * @param {Map<string, TaxonomyNode>} nodes - The taxonomy.
- * @param {{ node: string, outcome: string }[]} answers - The interview's answers.
- * @returns {{ answers: object[], moves: { from: string, to: string | null, moved: boolean, why?: string }[] }}
- *   The answers as the interview reads them, and what happened to each answer on a retired node.
+ * @param {{ node: string, outcome: string }[]} answers - The interview's answers, earliest session first.
+ * @returns {{ answers: object[], moves: { from: string, to: string | null, at: number, moved: boolean,
+ *   why?: string }[] }} The answers as the interview reads them, and what happened to each answer on a retired
+ *   node; `at` is the answer's position in `answers`.
  */
 export function readAnswers(nodes, answers) {
   const own = new Set(answers.filter((answer) => !isRetired(nodes.get(answer.node))).map((answer) => answer.node));
+  const latest = new Map(answers.map((answer, at) => [answer.node, at]));
   const moves = [];
   const read = [];
-  for (const answer of answers) {
+  answers.forEach((answer, at) => {
     const node = nodes.get(answer.node);
     if (!isRetired(node)) {
       read.push(answer);
-      continue;
+      return;
     }
     const to = node.replaced_by ?? null;
     let why = null;
-    if (!to) why = "the node was retired without a replacement";
+    if (latest.get(answer.node) !== at) why = `a later answer on ${answer.node} replaces it`;
+    else if (!to) why = "the node was retired without a replacement";
     else if (own.has(to)) why = `${to} has an answer of its own`;
     else if (answer.outcome === "skipped") why = `a skip of the retired node does not carry over: ${to} is asked again`;
-    moves.push({ from: answer.node, to, moved: why === null, ...(why ? { why } : {}) });
+    moves.push({ from: answer.node, to, at, moved: why === null, ...(why ? { why } : {}) });
     if (why === null) read.push({ ...answer, node: to, moved_from: answer.node });
-  }
+  });
   return { answers: read, moves };
 }
 

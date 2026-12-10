@@ -94,8 +94,9 @@ Write, from the answers:
   migrations has no `fr-migration`. The line starts once the setup is merged: the person runs `filierai line init
   <integration branch>`.
 
-Set the `pattern_refs` key of each installed domain plugin's tailoring file to `filierai/patterns`, so that the plugin
-and FilierAI read the same pattern files. A tailoring file a plugin writes later comes with its own default:
+Set the `pattern_refs` key, in the front matter of each installed domain plugin's tailoring file, to
+`filierai/patterns`, so that the plugin and FilierAI read the same pattern files. Keep the file's other keys and its
+body as they are. A tailoring file a plugin writes later comes with its own default:
 `filierai project check` signals every tailoring whose `pattern_refs` names another folder, so set it then.
 
 ## Phase `backend-reference`: the reference feature

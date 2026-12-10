@@ -80,7 +80,7 @@ describe("answers on retired nodes", () => {
   it("reads an answer on a retired node as one to the node that replaces it", () => {
     const { answers, moves } = readAnswers(nodes, [answer("tactical.persistence")]);
     assert.deepEqual(answers.map((a) => [a.node, a.moved_from]), [["persistence.data-access", "tactical.persistence"]]);
-    assert.deepEqual(moves, [{ from: "tactical.persistence", to: "persistence.data-access", moved: true }]);
+    assert.deepEqual(moves, [{ from: "tactical.persistence", to: "persistence.data-access", at: 0, moved: true }]);
     assert.equal(stateOf(coverage(nodes, [answer("tactical.persistence")]), "persistence.data-access").state, "decided");
   });
 
@@ -89,6 +89,16 @@ describe("answers on retired nodes", () => {
     assert.deepEqual(answers.map((a) => a.answer), ["micro-orm"]);
     assert.equal(moves[0].moved, false);
     assert.match(moves[0].why, /persistence\.orm has an answer of its own/);
+  });
+
+  it("reads only the latest answer on a retired node, as a later session replaces an earlier one", () => {
+    const sessions = [answer("tactical.orm", "decided", { answer: "full-orm" }), answer("tactical.orm", "skipped", { reason: "no data" })];
+    const { answers, moves } = readAnswers(nodes, sessions);
+    assert.deepEqual(answers, []);
+    assert.deepEqual(moves.map((m) => [m.at, m.moved]), [[0, false], [1, false]]);
+    assert.match(moves[0].why, /a later answer on tactical\.orm replaces it/);
+    assert.match(moves[1].why, /asked again/);
+    assert.equal(stateOf(coverage(nodes, sessions), "persistence.orm").state, "unanswered");
   });
 
   it("does not carry a skip over: the replacing node is asked again", () => {

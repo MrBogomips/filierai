@@ -191,6 +191,13 @@ describe("tailoring files of the domain plugins", () => {
     assert.match(found.join(), /pattern_refs is docs\/patterns/);
   });
 
+  it("signals a front matter it cannot read, and does not take its lines for the earlier form", () => {
+    const file = { ".eng-skills/api-design.md": "---\npattern_refs: [docs\n---\n" };
+    const found = signals(findingsFor(file)).filter((s) => s.startsWith(".eng-skills/"));
+    assert.equal(found.length, 1, found.join("\n"));
+    assert.match(found[0], /front matter is not valid YAML/);
+  });
+
   it("reads the front matter over a body that says otherwise", () => {
     const file = { ".eng-skills/api-design.md": "---\npattern_refs: filierai/patterns\n---\n\npattern_refs: docs/patterns\n" };
     assert.deepEqual(about(findingsFor(file)), []);
@@ -238,6 +245,14 @@ describe("interview answers", () => {
     it("check a moved answer against the options of the node that replaces it", () => {
       const found = signals(findingsWith(withOptions("persistence.orm", ["micro-orm", "raw-sql"]), ormAnswer("full-orm"))).join();
       assert.match(found, /answer "full-orm" is outside the options of persistence\.orm \(micro-orm, raw-sql\)/);
+    });
+
+    it("tell each file on the same retired node what happens to its own answer", () => {
+      const later = "filierai/interviews/2026-12-09-again/tactical.orm.md";
+      const skip = FILES["filierai/interviews/2026-12-08-start/tactical.md"].replace("node: tactical", "node: tactical.orm");
+      const found = signals(findingsWith(taxonomy, { ...ormAnswer("full-orm"), [later]: skip }));
+      assert.ok(found.some((s) => s.startsWith(`${later}:`) && /asked again/.test(s)), found.join("\n"));
+      assert.ok(found.some((s) => s.startsWith("filierai/interviews/2026-12-08-start/tactical.orm.md:") && /a later answer/.test(s)), found.join("\n"));
     });
 
     it("accept a moved answer the replacing node offers, whatever the retired node offered", () => {

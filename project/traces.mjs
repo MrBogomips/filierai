@@ -50,13 +50,19 @@ function eventProblem(event, plugin) {
   if (typeof event.version !== "string" || event.version === "") return "version is missing";
   if (event.skill === undefined && event.script === undefined) return "the event names neither a skill nor a script";
   if (event.skill !== undefined && (typeof event.skill !== "string" || !NAME.test(event.skill))) return "skill must be a skill's folder name";
-  if (event.script !== undefined && (typeof event.script !== "string" || !/^[^/\\][^\\]*$/.test(event.script))) {
+  if (event.script !== undefined && !isPluginPath(event.script)) {
     return "script must be a path relative to the plugin root, with / as the separator";
   }
   if (!isUtcTime(event.start)) return "start must be a UTC time, YYYY-MM-DDThh:mm:ssZ";
   if (!Number.isInteger(event.duration_ms) || event.duration_ms < 0) return "duration_ms must be whole milliseconds";
   if (!TRACE_OUTCOMES.includes(event.outcome)) return `outcome must be one of: ${TRACE_OUTCOMES.join(", ")}`;
   return null;
+}
+
+// A path relative to the plugin root, with / as the separator, that stays inside the root.
+function isPluginPath(script) {
+  if (typeof script !== "string" || script === "" || script.startsWith("/") || script.includes("\\")) return false;
+  return script.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
 // A time the format allows, and a real one: the calendar date and the clock survive a round trip through Date.
@@ -82,8 +88,12 @@ export function readTraces(dir) {
   for (const file of files) {
     const plugin = basename(file, SUFFIX);
     const lines = readFileSync(join(dir, file), "utf8").split("\n");
+    // A last line without its line feed is an event not written whole: it is reported and never read as a run.
     if (lines.at(-1) === "") lines.pop();
-    else malformed.push({ file, line: lines.length, problem: "the last event does not end with a line feed" });
+    else {
+      malformed.push({ file, line: lines.length, problem: "the last event does not end with a line feed" });
+      lines.pop();
+    }
     lines.forEach((line, index) => {
       const { event, problem } = readEvent(line, plugin);
       if (problem) {

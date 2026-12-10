@@ -16,7 +16,7 @@ filierai/
 ```
 
 Outside the folder FilierAI writes only a section of `AGENTS.md`, the `CODEOWNERS` lines, the CI configuration and
-the `pattern_refs` key of the domain plugins' tailoring files.
+the `pattern_refs` key, in the front matter of the domain plugins' tailoring files.
 Product decisions are not here: they are ADRs, written by the plugin that keeps the project's decision register.
 
 ## References

@@ -94,11 +94,17 @@ describe("the traces of a folder", () => {
   it("counts the lines it cannot read, and still reads the others", () => {
     const dir = folder({ "eng-skills.jsonl": `${lines(event(), "garbage", "")}${JSON.stringify(event())}` });
     const traces = readTraces(dir);
-    assert.equal(traces.events, 2);
+    assert.equal(traces.events, 1);
     assert.deepEqual(
       traces.malformed.map((m) => [m.line, m.problem]),
       [[4, "the last event does not end with a line feed"], [2, "not valid JSON"], [3, "blank line"]],
     );
+  });
+
+  it("refuses a script path that leaves the plugin root", () => {
+    for (const script of ["../x.py", "skills/../../x.py", "./x.py"]) {
+      assert.match(readEvent(JSON.stringify(event({ script })), "eng-skills").problem, /script must be a path/, script);
+    }
   });
 
   it("reads a folder that does not exist yet as one with no traces", () => {

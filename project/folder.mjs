@@ -110,10 +110,15 @@ function readTailoring(root) {
     markdownFiles(join(root, `.${plugin}`)).map((path) => {
       const text = readFileSync(path, "utf8");
       let header = null;
-      try {
-        header = readFrontMatter(text).header;
-      } catch {
-        // No front matter: the file is in an earlier form, read below.
+      // A file without a front matter is in the earlier form, read below; a front matter that does not parse is
+      // reported, and its lines are not taken for that form.
+      if (/^---\r?\n/.test(text)) {
+        try {
+          header = readFrontMatter(text).header;
+        } catch (error) {
+          if (!error?.expected) throw error;
+          return { file: relative(root, path), patternRefs: null, form: "unreadable", problem: error.message };
+        }
       }
       const clean = (value) => String(value).replace(/^["']|["']$/g, "").replace(/\/$/, "");
       if (header && header.pattern_refs != null) return { file: relative(root, path), patternRefs: clean(header.pattern_refs), form: "front-matter" };
