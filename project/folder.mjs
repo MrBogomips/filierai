@@ -20,6 +20,7 @@ export const FOLDER = "filierai";
  *   patterns: Entry[],
  *   interviews: Entry[],
  *   checks: Entry | null,
+ *   line: Entry | null,
  *   roles: Set<string> | null,
  *   tailoring: { file: string, patternRefs: string | null }[],
  *   problems: ReadProblem[],
@@ -43,6 +44,7 @@ export function readFolder(root) {
     patterns: [],
     interviews: [],
     checks: null,
+    line: null,
     roles: null,
     tailoring: readTailoring(root),
     problems: [],
@@ -52,6 +54,7 @@ export function readFolder(root) {
   const read = (path) => readEntry(root, path, folder.problems);
   folder.index = existsSync(join(base, "README.md")) ? read(join(base, "README.md")) : null;
   folder.checks = existsSync(join(base, "checks.md")) ? read(join(base, "checks.md")) : null;
+  folder.line = existsSync(join(base, "line.md")) ? read(join(base, "line.md")) : null;
   folder.decisions = markdownFiles(join(base, "decisions")).map(read).filter(Boolean);
   folder.patterns = markdownFiles(join(base, "patterns")).map(read).filter(Boolean);
   folder.interviews = subfolders(join(base, "interviews"))

@@ -3,6 +3,7 @@
 // check; a budget overrun or a stale reference is a signal for review and does not.
 
 import { basename, dirname } from "node:path";
+import { checkLineConfig } from "../line/config.mjs";
 import { FOLDER } from "./folder.mjs";
 import {
   BODY_BUDGET,
@@ -57,6 +58,7 @@ export function validateFolder(folder, taxonomy, git = {}) {
   for (const entry of folder.patterns) validatePattern(ctx, entry);
   for (const entry of folder.interviews) validateAnswer(ctx, entry);
   if (folder.checks) validateChecksMap(ctx, folder.checks);
+  if (folder.line) validateLineConfig(ctx, folder.line);
   for (const tailoring of folder.tailoring ?? []) validateTailoring(ctx, tailoring);
   return findings;
 }
@@ -198,6 +200,21 @@ function validateChecksMap(ctx, entry) {
     }
     if (!globList(area?.when_touching)) f.error(`structural "${area?.category}": when_touching must list path patterns from the project root`);
   }
+}
+
+// The line's configuration is read by the line's own checker, so that the folder and the line agree on its form.
+function validateLineConfig(ctx, entry) {
+  const f = fielder(ctx, entry);
+  let config;
+  try {
+    config = checkLineConfig(entry.header, entry.file);
+  } catch (error) {
+    if (!error?.expected) throw error;
+    for (const problem of error.problems ?? [error.message]) f.error(problem);
+    return;
+  }
+  const decision = config.conflict_strategy.decision;
+  f.ref(decision, "conflict_strategy.decision");
 }
 
 // A pattern's reference names the commit it was read at; a later change of the file may have moved the line.
