@@ -11,8 +11,9 @@ contract of the suite live in [filierai-hub](https://github.com/MrBogomips/filie
 
 ## Status
 
-Early development. The first skills are in development and not released yet; with them FilierAI sets up a project,
-checks its changes and moves tasks along the line:
+The first release is out. FilierAI installs only in Claude Code, from the mrbogomips marketplace
+(`/plugin install filierai@mrbogomips`). With its skills it sets up a project, checks its changes and moves tasks
+along the line:
 
 - `setup`: an interview over the suite's taxonomy that records each choice with its author, or the reason it was
   skipped, and writes the project's `filierai/` folder (decisions, patterns, checks map, role map);
@@ -31,7 +32,8 @@ the first reference case.
 
 ## Requirements
 
-- Claude Code with plugin dependency support.
+- Claude Code in a terminal, with plugin dependency support. The Claude web app refuses a plugin that ships executables
+  in `bin/`, as FilierAI does.
 - Node.js 24 or later, for the `filierai` command.
 - eng-skills 0.9.0 or a later 0.x release. Claude Code installs it with FilierAI and does not load FilierAI without
   it.

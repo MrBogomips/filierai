@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // FilierAI's command-line tool. Claude Code puts this folder on the command path while the plugin is enabled.
 // The first argument names the group: `line` for the line, `project` for the commands that read the filierai/ folder,
-// `doctor` for the check of the installation.
+// `doctor` for the check of the installation. `--version` and `--help` answer before any group is loaded, so they
+// work when a dependency is missing.
+
+import { readFileSync } from "node:fs";
 
 const io = {
   stdout: (text) => process.stdout.write(text),
@@ -16,8 +19,16 @@ if (process.argv[2] === "--help") {
       "Groups:\n  line     the line: tasks through their phases\n" +
       "  project  the project's filierai/ folder: check, coverage, checks, plugins, frictions\n" +
       "  doctor   check the installation of FilierAI and what it needs, and propose the fixes\n\n" +
-      'Run "filierai <group> --help" for the commands of a group.\n',
+      'Run "filierai <group> --help" for the commands of a group.\n' +
+      "\nOptions:\n  --version  print the plugin's version\n",
   );
+  process.exit(0);
+}
+
+// The plugin manifest is the only place that states the version.
+if (process.argv[2] === "--version") {
+  const manifest = new URL("../.claude-plugin/plugin.json", import.meta.url);
+  io.stdout(`${JSON.parse(readFileSync(manifest, "utf8")).version}\n`);
   process.exit(0);
 }
 

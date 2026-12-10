@@ -133,6 +133,18 @@ describe("executable", () => {
     assert.equal(result.stdout, `${pluginVersion}\n`);
   });
 
+  it("answers --version without a group", () => {
+    const result = spawnSync(BIN, ["--version"], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, `${pluginVersion}\n`);
+  });
+
+  it("lists --version in its help", () => {
+    const result = spawnSync(BIN, ["--help"], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /--version/);
+  });
+
   it("exits 2 on a usage error", () => {
     const result = spawnSync(BIN, [], { encoding: "utf8" });
     assert.equal(result.status, 2);
