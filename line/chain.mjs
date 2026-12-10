@@ -80,7 +80,10 @@ export function nextStep(line, state, id) {
     return step("person", "a person approves the pull request, on the platform or with answer", { command: `merge ${id} | answer ${id} pull-request` });
   }
   if (state.approvalOpen === "checks") {
-    return step("person", "a person reads the checks the task adds, rewrites or removes in filierai/checks.md, and answers", { command: `answer ${id} checks` });
+    const { added, changed, removed } = state.checksChanged ?? { added: [], changed: [], removed: [] };
+    const which = [["adds", added], ["rewrites", changed], ["removes", removed]].filter(([, ids]) => ids.length > 0).map(([verb, ids]) => `${verb} ${ids.join(", ")}`);
+    const show = `filierai project checks --base ${line.integrationRef} --root <worktree>`;
+    return step("person", `a person reads the checks the task ${which.join("; ")} in filierai/checks.md (${show} prints them), and answers`, { command: `answer ${id} checks` });
   }
   if (state.approvalOpen) return step("person", `a person answers the request about the ${state.approvalOpen}`, { command: `answer ${id} ${state.approvalOpen}` });
   if (!state.chainStarted) {

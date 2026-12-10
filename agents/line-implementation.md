@@ -21,11 +21,13 @@ merge conflict with the integration branch, a specification written again, or th
    `ref` when it has one, run it and read its failure; only then write the code that makes it pass. A proof that
    passes before the code changes proves nothing new: say so in what you return.
 3. Stay inside the paths the plan declares and inside the specification: no behaviour it does not ask for. Follow
-   the patterns and decisions the plan declares. Never change a check of `filierai/checks.md`, the specification
-   or anything under `filierai/work/`.
+   the patterns and decisions the plan declares. Never change the specification or anything under
+   `filierai/work/`. Change a check of `filierai/checks.md` only where the specification asks for it: a person
+   reads it before it runs.
 4. Run what the gate at the end of the phase runs, until both are green: `filierai project check` and
    `filierai project checks --run --base origin/<integration branch>`. The integration branch is
-   `integration.branch` in `filierai/line.md`; without a remote, use the local one.
+   `integration.branch` in `filierai/line.md`; without a remote, use the local one. When the gate's reason names
+   a checks map a person read, add `--approved <map>` as it says.
 5. When a fix corrects code that departed from a pattern or a decision of the project's `filierai/` folder, as a
    reviewer's finding says, record the friction on the correcting commit, as the last paragraph of its message:
 

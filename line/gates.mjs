@@ -53,9 +53,9 @@ export const approvedMap = (approved) => (approved ? ["--approved", approved] : 
  * @param {string} root - The worktree.
  * @param {string} base - The ref of the integration branch.
  * @param {string | null} [approved] - The checks map a person read.
- * @returns {{ map: string, added: string[], changed: string[], removed: string[], details: object } | null} The
- *   checks the task adds, rewrites or removes and that no person has read, with the map that holds them; null when
- *   there are none, or when the map cannot be read, which the project's check then reports.
+ * @returns {{ map: string, added: string[], changed: string[], removed: string[], details: object } |
+ *   { failed: string } | null} The checks the task adds, rewrites or removes and that no person has read, with
+ *   the map that holds them; `failed` when the maps could not be compared; null when there are none.
  */
 export function mapChange(root, base, approved = null) {
   const result = runProject(root, ["checks", "--base", base, "--json", ...approvedMap(approved)]);
@@ -63,9 +63,10 @@ export function mapChange(root, base, approved = null) {
   try {
     data = JSON.parse(result.stdout);
   } catch {
-    return null;
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? String(result.error) : ""}`.trim();
+    return { failed: output.slice(0, SHOWN) || "no output" };
   }
-  if (data.error || !Array.isArray(data.added)) return null;
+  if (data.error || !Array.isArray(data.added)) return { failed: data.error ?? "the output has no comparison" };
   const { map, added, changed, removed, details } = data;
   return added.length + changed.length + removed.length > 0 ? { map, added, changed, removed, details } : null;
 }
@@ -124,13 +125,17 @@ export function exitGate(line, id, { actor = "tool", check = projectCheck, readM
   if (diff.uncommitted.length > 0) problems.push(`work that is not committed: ${listed(diff.uncommitted)}`);
   const ofTheState = diff.paths.filter((file) => file.startsWith(`${STATE_FOLDER}/`));
   if (ofTheState.length > 0) problems.push(`the branch changes ${STATE_FOLDER}/, which only the tool writes, on its own branch: ${listed(ofTheState)}`);
-  // Checks the task added, rewrote or removed wait for a person, before any check runs: the station cannot answer
-  // for them, so they are not a hold.
-  if (problems.length === 0) {
-    const change = readMap(path, line.integrationRef, before.checksRead);
-    if (change) return { events: [], header, notes: [], gate: { outcome: "waits", change }, diff };
+  // Checks the task added, rewrote or removed wait for a person, and no check runs before: the station cannot
+  // answer for them, so they are not a hold. What the station can fix holds first, without them.
+  // A comparison that could not be made holds, without running anything: it could hide an unread check.
+  const change = readMap(path, line.integrationRef, before.checksRead);
+  if (change?.failed) problems.push(`the checks map could not be compared with the integration branch's:\n${change.failed}`);
+  else if (change && problems.length === 0) return { events: [], header, notes: [], gate: { outcome: "waits", change }, diff };
+  else if (!change) problems.push(...check(path, line.integrationRef, before.checksRead));
+  // The station runs what the gate runs: with the map a person read, it needs the same option.
+  if (problems.length > 0 && before.checksRead) {
+    problems.push(`a person read the checks map ${before.checksRead}: run filierai project checks with --approved ${before.checksRead}`);
   }
-  problems.push(...check(path, line.integrationRef, before.checksRead));
   const outcome = problems.length === 0 ? "passed" : "held";
   const reason = problems.join("\n");
 

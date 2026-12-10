@@ -143,7 +143,7 @@ async function commandChecks({ root, base, run: execute, approved }) {
   // A base map that cannot be read trusts nothing: every check of the change waits for a person to read it.
   const read = baseChecksMap(root, since);
   const baseMap = read && !mapShapeProblem(read) ? read : null;
-  const map = mapId(root);
+  const map = mapId(root, since);
   const isApproved = approved !== undefined && approved === map;
   const comparison = compareMaps(baseMap, folder.checks.header);
   const compared = isApproved ? readByAPerson(comparison, folder.checks.header) : comparison;
@@ -183,9 +183,13 @@ async function commandChecks({ root, base, run: execute, approved }) {
   return { text: lines.join("\n"), data, failed };
 }
 
-// What identifies a checks map a person read: the Git object ID of the file as the change holds it.
-function mapId(root) {
-  return git(root, ["hash-object", "--", `${FOLDER}/checks.md`]).trim();
+// What identifies a checks map a person read: the Git object IDs of the file as the change holds it and as the
+// base holds it, since the person read the differences between the two. `none` for a base without the file.
+function mapId(root, base) {
+  const change = git(root, ["hash-object", "--", `${FOLDER}/checks.md`]).trim();
+  const rev = git(root, ["merge-base", base, "HEAD"]).trim();
+  const atBase = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${rev}:./${FOLDER}/checks.md`], { cwd: root, encoding: "utf8" });
+  return `${change}/${atBase.status === 0 ? atBase.stdout.trim() : "none"}`;
 }
 
 // A map a person read: its checks run as the change wrote them. Its structural categories stay as the comparison

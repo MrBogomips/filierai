@@ -217,7 +217,8 @@ read them. Before any check runs, the tool compares the task's checks map with t
 When they differ in their checks and no person has approved this map, `end` asks a person, with
 `approval-requested` and `subject: checks`, and prints each check the task added, rewrote or removed. This is not
 a hold: the implementation station cannot answer for it, so the hook lets it stop. An approval names the map by
-the Git object ID of the file. The next `end` runs the gate again, and the project's checks take that map as the
+the Git object IDs of the file in the task and at its base, since the person read the differences between the two; a
+comparison that cannot be made holds. The next `end` runs the gate again, and the project's checks take that map as the
 task wrote it, with `filierai project checks --approved <map>`, in the review and the merge queue too. A rejection
 is a rework.
 

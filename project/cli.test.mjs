@@ -248,7 +248,7 @@ describe("checks of a map a person read", () => {
     start(root);
     write("filierai/checks.md", FILES["filierai/checks.md"].replace('runs: "exit 0"', 'runs: "exit 9"').replace("structural:", `${added}structural:`));
     const data = JSON.parse((await runIn(["project", "checks", "--json", "--root", root])).out);
-    assert.match(data.map, /^[0-9a-f]{40,64}$/);
+    assert.match(data.map, /^[0-9a-f]{40,64}\/[0-9a-f]{40,64}$/);
     assert.equal(data.approved, false);
     assert.deepEqual(data.added, ["c-added"]);
     assert.equal(data.details.added[0].runs, "exit 0");

@@ -244,7 +244,7 @@ describe("a task that changes the checks map", () => {
 
   it("asks a person to read the checks it adds, without a hold and without running them", (t) => {
     const { line, id, worktree } = implementing(t);
-    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 0") });
+    commit(worktree, { "src/Billing/Refund.cs": "class Refund {}\n", ...withCheck(worktree, "exit 1") });
     const ended = end(line, id, "implementation");
     assert.deepEqual(types(ended), ["approval-requested"]);
     assert.deepEqual([ended.waits, ended.ended, ended.gate.outcome], ["checks", false, "waits"]);
@@ -279,6 +279,7 @@ describe("a task that changes the checks map", () => {
     const held = end(line, id, "implementation");
     assert.equal(held.gate.outcome, "held");
     assert.match(held.gate.reason, /FAILED\s+c-added/);
+    assert.match(held.gate.reason, /--approved [0-9a-f]+\/[0-9a-f]+/);
     assert.equal(next(line, id).station, "implementation");
 
     commit(worktree, { [MAP]: readFileSync(join(worktree, MAP), "utf8").replace("exit 4", "exit 0") });
