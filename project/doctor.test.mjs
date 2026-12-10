@@ -156,6 +156,17 @@ describe("the doctor", () => {
       assert.equal(byId(diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]), "plugin:ui-skills").remedy, "claude plugin enable ui-skills@ref");
     });
 
+    it("updates a plugin on an earlier contract in the project's scope, and says its pin holds it back", () => {
+      const ui = declaration("ui-skills", { source: "ref", contract: "0.3", taxonomy: "0.5", warning: "ui-skills declares contract 0.3, earlier than 0.4",
+        project: enables("ui-skills", "installed") });
+      const result = diagnosePlugins([SUITE[0], ui, ...SUITE.slice(2)]);
+      const finding = byId(result, "plugin:ui-skills");
+      assert.equal(finding.outcome, "warning");
+      assert.match(finding.detail, /contract 0\.3, earlier than 0\.4; the project's marketplace pins it at 0\.10\.0: an update needs a new pin first/);
+      assert.equal(finding.remedy, "claude plugin marketplace update ref && claude plugin update ui-skills@ref --scope project");
+      assert.equal(byId(result, "contract").remedy, "claude plugin update ui-skills@ref --scope project && claude plugin update filierai@mrbogomips");
+    });
+
     it("does not run the comparison when the project's settings cannot be read", () => {
       const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins: SUITE, listed: true, sourceProblems: [".claude/settings.json cannot be read"] })) }));
       assert.equal(byId(result, "plugin-sources").outcome, "not-run");
