@@ -79,6 +79,18 @@ describe("the traces of a folder", () => {
     assert.equal(traces.rows.length, 2);
   });
 
+  it("compares the start of runs as times, with or without fractions of a second", () => {
+    const dir = folder({
+      "eng-skills.jsonl": lines(event({ start: "2026-12-10T09:30:00.250Z" }), event({ start: "2026-12-10T09:30:00Z" })),
+    });
+    assert.equal(readTraces(dir).rows[0].last, "2026-12-10T09:30:00.250Z");
+  });
+
+  it("refuses a start that is not a real time", () => {
+    const { problem } = readEvent(JSON.stringify(event({ start: "2026-13-45T09:30:00Z" })), "eng-skills");
+    assert.match(problem, /start must be a UTC time/);
+  });
+
   it("counts the lines it cannot read, and still reads the others", () => {
     const dir = folder({ "eng-skills.jsonl": `${lines(event(), "garbage", "")}${JSON.stringify(event())}` });
     const traces = readTraces(dir);

@@ -214,6 +214,39 @@ describe("interview answers", () => {
     assert.match(signals(findingsFor(changes)).join(), /outside the node's options/);
   });
 
+  describe("on a retired node", () => {
+    const retired = "filierai/interviews/2026-12-08-start/tactical.orm.md";
+    const ormAnswer = (answer) => ({
+      [retired]: FILES["filierai/interviews/2026-12-08-start/architecture.style.md"]
+        .replace("node: architecture.style", "node: tactical.orm").replace("answer: monolith", `answer: ${answer}`),
+    });
+    // The taxonomy with the options of one node changed, to tell the retired node's options from its replacement's.
+    const withOptions = (id, options) => {
+      const nodes = new Map(taxonomy.nodes);
+      nodes.set(id, { ...nodes.get(id), options });
+      return { ...taxonomy, nodes };
+    };
+    const findingsWith = (tax, changes) => {
+      const project = makeProject(changes);
+      try {
+        return validateFolder(readFolder(project.root), tax);
+      } finally {
+        project.cleanup();
+      }
+    };
+
+    it("check a moved answer against the options of the node that replaces it", () => {
+      const found = signals(findingsWith(withOptions("persistence.orm", ["micro-orm", "raw-sql"]), ormAnswer("full-orm"))).join();
+      assert.match(found, /answer "full-orm" is outside the options of persistence\.orm \(micro-orm, raw-sql\)/);
+    });
+
+    it("accept a moved answer the replacing node offers, whatever the retired node offered", () => {
+      const found = signals(findingsWith(withOptions("tactical.orm", ["other"]), ormAnswer("full-orm"))).join();
+      assert.doesNotMatch(found, /outside/);
+      assert.match(found, /reads as one to persistence\.orm/);
+    });
+  });
+
   it("need the role a node is delegated to", () => {
     const changes = replaceIn(path, "outcome: skipped", "outcome: delegated");
     assert.match(errors(findingsFor(changes)).join(), /delegated_to/);

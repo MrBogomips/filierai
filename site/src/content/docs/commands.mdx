@@ -1,21 +1,21 @@
 ---
 title: "Reference of the filierai command"
-description: "Reference of the filierai project commands: validate the filierai/ folder, show the interview coverage, select and run checks, read plugins, traces and frictions."
+description: "Reference of the filierai project commands: validate the filierai/ folder, show the interview coverage, select and run checks, read plugins, frictions."
 ---
 
 import Version from '../../components/Version.astro';
 
 The skills call a command-line tool, `filierai`, through its `project` group, for everything that must come out the same on every run. Claude Code puts it on the command path while the plugin is enabled. This page describes FilierAI <Version />.
 
-:::note
-FilierAI <Version /> is released, with the skills this page describes. It installs only in Claude Code, from the mrbogomips marketplace: see [Install FilierAI](/filierai/install/).
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
 :::
 
 Every command accepts `--json`, which prints the same result as JSON, and `--root <dir>`, the project's root, by default the current folder. The exit status is 0 when the command succeeded, 1 when it failed or refused, 2 when the call was malformed.
 
 ## <a id="check" />`filierai project check`
 
-Validates the `filierai/` folder: required fields, allowed values, IDs that match their file names, references that resolve, roles that the role map knows, pattern commits in the history of the current branch. It fails on a form error, and on a pattern commit that a squash merge left out of the history. It also reports signals that do not fail it: a body over its budget, a pattern whose canonical file changed since its commit, an answer outside the topic's options, a domain plugin's tailoring file whose `pattern_refs` does not name `filierai/patterns` or sits in the body of the file rather than in its front matter, an answer on a topic the taxonomy has retired, an index written on an earlier taxonomy.
+Validates the `filierai/` folder: required fields, allowed values, IDs that match their file names, references that resolve, roles that the role map knows, pattern commits in the history of the current branch. It fails on a form error, and on a pattern commit that a squash merge left out of the history. It also reports signals that do not fail it: a body over its budget, a pattern whose canonical file changed since its commit, an answer outside the topic's options, a domain plugin's tailoring file whose `pattern_refs` does not name `filierai/patterns`.
 
 ```text
 ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map
@@ -25,7 +25,7 @@ FilierAI check: failed (1 errors, 1 signals)
 
 ## <a id="coverage" />`filierai project coverage`
 
-Lists every topic of the taxonomy with its state: decided, delegated, open, skipped, or unanswered. A first-level topic that is not skipped shows as `applies`. A topic is skipped by its own answer, by a skipped branch, or by a condition on another answer, such as the frontend topics when the project has no frontend. A topic the taxonomy has retired is not listed: an answer recorded on it counts for the topic that replaces it, unless that topic has an answer of its own or the answer was a skip.
+Lists every topic of the taxonomy with its state: decided, delegated, open, skipped, or unanswered. A first-level topic that is not skipped shows as `applies`. A topic is skipped by its own answer, by a skipped branch, or by a condition on another answer, such as the frontend topics when the project has no frontend.
 
 ## <a id="checks" />`filierai project checks`
 
@@ -40,16 +40,7 @@ STRUCTURAL data-schema: 1 paths, no decision covers it
 
 ## <a id="plugins" />`filierai project plugins`
 
-Reads the declaration of each domain plugin of the suite that is installed, and shows its version and the versions of the suite's contract, principles and taxonomy it follows. A plugin that is missing, disabled, without a declaration or on a contract version FilierAI does not read gets a warning. A plugin on an earlier contract that FilierAI still reads gets a warning too, and the topics it declares that the taxonomy has retired count for the topics that replace them; the command never fails for it. It reads the plugins Claude Code has installed and those the running session loads with `--plugin-dir`, which take precedence. Installs in the scope of another project do not count. When the project's settings enable a plugin as `<plugin>@<marketplace>`, the command warns if it is not installed from there, is installed from another marketplace, or differs from the version the project's own marketplace pins. `--from <file>` reads the plugin list from a file instead.
-
-## <a id="traces" />`filierai project traces`
-
-Sums the runs that the suite's plugins recorded in the folder of `HARNESS_TRACE_DIR`, one `<plugin>.jsonl` file per plugin: for each plugin, skill and script, the runs, how many succeeded, failed or could not run, their total time and the last one. A line that is not an event of the format is listed apart and never counted as a run; fields the format does not name are ignored. The setup sets the variable in the project's `.claude/settings.local.json`; `--dir <dir>` reads another folder. It refuses when no folder is named.
-
-```text
-eng-skills adr: 3 runs, 2 ok, 0 failed, 1 not run, 0.8s, last 2026-12-10T09:30:00Z
-Traces: 3 events in 1 files of /home/dev/shop/.filierai/traces
-```
+Reads the declaration of each domain plugin of the suite that is installed, and shows its version and the versions of the suite's contract, principles and taxonomy it follows. A plugin that is missing, disabled, without a declaration or on a contract version FilierAI does not read gets a warning; the command never fails for it. It reads the plugins Claude Code has installed and those the running session loads with `--plugin-dir`, which take precedence. Installs in the scope of another project do not count. When the project's settings enable a plugin as `<plugin>@<marketplace>`, the command warns if it is not installed from there, is installed from another marketplace, or differs from the version the project's own marketplace pins. `--from <file>` reads the plugin list from a file instead.
 
 ## <a id="frictions" />`filierai project frictions`
 

@@ -153,6 +153,21 @@ export function methodByNode(declarations, nodes = new Map()) {
 }
 
 /**
+ * Lists the nodes a plugin's declaration names that the taxonomy has retired, with the node each one is read as.
+ *
+ * @param {PluginDeclaration} declaration - The plugin's declaration.
+ * @param {Map<string, { status?: string, replaced_by?: string | null }>} nodes - The taxonomy.
+ * @returns {{ skill: string, node: string, replaced_by: string | null }[]} One row per skill and retired node.
+ */
+export function retiredNodes(declaration, nodes) {
+  return Object.entries(declaration.skills).flatMap(([skill, value]) =>
+    value.nodes
+      .filter((node) => nodes.get(node)?.status === "retired")
+      .map((node) => ({ skill, node, replaced_by: nodes.get(node).replaced_by ?? null })),
+  );
+}
+
+/**
  * Lists the installed plugins through Claude Code's command line.
  *
  * @returns {{ plugins: any[], error: string | null }} The list, or why it could not be read.

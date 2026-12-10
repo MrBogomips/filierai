@@ -164,9 +164,7 @@ function validateAnswer(ctx, entry) {
   if (header.outcome === "decided" && (header.answer == null || header.answer === "")) {
     f.error("a decided node needs its answer");
   }
-  if (node && header.outcome === "decided" && node.options?.length && !node.options.includes(header.answer)) {
-    f.signal(`answer "${header.answer}" is outside the node's options (${node.options.join(", ")})`);
-  }
+  optionsSignal(ctx, f, node, header);
   if (["skipped", "open"].includes(header.outcome) && !nonEmpty(header.reason)) {
     f.error(`a ${header.outcome} node needs its reason`);
   }
@@ -178,9 +176,25 @@ function validateAnswer(ctx, entry) {
   f.budget("interview");
 }
 
+// A decided answer outside the options of the node it is read as: its own, or the replacing node of a retired one.
+// An answer on a retired node that is not read is not checked.
+function optionsSignal(ctx, f, node, header) {
+  if (!node || header.outcome !== "decided") return;
+  const move = node.status === "retired" ? moveOf(ctx, header) : null;
+  const target = move ? (move.moved ? ctx.taxonomy.nodes.get(move.to) : null) : node;
+  if (!target?.options?.length || target.options.includes(header.answer)) return;
+  const whose = move ? `the options of ${target.id}` : "the node's options";
+  f.signal(`answer "${header.answer}" is outside ${whose} (${target.options.join(", ")})`);
+}
+
+function moveOf(ctx, header) {
+  const answers = ctx.folder.interviews.map((entry) => entry.header);
+  return readAnswers(ctx.taxonomy.nodes, answers).moves.find((m) => m.from === header.node) ?? null;
+}
+
 // An answer on a retired node: what the interview reads it as, and what the setup does about it.
 function retiredMessage(ctx, header) {
-  const move = readAnswers(ctx.taxonomy.nodes, ctx.folder.interviews.map((entry) => entry.header)).moves.find((m) => m.from === header.node);
+  const move = moveOf(ctx, header);
   const to = move?.to;
   if (move?.moved) return `node "${header.node}" is retired: the answer reads as one to ${to}, and the setup moves it there`;
   return `node "${header.node}" is retired and its answer is not read: ${move?.why ?? "it has no replacement"}`;

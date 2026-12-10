@@ -7,13 +7,13 @@ import Version from '../../components/Version.astro';
 
 You want FilierAI in Claude Code, ready to set up a project. These steps install FilierAI <Version /> and its required domain plugin, eng-skills.
 
-:::note
-FilierAI <Version /> is released, with the skills this page describes. It installs only in Claude Code, from the mrbogomips marketplace: see [Install FilierAI](/filierai/install/).
+:::caution
+The skills this page describes are in development and not released yet: FilierAI <Version /> does not ship them.
 :::
 
 ## <a id="requirements" />Requirements
 
-- Claude Code in a terminal, with plugin dependency support. FilierAI installs only there: the Claude web app refuses a plugin that ships executables in a `bin/` folder, and FilierAI's `filierai` command is one.
+- Claude Code with plugin dependency support.
 - Node.js 24 or later: FilierAI's `filierai` command runs on it.
 - Git, and a project in a Git repository.
 
@@ -54,15 +54,6 @@ claude plugin install <plugin>@<marketplace> --scope project
 ```
 
 Until then the session works without the plugin, or with a copy installed from another marketplace at another version. The doctor tells both cases apart and gives the command for each plugin.
-
-When the project moves a pin to a new version, refresh the project's marketplace, then update the plugin in the same scope:
-
-```text
-claude plugin marketplace update <marketplace>
-claude plugin update <plugin>@<marketplace> --scope project
-```
-
-Running `install` again on a plugin that is already installed does not change its version. Restart the session to load the new one.
 
 ## <a id="local" />Install from a local folder
 

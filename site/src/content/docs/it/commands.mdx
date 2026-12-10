@@ -1,21 +1,21 @@
 ---
 title: "Riferimento dei comandi"
-description: "Riferimento dei comandi filierai project: validare la cartella filierai/, copertura dell'intervista, controlli da eseguire, plugin, tracce e frizioni."
+description: "Riferimento dei comandi filierai project: validare la cartella filierai/, copertura dell'intervista, controlli da eseguire, plugin e frizioni."
 ---
 
 import Version from '../../../components/Version.astro';
 
 Gli skill chiamano uno strumento a riga di comando, `filierai`, con il suo gruppo `project`, per tutto ciò che deve uscire uguale a ogni esecuzione. Claude Code lo mette nel percorso dei comandi mentre il plugin è attivo. Questa pagina descrive FilierAI <Version />.
 
-:::note
-FilierAI <Version /> è rilasciato, con gli skill che questa pagina descrive. Si installa solo in Claude Code, dal marketplace mrbogomips: vedi [Installare FilierAI](/filierai/it/install/).
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
 :::
 
 Ogni comando accetta `--json`, che stampa lo stesso risultato in JSON, e `--root <cartella>`, la radice del progetto, per default la cartella corrente. Il codice di uscita è 0 quando il comando è riuscito, 1 quando è fallito o ha rifiutato, 2 quando la chiamata era malformata.
 
 ## <a id="check" />`filierai project check`
 
-Valida la cartella `filierai/`: campi obbligatori, valori ammessi, identificativi uguali al nome del file, rimandi che si risolvono, ruoli che la mappa dei ruoli conosce, commit dei pattern nella storia del ramo corrente. Fallisce su un errore di forma, e sul commit di un pattern che uno squash merge ha lasciato fuori dalla storia. Riporta anche segnali che non lo fanno fallire: un corpo oltre il budget, un pattern il cui file canonico è cambiato dopo il suo commit, una risposta fuori dalle opzioni del tema, un file di tailoring di un plugin di dominio il cui `pattern_refs` non indica `filierai/patterns` o sta nel corpo del file invece che nel suo front matter, una risposta su un tema che la tassonomia ha ritirato, un indice scritto su una tassonomia precedente.
+Valida la cartella `filierai/`: campi obbligatori, valori ammessi, identificativi uguali al nome del file, rimandi che si risolvono, ruoli che la mappa dei ruoli conosce, commit dei pattern nella storia del ramo corrente. Fallisce su un errore di forma, e sul commit di un pattern che uno squash merge ha lasciato fuori dalla storia. Riporta anche segnali che non lo fanno fallire: un corpo oltre il budget, un pattern il cui file canonico è cambiato dopo il suo commit, una risposta fuori dalle opzioni del tema, un file di tailoring di un plugin di dominio il cui `pattern_refs` non indica `filierai/patterns`.
 
 ```text
 ERROR   filierai/decisions/dh-0003.md: decided_by: role "ceo" is not in the role map
@@ -25,7 +25,7 @@ FilierAI check: failed (1 errors, 1 signals)
 
 ## <a id="coverage" />`filierai project coverage`
 
-Elenca ogni tema della tassonomia con il suo stato: deciso, delegato, aperto, saltato o senza risposta. Un tema di primo livello non saltato compare come `applies`. Un tema è saltato dalla propria risposta, da un ramo saltato, o da una condizione su un'altra risposta, come i temi del frontend quando il progetto non ha frontend. Un tema che la tassonomia ha ritirato non compare: una risposta registrata su di esso vale per il tema che lo sostituisce, a meno che quel tema abbia una risposta propria o la risposta fosse un salto.
+Elenca ogni tema della tassonomia con il suo stato: deciso, delegato, aperto, saltato o senza risposta. Un tema di primo livello non saltato compare come `applies`. Un tema è saltato dalla propria risposta, da un ramo saltato, o da una condizione su un'altra risposta, come i temi del frontend quando il progetto non ha frontend.
 
 ## <a id="checks" />`filierai project checks`
 
@@ -40,16 +40,7 @@ STRUCTURAL data-schema: 1 paths, no decision covers it
 
 ## <a id="plugins" />`filierai project plugins`
 
-Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostra la sua versione e le versioni del contratto, dei principi e della tassonomia della suite che segue. Un plugin assente, disattivato, senza dichiarazione o su una versione del contratto che FilierAI non legge riceve un avviso. Riceve un avviso anche un plugin su un contratto precedente che FilierAI legge ancora, e i temi che dichiara e che la tassonomia ha ritirato valgono per i temi che li sostituiscono; il comando non fallisce mai per questo. Legge i plugin installati in Claude Code e quelli che la sessione in corso carica con `--plugin-dir`, che hanno la precedenza. Le installazioni nell'ambito di un altro progetto non contano. Quando le impostazioni del progetto abilitano un plugin come `<plugin>@<marketplace>`, il comando avvisa se non è installato da lì, se è installato da un altro marketplace, o se differisce dalla versione che il marketplace del progetto fissa. `--from <file>` legge invece l'elenco dei plugin da un file.
-
-## <a id="traces" />`filierai project traces`
-
-Somma le esecuzioni che i plugin della suite hanno registrato nella cartella di `HARNESS_TRACE_DIR`, un file `<plugin>.jsonl` per plugin: per ogni plugin, skill e script, le esecuzioni, quante sono riuscite, fallite o non eseguite, il loro tempo totale e l'ultima. Una riga che non è un evento del formato viene elencata a parte e non conta mai come esecuzione; i campi che il formato non nomina vengono ignorati. Il setup imposta la variabile nel `.claude/settings.local.json` del progetto; `--dir <cartella>` legge un'altra cartella. Rifiuta quando nessuna cartella è indicata.
-
-```text
-eng-skills adr: 3 runs, 2 ok, 0 failed, 1 not run, 0.8s, last 2026-12-10T09:30:00Z
-Traces: 3 events in 1 files of /home/dev/shop/.filierai/traces
-```
+Legge la dichiarazione di ogni plugin di dominio della suite installato, e mostra la sua versione e le versioni del contratto, dei principi e della tassonomia della suite che segue. Un plugin assente, disattivato, senza dichiarazione o su una versione del contratto che FilierAI non legge riceve un avviso; il comando non fallisce mai per questo. Legge i plugin installati in Claude Code e quelli che la sessione in corso carica con `--plugin-dir`, che hanno la precedenza. Le installazioni nell'ambito di un altro progetto non contano. Quando le impostazioni del progetto abilitano un plugin come `<plugin>@<marketplace>`, il comando avvisa se non è installato da lì, se è installato da un altro marketplace, o se differisce dalla versione che il marketplace del progetto fissa. `--from <file>` legge invece l'elenco dei plugin da un file.
 
 ## <a id="frictions" />`filierai project frictions`
 

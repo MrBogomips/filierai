@@ -7,13 +7,13 @@ import Version from '../../../components/Version.astro';
 
 Vuoi FilierAI in Claude Code, pronto a configurare un progetto. Questi passi installano FilierAI <Version /> e il plugin di dominio che richiede, eng-skills.
 
-:::note
-FilierAI <Version /> è rilasciato, con gli skill che questa pagina descrive. Si installa solo in Claude Code, dal marketplace mrbogomips: vedi [Installare FilierAI](/filierai/it/install/).
+:::caution
+Gli skill che questa pagina descrive sono in sviluppo e non ancora rilasciati: FilierAI <Version /> non li contiene.
 :::
 
 ## <a id="requirements" />Requisiti
 
-- Claude Code in un terminale, con il supporto alle dipendenze fra plugin. FilierAI si installa solo lì: l'app web di Claude rifiuta un plugin che porta eseguibili in una cartella `bin/`, e il comando `filierai` di FilierAI è uno di questi.
+- Claude Code con il supporto alle dipendenze fra plugin.
 - Node.js 24 o successivo: il comando `filierai` di FilierAI gira su Node.
 - Git, e un progetto in un repository Git.
 
@@ -54,15 +54,6 @@ claude plugin install <plugin>@<marketplace> --scope project
 ```
 
 Fino ad allora la sessione lavora senza il plugin, o con una copia installata da un altro marketplace e a un'altra versione. Il doctor distingue i due casi e dà il comando per ogni plugin.
-
-Quando il progetto sposta un pin a una nuova versione, aggiorna il marketplace del progetto, poi il plugin nello stesso ambito:
-
-```text
-claude plugin marketplace update <marketplace>
-claude plugin update <plugin>@<marketplace> --scope project
-```
-
-Eseguire di nuovo `install` su un plugin già installato non ne cambia la versione. Riavvia la sessione per caricare la nuova.
 
 ## <a id="local" />Installare da una cartella locale
 

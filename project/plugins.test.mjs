@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { methodByNode, pluginDirArgs, readDeclarations, readPluginDirs, SUITE_PLUGINS } from "./plugins.mjs";
+import { methodByNode, pluginDirArgs, retiredNodes, readDeclarations, readPluginDirs, SUITE_PLUGINS } from "./plugins.mjs";
 import { readTaxonomy } from "./taxonomy.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "filierai-plugins-"));
@@ -99,6 +99,18 @@ describe("method by node", () => {
     const methods = methodByNode(rows, nodes);
     assert.equal(methods.get("persistence.data-access"), "ui-skills:ddd");
     assert.equal(methods.has("tactical.persistence"), false);
+  });
+});
+
+describe("retired nodes a plugin declares", () => {
+  it("lists each one with the node that replaces it", () => {
+    const older = install("ui-skills-retired", 'contract: "0.3"\nskills:\n  ddd:\n    nodes: [tactical.orm, code.layering]\n');
+    const rows = readDeclarations([{ id: "ui-skills@m", installPath: older }]);
+    const { nodes } = readTaxonomy();
+    assert.deepEqual(retiredNodes(byName(rows, "ui-skills"), nodes), [
+      { skill: "ddd", node: "tactical.orm", replaced_by: "persistence.orm" },
+    ]);
+    assert.deepEqual(retiredNodes(byName(rows, "eng-skills"), nodes), []);
   });
 });
 

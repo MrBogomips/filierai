@@ -53,10 +53,17 @@ function eventProblem(event, plugin) {
   if (event.script !== undefined && (typeof event.script !== "string" || !/^[^/\\][^\\]*$/.test(event.script))) {
     return "script must be a path relative to the plugin root, with / as the separator";
   }
-  if (typeof event.start !== "string" || !START.test(event.start)) return "start must be a UTC time, YYYY-MM-DDThh:mm:ssZ";
+  if (!isUtcTime(event.start)) return "start must be a UTC time, YYYY-MM-DDThh:mm:ssZ";
   if (!Number.isInteger(event.duration_ms) || event.duration_ms < 0) return "duration_ms must be whole milliseconds";
   if (!TRACE_OUTCOMES.includes(event.outcome)) return `outcome must be one of: ${TRACE_OUTCOMES.join(", ")}`;
   return null;
+}
+
+// A time the format allows, and a real one: the calendar date and the clock survive a round trip through Date.
+function isUtcTime(start) {
+  if (typeof start !== "string" || !START.test(start)) return false;
+  const time = Date.parse(start);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 19) === start.slice(0, 19);
 }
 
 /**
@@ -108,7 +115,7 @@ const key = (row) => `${row.plugin}\u0000${row.skill ?? ""}\u0000${row.script ??
 function add(rows, event) {
   const row = { plugin: event.plugin, skill: event.skill ?? null, script: event.script ?? null };
   const id = key(row);
-  const current = rows.get(id) ?? { ...row, runs: 0, ok: 0, failed: 0, not_run: 0, duration_ms: 0, versions: [], last: "" };
+  const current = rows.get(id) ?? { ...row, runs: 0, ok: 0, failed: 0, not_run: 0, duration_ms: 0, versions: [], last: null };
   const versions = current.versions.includes(event.version) ? current.versions : [...current.versions, event.version];
   rows.set(id, {
     ...current,
@@ -116,6 +123,6 @@ function add(rows, event) {
     [event.outcome]: current[event.outcome] + 1,
     duration_ms: current.duration_ms + event.duration_ms,
     versions,
-    last: event.start > current.last ? event.start : current.last,
+    last: current.last === null || Date.parse(event.start) > Date.parse(current.last) ? event.start : current.last,
   });
 }

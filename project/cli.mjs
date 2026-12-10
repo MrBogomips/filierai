@@ -8,7 +8,7 @@ import { readFrontMatter } from "../line/front-matter.mjs";
 import { compareMaps, mapShapeProblem, runChecks, selectChecks } from "./checks.mjs";
 import { FOLDER, readFolder } from "./folder.mjs";
 import { gatherFrictions, readCommits, readTrailers } from "./frictions.mjs";
-import { listInstalled, listSessionDirs, readDeclarations, SUITE_PLUGINS } from "./plugins.mjs";
+import { listInstalled, listSessionDirs, readDeclarations, retiredNodes, SUITE_PLUGINS } from "./plugins.mjs";
 import { applicableInstalls, compareSource, describePin, preferEnabled, readProjectSources } from "./sources.mjs";
 import { coverage, readTaxonomy } from "./taxonomy.mjs";
 import { readTraces, TRACE_VARIABLE } from "./traces.mjs";
@@ -259,15 +259,17 @@ async function commandPlugins({ root, from }) {
     ...plugins.filter(isFolder),
     ...preferEnabled(applicableInstalls(plugins.filter((plugin) => !isFolder(plugin)), root), sources.enabled),
   ];
+  const { nodes } = readTaxonomy();
   const declarations = readDeclarations(applicable).map((d) => ({
     ...d,
+    retired: retiredNodes(d, nodes),
     project: compareSource(sources.enabled.find((entry) => entry.name === d.name),
       applicable.filter((plugin) => String(plugin.id).split("@")[0] === d.name)),
   }));
   const sourceWarnings = declarations.map(sourceWarning).filter(Boolean);
-  const lines = declarations.map((d) => {
+  const lines = declarations.flatMap((d) => {
     const versions = d.contract ? ` contract ${d.contract}, principles ${d.principles}, taxonomy ${d.taxonomy}` : "";
-    return `${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`;
+    return [`${d.name.padEnd(10)} ${(d.version ?? "-").padEnd(8)} ${d.status}${versions}`, ...d.retired.map(retiredLine(d.name))];
   });
   const warnings = [listError, ...sources.problems, ...declarations.map((d) => d.warning), ...sourceWarnings].filter(Boolean);
   lines.push(...warnings.map((warning) => `WARNING ${warning}`));
@@ -276,6 +278,12 @@ async function commandPlugins({ root, from }) {
     data: { plugins: declarations, warnings, listed, sourceProblems: sources.problems },
     failed: false,
   };
+}
+
+// A retired node a plugin still declares, and the node its method counts for.
+function retiredLine(plugin) {
+  return ({ skill, node, replaced_by: to }) =>
+    `  ${plugin}:${skill} declares ${node}, retired: ${to ? `read as ${to}` : "not read, the node has no replacement"}`;
 }
 
 // What the project enables, against what is installed: nothing when they agree.
