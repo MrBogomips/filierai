@@ -15,9 +15,11 @@ The first release is out. FilierAI installs only in Claude Code, from the mrbogo
 (`/plugin install filierai@mrbogomips`). With its skills it sets up a project, checks its changes and moves tasks
 along the line:
 
-- `setup`: a step-by-step wizard over the suite's taxonomy, one area per step, each with its options, the
-  recommended one and why the others were set aside; it records each choice with its author, or the reason it was
-  skipped, and writes the project's `filierai/` folder (decisions, patterns, checks map, role map);
+- `setup`: a step-by-step wizard over the suite's taxonomy, one area per step, every step in the same text format:
+  its goal with the context to answer, then the proposals with the suggested one first. The person answers in the
+  chat with a letter or in their own words. It opens with the version installed, records each choice with its
+  author, or the reason it was skipped, and writes the project's `filierai/` folder (decisions, patterns, checks
+  map, role map);
 - `close`: closes a change with the checks the folder's checks map selects and the domain plugins' reviewers, and
   reports every deviation to the person;
 - `friction`: records an agent's departure from a pattern or a decision as commit trailers, and shows the signals;
@@ -25,6 +27,7 @@ along the line:
   proposes the command that fixes each problem;
 - `line`: supervises tasks on the line, through intake, analysis, specification, implementation, review and merge,
   with one subagent per station, and stops where a person must act;
+- `filierai version`: the version of FilierAI installed and whether it is the latest release;
 - `filierai project`, the command the skills rely on: it validates the folder, shows the interview's coverage,
   selects and runs checks, reads the domain plugins' declarations and gathers frictions.
 

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Sets up FilierAI on a project - a step-by-step wizard over the suite's taxonomy, one area per step in a fixed format, that records each choice, its author and the branches skipped with their reason, then writes the project's filierai/ folder (decisions, patterns, checks map, roles, line configuration) and wires it into AGENTS.md, phase by phase with the person's approval. Use when the person asks to set up FilierAI or the engineering harness on a project, to continue or revise its setup, or to answer the interview again. Not for closing a change (close) or recording a friction (friction).
+description: Sets up FilierAI on a project - a step-by-step wizard over the suite's taxonomy, every step in the same fixed text format with a suggested proposal, that records each choice, its author and the branches skipped with their reason, then writes the project's filierai/ folder (decisions, patterns, checks map, roles, line configuration) and wires it into AGENTS.md, phase by phase with the person's approval. Use when the person asks to set up FilierAI or the engineering harness on a project, to continue or revise its setup, or to answer the interview again. Not for closing a change (close) or recording a friction (friction).
 ---
 
 # Setup
@@ -8,52 +8,75 @@ description: Sets up FilierAI on a project - a step-by-step wizard over the suit
 The person decides; you recommend, record and write. Every file you write follows
 [formats.md](references/formats.md), and `filierai project check` must pass before you ask for an approval.
 
-Write the files with your file tools, inside the project. The only commands the setup needs are `filierai project`
-and git on the project's branch: no helper scripts, no temporary files, no calls to the hosting platform.
+Write the files with your file tools, inside the project. The only commands the setup needs are `filierai version`,
+`filierai project`, `gh config get user -h github.com` and git on the project's branch: no helper scripts, no
+temporary files, no other calls to the hosting platform.
 
 ## The wizard
 
-The setup is a wizard: the person sees one step at a time and answers it before the next one appears. Never show
-two steps in one message, never list the questions of later steps, and never ask anything outside the step on
-screen. Each step with a choice has this form, with these headings, and nothing else around it but a one-line
-progress mark (`Step 3 of 11`):
+The setup is a wizard: the person sees one step at a time and answers it before the next one appears. Every step,
+from the first to the last approval, is one message in this format, and nothing else is in the message:
 
 ```text
-# <Area title>
-## Options
-A) [Recommended] <short description>
-B) <short description>
-C) <short description>
-## Recommendation with reason
-<long>
-## Discarded with reason
-<long>
+# STEP <N> - <WHAT THE STEP SETTLES, IN CAPITALS>
+
+Goal of the step: <what this step settles and why it matters now>.
+
+<The context the person needs to answer: what you read in the project, what each proposal means, why the
+suggested one fits and when another would.>
+
+# QUESTIONS / PROPOSALS
+
+A) [Suggested] <the proposal you recommend>
+   <one line: why it is suggested>
+B) <a real alternative>
+   <one line: when it would be the right one>
+C) <a real alternative>
+   <one line: when it would be the right one>
 ```
 
-Then ask the choice with the question tool: one question, the options with the same letters and short
-descriptions, and the recommended one first and marked. The dialog may hide the text above it, so the question
-names the area and each option's description says in one line why it is there. Up to four options; the tool adds
-the free answer itself. Wait for the answer, record it, and only then show the next step.
+- **No question tool.** Never ask with AskUserQuestion, or with any other dialog, form or board: print the step and
+  end your turn. The person answers in the chat, with a letter, a letter and a change (`A, but event-driven`), or
+  their own words.
+- **Always the same form.** The two headings, `Goal of the step:` and the lettered proposals, the suggested one
+  first and marked `[Suggested]`, are the same in every step, including the steps that offer no real choice: there
+  the proposals are to go on, to change something named, or to stop here.
+- **One step per message, one area per step.** Never show two steps in one message, never list the questions of
+  later steps, and never ask anything outside the step on screen. A step never puts together choices of different
+  areas: when several branches of the taxonomy each need a choice, each gets its own step, in the branches' order.
+- **Numbering.** `N` counts the steps of the session from 1, and goes on across phases. A step shown again, after a
+  doubt or a change, keeps its number.
+- **Record, then go on.** Record the answer before you show the next step.
 
-[wizard-step.md](references/wizard-step.md) shows a whole step, how an option covers the nodes of an area, and how
-to handle a free answer. Steps with no choice (the plugin table, the files you write) are plain messages, one at a
-time as well.
+[wizard-step.md](references/wizard-step.md) shows a whole step, how a proposal covers the nodes of an area, and how
+to handle an answer in the person's own words.
 
-## Before the interview
+## Step 1: role, stack and worktree
 
-1. Work on a branch of the project, never on its integration branch.
+Before the first message, gather what the step shows:
+
+1. Run `filierai version`. Its one line says the version of FilierAI installed and whether it is the latest
+   release; offline it says the check could not be made. It goes first in the step's context, as it is.
 2. Run `filierai project plugins`. It sees the plugins installed and those the session loads with `--plugin-dir`.
-   When it says it cannot see the latter, tell the person, and use `--from <file>` only with a plugin list they give
-   you. Show the person the table and every warning as it is; a missing plugin or an unknown contract does not stop
-   the setup. Its nodes keep only their guiding question, recorded with
+   When it says it cannot see the latter, say so in the step, and use `--from <file>` only with a plugin list the
+   person gives you. The table and every warning go in the step's context as they are; a missing plugin or an
+   unknown contract does not stop the setup. Its nodes keep only their guiding question, recorded with
    `method: none`. A warning that the project enables `<plugin>@<marketplace>` and it is not installed from there
    comes with the command for the person: `claude plugin install <plugin>@<marketplace> --scope project`, run from
    the project. Do not run it yourself.
-3. Ask who the person is in the project: their role (lowercase, with dashes) and the areas they own. Write
-   `filierai/roles.md` with the handle on the hosting platform they give you; do not look it up. An answer from someone who does not own the area
-   becomes a `proposed` decision.
+3. Run `gh config get user -h github.com`. It reads the login of `gh` on this machine, without the network. When it
+   prints a login, it is the handle of the suggested proposal; when `gh` is missing or not logged in, the proposals
+   name no handle and the step asks for it.
 4. Read what the project already has (README, instruction files, ADRs, build script, CI) so you do not ask what the
-   files answer. Those answers go into the recommended option of their area, as answers to confirm.
+   files answer. Its stack goes in this step, to confirm; the answers about an area go into the suggested proposal
+   of that area's step, as answers to confirm.
+
+Then show `STEP 1 - ROLE, STACK AND WORKTREE`, in this order: who the person is in the project (their role,
+lowercase with dashes, the areas they own and their handle), the stack as the files show it, and where the setup
+works: a branch of the project, never its integration branch, in a worktree or in the checkout. The suggested
+proposal fills all three from what you read; the others change one of them. From the answer write
+`filierai/roles.md`, with the handle the person confirmed or gave. An answer from someone who does not own an area
+becomes a `proposed` decision.
 
 ## The interview
 
@@ -61,29 +84,32 @@ One step per first-level branch of the taxonomy that `filierai project coverage`
 `order`. Run coverage before each step: an answer can retire a branch or some of its nodes (`skip_if`), and the
 interview never asks a node coverage does not list, a retired one included.
 
-1. **One option, the whole area.** Each option is a coherent set of answers for every open node of the branch: the
-   recommended one fits the project as its files show it, the others are the real alternatives. Name in each option
-   the value it gives the structural nodes. When the branch may not apply to the project, one option skips it.
-2. **Recommendation with reason** goes through the recommended option node by node, structural nodes first, each
-   with its guiding question, the answer, pros and cons and, where it helps, a short snippet. When a skill of an
-   installed plugin carries the node's method (the `nodes` of its declaration), follow that skill for the
-   recommendation and record it as `method`. When none does, say that the suite has no method for the node yet.
-3. **Discarded with reason** says, for each other option, why it is not the recommended one and when it would be.
-4. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
-   words, only when none of its nodes applies. When only some nodes do not apply, the option says so: those nodes
+1. **One proposal, the whole area.** The step's title is the branch's title. Each proposal is a coherent set of
+   answers for every open node of the branch: the suggested one fits the project as its files show it, the others
+   are the real alternatives. Name in each proposal the value it gives the structural nodes. When the branch may not
+   apply to the project, one proposal skips it. When only some of its nodes may not apply, the proposals of this
+   step say so: a skip is never asked across several branches at once.
+2. **The context** goes through the suggested proposal node by node, structural nodes first, each with its guiding
+   question, the answer, pros and cons and, where it helps, a short snippet. When a skill of an installed plugin
+   carries the node's method (the `nodes` of its declaration), follow that skill for the recommendation and record
+   it as `method`. When none does, say that the suite has no method for the node yet. Then it says, for each other
+   proposal, why it is not the suggested one and when it would be.
+3. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
+   words, only when none of its nodes applies. When only some nodes do not apply, the proposal says so: those nodes
    get an answer file `outcome: skipped` with its reason, the rest get their answers. A branch that applies needs
    no file of its own.
-5. **Record the step before the next one**, one file per node, with the author. Record only what the person chose
+4. **Record the step before the next one**, one file per node, with the author. Record only what the person chose
    or said: a node the step left without an answer stays unanswered, never filled with a guess. The person may
-   delegate a node, leave it open or skip it: each needs its reason. A choice outside the options is allowed:
+   delegate a node, leave it open or skip it: each needs its reason. A choice outside the proposals is allowed:
    record it as said.
    The two files use different words. An answer has an `outcome`: `decided`, `delegated`, `open` or `skipped`. A
    decision it produces has a `status`: `confirmed` when the owner of the area decided, `proposed` when someone else
    did, `open` on a conflict. `decided` is never a decision's status.
-6. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
-   keeps the project's decision register, as a step of its own after the area, and link the ADR from the answer.
+5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
+   keeps the project's decision register, as a step of its own after the area, in the same format, and link the ADR
+   from the answer.
    Without it, the answer is the record.
-7. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
+6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
    as `open` on the part they share and name the two owners.
 
 ## Answers on retired nodes
@@ -119,13 +145,13 @@ Write, from the answers:
   path is the person's machine's, so the file and the folder stay out of Git: check with `git check-ignore`, and add
   what is not ignored to `.git/info/exclude`. Keep the other keys of the file. The variable reaches the sessions
   started after it is set.
-- `line.md`: the line's configuration, as one wizard step titled `Line`. Its recommended option is the defaults of
-  its form, with the project's integration branch; `max_parallel`, the conflict strategy and the treatments are the
+- `line.md`: the line's configuration, as one wizard step, `STEP <N> - LINE`. Its suggested proposal is the defaults
+  of its form, with the project's integration branch; `max_parallel`, the conflict strategy and the treatments are the
   person's, and the conflict strategy is a decision that `line.md` realizes. `fr-migration` lists the paths of the
   project's data migrations, from the `data-schema` paths of `checks.md`: the migrations folder, not the model's
-  configuration. `fr-dependencies` lists the dependency manifests and lock files of the decided build, as the
-  checks map names them. A project without data migrations has no `fr-migration`. The line starts once the setup is
-  merged: the person runs `filierai line init <integration branch>`.
+  configuration. `fr-dependencies` lists the dependency manifests and lock files of the decided build, as the checks
+  map names them. A project without data migrations has no `fr-migration`. The line starts once the setup is merged:
+  the person runs `filierai line init <integration branch>`.
 
 Set the `pattern_refs` key, in the front matter of each installed domain plugin's tailoring file, to
 `filierai/patterns`, so that the plugin and FilierAI read the same pattern files. Keep the file's other keys and its
@@ -147,7 +173,7 @@ that is not in the history of HEAD.
 ## Closing a phase
 
 1. Run `filierai project check` and fix every error. Report the signals.
-2. Show the person the index: each artifact, the decision it realizes, what is still open and why.
-3. Ask for the approval as a wizard step titled `Approval of phase <phase>`: approve, revise named artifacts, or
-   stop here. Record an approval in `README.md` with the role and the date, then commit. The person may stop after a
-   phase, or start the next one early.
+2. Prepare the index: each artifact, the decision it realizes, what is still open and why.
+3. Ask for the approval as a wizard step, `STEP <N> - APPROVAL OF PHASE <PHASE>`, with the index in its context:
+   A) [Suggested] approve, B) revise named artifacts, C) stop here. Record an approval in `README.md` with the role
+   and the date, then commit. The person may stop after a phase, or start the next one early.
