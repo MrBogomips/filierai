@@ -1,6 +1,7 @@
 // The review: each reviewer of the treatment gives one verdict per round. The automatic reviewers (`checks`,
-// `independent`, `domain`) answer first, and the first of them that fails ends the phase: the rework starts without
-// waiting for anyone else. `area-owner`, a person, is asked only once every automatic reviewer has passed. The tool
+// `independent`, `domain`) answer first; once all of them have answered, a failure among them ends the phase, and the
+// rework starts at once with all their findings, without waiting for a person. `area-owner`, a person, is asked only
+// once every automatic reviewer has passed. The tool
 // answers for the `checks` reviewer itself, and for the domain reviewers when the checks map selects none; the others
 // hand the tool a verdict file.
 
@@ -42,9 +43,9 @@ export function stillToAnswer(line, state) {
 }
 
 /**
- * The end of the review, once the verdicts just given are recorded: the phase fails as soon as one verdict fails,
- * and passes when every reviewer of the treatment has passed. A failure past the reworks the treatment allows
- * escalates the task.
+ * The end of the review, once the verdicts just given are recorded. When every automatic reviewer has answered and
+ * one failed, the phase fails, without asking the area's owner; otherwise it ends when every reviewer has answered,
+ * passed when all passed. A failure past the reworks the treatment allows escalates the task.
  *
  * @param {object} line
  * @param {object} state - The task's state before the new verdicts.
@@ -54,12 +55,15 @@ export function stillToAnswer(line, state) {
 function endOfReview(line, state, given) {
   const outcomes = new Map([...state.verdicts, ...given.map((verdict) => [verdict.reviewer, verdict.outcome])]);
   const { reviewers } = treatmentOf(line, state);
+  const automatic = reviewers.filter((reviewer) => AUTOMATIC_REVIEWERS.includes(reviewer));
+  if (!automatic.every((reviewer) => outcomes.has(reviewer))) return [];
   const failed = reviewers.filter((reviewer) => outcomes.get(reviewer) === "failed");
+  const automaticFailed = failed.some((reviewer) => automatic.includes(reviewer));
+  if (!automaticFailed && !reviewers.every((reviewer) => outcomes.has(reviewer))) return [];
   if (failed.length > 0) {
     const ended = { type: "phase-ended", actor: "tool", ...at(state), outcome: "failed", reason: `failed for: ${failed.join(", ")}` };
     return [ended, ...escalation(line, state, PHASE)];
   }
-  if (!reviewers.every((reviewer) => outcomes.has(reviewer))) return [];
   return [{ type: "phase-ended", actor: "tool", ...at(state), outcome: "passed" }];
 }
 

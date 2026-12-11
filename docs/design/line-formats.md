@@ -627,8 +627,9 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 ### Rules on the path of a task
 
 - **Review.** Each reviewer of the treatment gives at most one `review-verdict` per round. The automatic
-  reviewers, `checks`, `independent` and `domain`, answer first: the first of them whose verdict is `failed` ends
-  the phase `failed` at once, and the rework starts without waiting for the reviewers still to answer.
+  reviewers, `checks`, `independent` and `domain`, answer first. Once all of them have answered, a `failed` verdict
+  among them ends the phase `failed` at once, and the rework starts with all their findings, without asking a
+  person.
   `area-owner`, a person, is asked only once every automatic reviewer of the treatment has passed, and the tool
   refuses that verdict before then. The review judges the commit the implementation ended on: when the task's branch has
   moved since, or its worktree holds uncommitted work, or no implementation has passed its gate since the

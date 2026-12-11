@@ -56,8 +56,9 @@ The reviewers of a review, after `checks` has run:
   person: stop, the owner of the task's area writes that verdict and hands it in with `verdict <task> <verdict
   file> --role <role>`.
 
-The first automatic reviewer that fails ends the review: the rework starts at once, and a reviewer still at work
-has nothing left to hand in. `next` lists only the reviewers still asked.
+Start every automatic reviewer `next` lists and hand in each verdict, also after one has failed: once all of them
+have answered, a failure ends the review and the rework starts at once with all their findings, without the area's
+owner. `next` lists only the reviewers still asked.
 
 ## What each station is given
 

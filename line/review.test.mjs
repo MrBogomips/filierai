@@ -212,11 +212,14 @@ describe("a reviewer's verdict", () => {
 });
 
 describe("the order of the reviewers", () => {
-  it("ends the review at the first automatic reviewer that fails, without waiting for the others", (t) => {
-    const { line, id } = reviewing(t);
+  it("waits for every automatic reviewer, then ends the review with all their failures", (t) => {
+    const { line, id, dir } = reviewing(t);
     const result = checks(line, id, { run: () => ({ problems: ["c-build-test failed: ./check.sh"], reviewers: [] }) });
-    assert.deepEqual(types(result), ["review-verdict", "phase-ended"]);
-    assert.deepEqual([result.events[1].outcome, result.events[1].reason], ["failed", "failed for: checks"]);
+    assert.deepEqual(types(result), ["review-verdict"]);
+    assert.deepEqual(next(line, id).reviewers, ["independent"]);
+    const ended = verdict(line, owner, id, independent(dir, id, { findings: 1 }), { dir });
+    assert.deepEqual(types(ended), ["review-verdict", "phase-ended"]);
+    assert.deepEqual([ended.events[1].outcome, ended.events[1].reason], ["failed", "failed for: checks, independent"]);
     assert.deepEqual([next(line, id).command, next(line, id).cause], [`start ${id} implementation`, "rework"]);
   });
 
