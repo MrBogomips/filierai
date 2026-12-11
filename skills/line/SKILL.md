@@ -21,7 +21,10 @@ For each task you were asked to move (`filierai line board` lists them), repeat:
      `command` starts with `merge`, run `filierai line merge <task>` once first. Only `merge` reads an approval the
      person gave on the platform. If the task still waits for a person after it, stop.
    - `supervisor`: you move, as below. `command` is the tool's command for this step.
-2. When `next` names a `station` and `command` takes what a station makes (`declare`, `propose`, `store`, `end`,
+2. When `next` names a `station`, it also names its `model`: start that station's subagent, and every subagent
+   you start for it (the domain reviewers included), on that model, with the subagent tool's model setting. Never
+   on another model, also when the task looks small: `filierai/line.md` sets it, and the tool refuses a model below
+   the floor of the station. When `next` names a `station` and `command` takes what a station makes (`declare`, `propose`, `store`, `end`,
    `request`, `verdict`), start that station, wait for what it returns, then run the commands of its row below. On
    a task you find half way, what the tool already holds stands: a specification it stored, an approval, commits
    its gate passed. Anything else a phase needs comes from a station you start, never from you. When `next` names
@@ -49,8 +52,13 @@ The reviewers of a review, after `checks` has run:
   give one verdict together: copy their findings, unchanged, into one file whose header is `task`, `reviewer:
   domain` and `findings`, the number of findings to fix. An agent this session does not have, because its plugin
   is not installed, is never replaced by another agent or by you: stop, and name the plugin under "For you".
-- `area-owner`: a person. When it is the only one left, stop: the owner of the task's area writes that verdict and
-  hands it in with `verdict <task> <verdict file> --role <role>`.
+- `area-owner`: a person, asked only once every automatic reviewer has passed. `next` then says it waits for a
+  person: stop, the owner of the task's area writes that verdict and hands it in with `verdict <task> <verdict
+  file> --role <role>`.
+
+Start every automatic reviewer `next` lists and hand in each verdict, also after one has failed: once all of them
+have answered, a failure ends the review and the rework starts at once with all their findings, without the area's
+owner. `next` lists only the reviewers still asked.
 
 ## What each station is given
 

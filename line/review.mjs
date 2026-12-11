@@ -1,6 +1,9 @@
-// The review: each reviewer of the treatment gives one verdict per round, and the phase ends when all have
-// answered. The tool answers for the `checks` reviewer itself, and for the domain reviewers when the checks map
-// selects none; the others hand the tool a verdict file.
+// The review: each reviewer of the treatment gives one verdict per round. The automatic reviewers (`checks`,
+// `independent`, `domain`) answer first; once all of them have answered, a failure among them ends the phase, and the
+// rework starts at once with all their findings, without waiting for a person. `area-owner`, a person, is asked only
+// once every automatic reviewer has passed. The tool
+// answers for the `checks` reviewer itself, and for the domain reviewers when the checks map selects none; the others
+// hand the tool a verdict file.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -12,7 +15,7 @@ import { Refusal } from "./git.mjs";
 import { personActing } from "./intake.mjs";
 import { readTask, recordEvents } from "./tasks.mjs";
 import { Problems, TASK_ID, isObject, reader } from "./validate.mjs";
-import { CRITERION_VERDICTS } from "./vocabulary.mjs";
+import { AUTOMATIC_REVIEWERS, CRITERION_VERDICTS } from "./vocabulary.mjs";
 import { headOf, requireWorkspace, uncommittedIn } from "./workspace.mjs";
 
 const PHASE = "review";
@@ -25,26 +28,43 @@ const LISTED = 5;
 const listed = (names) => (names.length > LISTED ? `${names.slice(0, LISTED).join(", ")} and ${names.length - LISTED} more` : names.join(", "));
 const at = (state) => ({ phase: PHASE, round: state.round });
 
-/** The reviewers of the treatment that have not answered in the round. */
-export const stillToAnswer = (line, state) => treatmentOf(line, state).reviewers.filter((reviewer) => !state.verdicts.has(reviewer));
+/** The automatic reviewers of the treatment that have not passed in the round. */
+const automaticPending = (line, state) =>
+  treatmentOf(line, state).reviewers.filter((reviewer) => AUTOMATIC_REVIEWERS.includes(reviewer) && state.verdicts.get(reviewer) !== "passed");
 
 /**
- * The end of the review, once the verdicts just given are the last: the phase passes when every verdict of the
- * round passed, and a failure past the reworks the treatment allows escalates the task.
+ * The reviewers of the treatment that are asked now and have not answered in the round: the automatic ones first,
+ * and `area-owner` only when every automatic one has passed.
+ */
+export function stillToAnswer(line, state) {
+  const waiting = treatmentOf(line, state).reviewers.filter((reviewer) => !state.verdicts.has(reviewer));
+  const automatic = waiting.filter((reviewer) => AUTOMATIC_REVIEWERS.includes(reviewer));
+  return automatic.length > 0 ? automatic : waiting;
+}
+
+/**
+ * The end of the review, once the verdicts just given are recorded. When every automatic reviewer has answered and
+ * one failed, the phase fails, without asking the area's owner; otherwise it ends when every reviewer has answered,
+ * passed when all passed. A failure past the reworks the treatment allows escalates the task.
  *
  * @param {object} line
  * @param {object} state - The task's state before the new verdicts.
  * @param {{ reviewer: string, outcome: string }[]} given - The verdicts this call records.
- * @returns {object[]} The events after the verdicts; none while a reviewer has still to answer.
+ * @returns {object[]} The events after the verdicts; none while the review goes on.
  */
-function endIfAllAnswered(line, state, given) {
+function endOfReview(line, state, given) {
   const outcomes = new Map([...state.verdicts, ...given.map((verdict) => [verdict.reviewer, verdict.outcome])]);
   const { reviewers } = treatmentOf(line, state);
-  if (!reviewers.every((reviewer) => outcomes.has(reviewer))) return [];
+  const automatic = reviewers.filter((reviewer) => AUTOMATIC_REVIEWERS.includes(reviewer));
+  if (!automatic.every((reviewer) => outcomes.has(reviewer))) return [];
   const failed = reviewers.filter((reviewer) => outcomes.get(reviewer) === "failed");
-  if (failed.length === 0) return [{ type: "phase-ended", actor: "tool", ...at(state), outcome: "passed" }];
-  const ended = { type: "phase-ended", actor: "tool", ...at(state), outcome: "failed", reason: `failed for: ${failed.join(", ")}` };
-  return [ended, ...escalation(line, state, PHASE)];
+  const automaticFailed = failed.some((reviewer) => automatic.includes(reviewer));
+  if (!automaticFailed && !reviewers.every((reviewer) => outcomes.has(reviewer))) return [];
+  if (failed.length > 0) {
+    const ended = { type: "phase-ended", actor: "tool", ...at(state), outcome: "failed", reason: `failed for: ${failed.join(", ")}` };
+    return [ended, ...escalation(line, state, PHASE)];
+  }
+  return [{ type: "phase-ended", actor: "tool", ...at(state), outcome: "passed" }];
 }
 
 /**
@@ -121,7 +141,7 @@ export function checks(line, id, { run = projectChecks, ...options } = {}) {
       if (waiting.includes("domain") && ran.reviewers !== null && ran.reviewers.length === 0) {
         events.push(verdict("domain", "passed", 0, "the checks map selects no domain reviewer for the diff"));
       }
-      return [...events, ...endIfAllAnswered(line, state, given)];
+      return [...events, ...endOfReview(line, state, given)];
     },
     options,
   );
@@ -198,7 +218,11 @@ export function verdict(line, platform, id, text, { dir, role, ...options }) {
       if (state.phase !== PHASE) throw new Refusal(`${id} is not in ${PHASE}`);
       if (!treatmentOf(line, state).reviewers.includes(reviewer)) throw new Refusal(`the treatment of ${id} has no ${reviewer} reviewer`);
       if (state.verdicts.has(reviewer)) throw new Refusal(`the ${reviewer} reviewer has already answered on ${id} in round ${state.round}`);
-      if (reviewer === "area-owner") requireOwner(line, state, role, id);
+      if (reviewer === "area-owner") {
+        const pending = automaticPending(line, state);
+        if (pending.length > 0) throw new Refusal(`the area owner reviews ${id} once the automatic reviewers have passed: still to pass, ${pending.join(", ")}`);
+        requireOwner(line, state, role, id);
+      }
       // A verdict is on the commit the implementation ended on. The tool's own verdict fails on another; a
       // reviewer's is not taken.
       const stale = notWhatWasImplemented(state, requireWorkspace(line, task));
@@ -224,7 +248,7 @@ export function verdict(line, platform, id, text, { dir, role, ...options }) {
         ...(outcome === "failed" ? { reason: `${why.join(", ")}: see reviews/${prefix}-${reviewer}.md` } : {}),
         data: { reviewer, findings: given.findings, ...(criteria ? { criteria } : {}) },
       };
-      return [event, ...endIfAllAnswered(line, state, [{ reviewer, outcome }])];
+      return [event, ...endOfReview(line, state, [{ reviewer, outcome }])];
     },
     { ...options, files },
   );

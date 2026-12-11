@@ -40,7 +40,9 @@ The context holds one paragraph per node in the real step; the `...` here only s
 ## Rules the example follows
 
 - **The format never changes.** `# STEP <N> - <TITLE>`, `Goal of the step:`, the context, `# QUESTIONS / PROPOSALS`
-  and the lettered proposals, the suggested one first. No other headings, no progress line, no question tool.
+  and the lettered proposals, the suggested one first. No other headings, no progress line, no question tool. In
+  another dialogue language the context, the title and the proposals are in that language; the headings,
+  `Goal of the step:` and `[Suggested]` stay as they are.
 - **Every open node of the branch has a value in every proposal.** A proposal that leaves a node open, delegated or
   skipped says so, with the reason.
 - **Proposals are real alternatives.** Do not pad to three: two are enough when the third would be a variant nobody

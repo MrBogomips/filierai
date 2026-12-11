@@ -10,9 +10,14 @@ import {
   DEFAULT_STATE_BRANCH,
   FLOOR_CONDITIONS,
   MERGE_METHODS,
+  DEFAULT_MODEL,
   MERGE_MODES,
+  MODEL_FLOORS,
+  MODELS,
   PHASES,
   REVIEWERS,
+  STATIONS,
+  atLeast,
 } from "./vocabulary.mjs";
 
 const FLOOR_RULE_ID = /^fr-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -47,6 +52,7 @@ export function checkLineConfig(header, file) {
     floor_rules: readFloorRules(problems, top, thresholds),
     gates: readGates(problems, top.object("gates")),
     treatments: readTreatments(problems, top.object("treatments"), thresholds),
+    models: readModels(problems, top.object("models", null)),
   };
   if (config.state_branch !== undefined && config.state_branch === config.integration?.branch) {
     problems.add("state_branch", "must not be the integration branch");
@@ -70,6 +76,25 @@ export function unsupportedSettings(config) {
     unsupported.push("reassessment: true (this version does not propose a threshold from an agent's judgment)");
   }
   return unsupported;
+}
+
+// The model each station runs on: one the subagent tool takes, never below the station's floor.
+function readModels(problems, source) {
+  const models = Object.fromEntries(STATIONS.map((station) => [station, DEFAULT_MODEL]));
+  if (source == null) return models;
+  for (const name of Object.keys(source)) {
+    if (!STATIONS.includes(name)) problems.add(`models.${name}`, `is not a station: ${STATIONS.join(", ")}`);
+  }
+  const fields = reader(problems, source, "models");
+  for (const station of STATIONS) {
+    const model = fields.oneOf(station, MODELS, DEFAULT_MODEL);
+    if (model === undefined) continue;
+    if (!atLeast(model, MODEL_FLOORS[station])) {
+      problems.add(`models.${station}`, `must be ${MODEL_FLOORS[station]} or stronger (${MODELS.join(" < ")})`);
+    }
+    models[station] = model;
+  }
+  return models;
 }
 
 function readIntegration(problems, source) {

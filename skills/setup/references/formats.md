@@ -1,7 +1,7 @@
 # Formats of the `filierai/` folder
 
-Every file is Markdown with a YAML header. Field names and values are in English; the body is in the language the
-project writes its documents in. A reader ignores a field it does not know, and a writer keeps it.
+Every file is Markdown with a YAML header. Field names and values are in English; the body is in the documentation
+language, `languages.documentation` of `README.md`. A reader ignores a field it does not know, and a writer keeps it.
 `filierai project check` enforces what this page says: a form error fails it, a body over its budget is a signal.
 
 ```text
@@ -10,7 +10,7 @@ filierai/
   roles.md                 role map: which accounts hold each role
   decisions/dh-0001.md     FilierAI's decisions: checks, markings, owners, tools, minimum model
   patterns/<pattern>.md    canonical references, one per pattern the project adopted
-  interviews/<date>-<slug>/<node>.md   one answer per taxonomy node
+  interviews/<date>-<slug>/<node>.md   one answer per taxonomy node, and per step of the setup's own
   checks.md                which checks run when a change touches which paths
   line.md                  the line's configuration: thresholds, floor rules, treatments
 ```
@@ -34,6 +34,7 @@ Product decisions are not here: they are ADRs, written by the plugin that keeps 
 ---
 format: "0.1"
 taxonomy: "0.6"
+languages: {dialogue: it, documentation: en}
 plugins:
   - {name: eng-skills, version: 0.9.0, contract: null, status: no-declaration}
   - {name: sec-skills, version: null, contract: null, status: not-installed}
@@ -43,7 +44,10 @@ phases:
 ---
 ```
 
-`plugins` copies what `filierai project plugins` reported. `phases`: `start` (repository start) and
+`languages`: the language the person talks with FilierAI in (`dialogue`) and the one of the documents the setup writes
+in the project (`documentation`), as the person named them in the setup's first step. Field names and values stay in
+English. `plugins` copies
+what `filierai project plugins` reported. `phases`: `start` (repository start) and
 `backend-reference` (the reference feature of the backend), each `open`, `in-review` or `approved`; an approval names
 the role and the date. Body: what FilierAI covers and what it does not, then the index of artifacts:
 
@@ -53,6 +57,8 @@ the role and the date. Body: what FilierAI covers and what it does not, then the
 | filierai/checks.md | dh-0001, dh-0002 |
 | filierai/patterns/endpoint.md | interviews/2026-12-08-start/code.layering |
 ```
+
+The index lists artifacts; it realizes no decision itself.
 
 Budget: 80 lines.
 
@@ -89,9 +95,21 @@ realized_by: [filierai/checks.md]
 ---
 ```
 
-The file name is the `id`. `structural` is `true` or `false`, never a string. A `minimum-model` decision names the model in a `model` field. `proposed`: chosen by someone who does not own the
-area, applied but flagged until the owner confirms. `open`: not
-reached, or in conflict with another decision. `sources` is required; `realized_by` is required once confirmed.
+The file name is the `id`. `structural` is `true` or `false`, never a string. `proposed`: chosen by someone who does
+not own the area, applied but flagged until the owner confirms. `open`: not reached, or in conflict with another
+decision.
+
+- `sources` lists the interview answers the decision comes from, `interviews/<session>/<node>`: never a file the setup
+  generated, such as `roles.md`. A decision taken in a step of the setup's own (role, models, line) cites that
+  step's answer. Only an `open` candidate that the close of a change wrote cites the changed paths, until its owner
+  answers.
+- `realized_by` lists the files that apply the decision, required once confirmed, and never `filierai/README.md`,
+  the index. A `tool` decision that no file of the project applies yet has no `realized_by`.
+- A `minimum-model` decision names, in `model`, the weakest model a station of the line may run on (`haiku`,
+  `sonnet`, `opus`, `fable`), and in `role` the station: `intake`, `analysis`, `specification`, `implementation` or
+  `reviewer`; `implementation` when it names none. `line.md` realizes it: `filierai project check` fails a model of
+  `models` below it.
+
 Body: the decision in two or three sentences and its reason. Budget: 15 lines.
 
 ## Pattern, `patterns/<pattern>.md`
@@ -140,7 +158,9 @@ date: 2026-12-08
 ---
 ```
 
-A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
+The setup's own steps are recorded the same way, under the `node` of the step: `setup.languages`, `setup.roles`
+(role, areas, handle, where the setup works), `setup.models` and `setup.line`. They are not in the taxonomy and
+coverage does not list them. A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
 other nodes. A first-level node that applies needs no answer file: only its nodes do. `reason` is required for `skipped` and `open`. A later session
 replaces an earlier answer to the same node. An answer on a node the taxonomy has retired reads as one to the node that replaces it, unless that node has an
 answer of its own or the answer is a skip; `filierai project check` signals it, and the setup moves the file. Body: the recommendation with its pros and cons, and the person's
@@ -187,6 +207,12 @@ conflict_strategy:
   mode: decision-locks
   decision: dh-0012
 reassessment: false
+models:
+  intake: haiku
+  analysis: sonnet
+  specification: sonnet
+  implementation: sonnet
+  reviewer: sonnet
 
 thresholds: [low, medium, high, structural]
 
@@ -255,7 +281,9 @@ state branch. `conflict_strategy.decision` names the decision that records the m
 `realized_by: [filierai/line.md]`. `thresholds` run from the lowest risk to the highest, and each has a treatment.
 `when` is one of `structural-category`, `canonical-file`, `line-folder`, `migration`, `dependency-manifest`, `size`;
 `migration` and `dependency-manifest` need `paths`, globs from the project root, and only `size` takes
-`over_lines`. A rule that matches nothing in the project is left out. `confirm: auto` stays on the lowest threshold
+`over_lines`. A rule that matches nothing in the project is left out. `models` gives the model each station's
+subagent runs on: `intake` may run on `haiku`, every other station on `sonnet` or stronger; a station left out runs on
+`sonnet`, and `filierai project check` fails a model below the project's `minimum-model` decision for that station. `confirm: auto` stays on the lowest threshold
 only, and no treatment has `merge: auto`. This version runs one task at a time: `max_parallel: 1` and
 `reassessment: false`. The body says, in a few lines, how the line runs.
 

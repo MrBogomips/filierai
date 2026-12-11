@@ -127,6 +127,12 @@ conflict_strategy:
   mode: decision-locks
   decision: dh-0033
 reassessment: false
+models:
+  intake: haiku
+  analysis: sonnet
+  specification: sonnet
+  implementation: sonnet
+  reviewer: sonnet
 
 thresholds: [low, medium, high, structural]
 
@@ -204,10 +210,26 @@ and the treatments.
 | `conflict_strategy.mode` | enum | How the line avoids conflicts between tasks. `decision-locks`: two tasks that declare the same decision or canonical file never run at the same time, and a task that changes the `filierai/` folder holds the tasks that depend on what it changes. `optimistic`: tasks run in parallel regardless, and a conflict found in the merge queue sends the task back to implementation. |
 | `conflict_strategy.decision` | decision ID | The decision that records why the project chose that mode. |
 | `reassessment` | boolean | Whether the line may propose a higher threshold while a task is under way. Default `false`. |
+| `models` | map | The model each station's subagent runs on, by station: `intake`, `analysis`, `specification`, `implementation`, `reviewer`. A model is `haiku`, `sonnet`, `opus` or `fable`, weakest first. A station left out runs on `sonnet`. See [Models](#models). |
 | `thresholds` | list | Threshold names, from lowest to highest risk. The order is what "raise" and "at least" mean everywhere else. |
 | `floor_rules` | list | Deterministic rules that set the lowest threshold a task may get. |
 | `gates` | map | Limits for the gates of the line. |
 | `treatments` | map | One entry per threshold. A threshold without a treatment is a form error. |
+
+### Models
+
+`next` gives, with each station it names, the model that station runs on, and the supervisor starts the station's
+subagent on that model; `filierai line show` prints it. The commands of the tool, the gates included, use no model.
+
+| Station | Weakest model allowed | Why |
+|---|---|---|
+| `intake` | `haiku` | It sorts a task: it drafts the plan and proposes a threshold, which the floor rules of the tool hold up and a person confirms where the treatment says so. |
+| `analysis`, `specification` | `sonnet` | They plan the change and write the criteria the review judges. |
+| `implementation` | `sonnet` | It writes the product code; the project's `minimum-model` decision may raise it. |
+| `reviewer` | `sonnet` | It judges the code: the `independent` reviewer and the domain reviewers. |
+
+A model below the station's floor is a form error. `filierai project check` also fails a model below the one a
+confirmed `minimum-model` decision of the project names for that station.
 
 ### Floor rules
 
@@ -604,8 +626,12 @@ In the `outcome` and `reason` columns, "–" means the field is not used; a `rea
 
 ### Rules on the path of a task
 
-- **Review.** Each reviewer of the treatment gives one `review-verdict` per round, and the `review` phase ends
-  when all have answered. The review judges the commit the implementation ended on: when the task's branch has
+- **Review.** Each reviewer of the treatment gives at most one `review-verdict` per round. The automatic
+  reviewers, `checks`, `independent` and `domain`, answer first. Once all of them have answered, a `failed` verdict
+  among them ends the phase `failed` at once, and the rework starts with all their findings, without asking a
+  person.
+  `area-owner`, a person, is asked only once every automatic reviewer of the treatment has passed, and the tool
+  refuses that verdict before then. The review judges the commit the implementation ended on: when the task's branch has
   moved since, or its worktree holds uncommitted work, or no implementation has passed its gate since the
   last one started, the verdict of `checks` is `failed`, and a reviewer's verdict is not taken. `findings` is the number of problems that reviewer reports and that must be fixed; a
   verdict with `findings` above zero is `failed`. The phase ends `passed` only when every verdict of the round is

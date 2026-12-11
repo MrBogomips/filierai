@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Checks that FilierAI is installed and can work in the current project - Node, the filierai command and its dependency, git and a signed-in gh, the suite's domain plugins with their version and declaration, compatibility with the suite's contract, the plugin's hooks and the project's filierai/ folder - and proposes, for each problem, the command that fixes it, without running it. Use after installing or updating FilierAI or a domain plugin, when a FilierAI skill or command fails in an unexpected way, or when the person asks whether FilierAI is set up correctly. Not for validating a change (close) or the folder's content alone (filierai project check).
+description: Checks that FilierAI is installed and can work in the current project - Node, the filierai command and its dependency, whether filierai is on the command path of the person's own shell, git and a signed-in gh, the suite's domain plugins with their version and declaration, compatibility with the suite's contract, the plugin's hooks and the project's filierai/ folder - and proposes, for each problem, the command that fixes it, without running it. Use after installing or updating FilierAI or a domain plugin, when a FilierAI skill or command fails in an unexpected way, or when the person asks whether FilierAI is set up correctly. Not for validating a change (close) or the folder's content alone (filierai project check).
 ---
 
 # Doctor
@@ -17,5 +17,8 @@ You report; the person fixes. Never run a fix yourself, and never report a check
    for the person to run.
 4. Say whether the run passed. A run with a check not run has not passed, even with no errors: name what kept each
    such check from running.
-5. A warning is the person's call: an optional domain plugin that is absent, for example, only reduces what the
+5. `path` says whether `filierai` runs in the person's own shell, outside Claude Code: Claude Code puts it on the
+   command path of its own shell only. When it is missing, a command the person is asked to type in their terminal
+   fails; its fix links the command into a folder on their path.
+6. A warning is the person's call: an optional domain plugin that is absent, for example, only reduces what the
    setup can propose.

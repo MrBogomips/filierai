@@ -15,7 +15,7 @@ export const next = {
     const [task] = read(args).positionals;
     const result = chain.next(openLine(cwd), task);
     const who = { nobody: "nothing to do", person: "waits for a person", supervisor: "next" }[result.waits_for];
-    const lines = [`${result.id} is ${result.status}`, `${who}: ${result.action}`, ...(result.command ? [`command: filierai line ${result.command}`] : [])];
+    const lines = [`${result.id} is ${result.status}`, `${who}: ${result.action}`, ...(result.command ? [`command: filierai line ${result.command}`] : []), ...(result.station && result.waits_for === "supervisor" ? [`station: ${result.station}, on ${result.model}`] : [])];
     return { text: lines.join("\n"), data: result };
   },
 };

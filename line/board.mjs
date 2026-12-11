@@ -149,7 +149,7 @@ export function formatTask({ header, steps, failures, next, proposal_open: propo
       return `  ${step.phase.padEnd(width)}  ${step.state.padEnd(7)}  ${notes.join(" · ")}`.trimEnd();
     }),
     ...(failures.length > 0 ? ["", ...failures.map((failure) => `round ${failure.round}  ${failure.phase} failed: ${failure.reason}`)] : []),
-    ...(next ? ["", `next  ${next.waits_for}: ${next.action}${next.command ? ` (${next.command})` : ""}`] : []),
+    ...(next ? ["", `next  ${next.waits_for}: ${next.action}${next.command ? ` (${next.command})` : ""}${next.station && next.waits_for === "supervisor" ? ` · ${next.station} station on ${next.model}` : ""}`] : []),
   ];
   return lines.join("\n");
 }

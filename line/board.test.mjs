@@ -98,7 +98,7 @@ describe("the view of one task", () => {
     assert.equal(text[1], "status     active");
     assert.match(text[2], new RegExp(`^threshold {2}low \\(floor low\\) · confirmed by ${OWNER.role}, \\d{1,2} \\w{3} \\d\\d:\\d\\d$`));
     assert.deepEqual(text.slice(4, 8), ["  specification   passed", "  implementation  active   round 1", "  review          pending", "  merge           pending"]);
-    assert.equal(text.at(-1), `next  supervisor: the implementation station works, then the phase ends (end ${id} implementation)`);
+    assert.equal(text.at(-1), `next  supervisor: the implementation station works, then the phase ends (end ${id} implementation) · implementation station on sonnet`);
     assert.equal(shown.folder.endsWith(`.filierai/line/filierai/work/${id}-cancel-an-order-twice`), true);
   });
 

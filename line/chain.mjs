@@ -16,7 +16,7 @@ import { stillToAnswer } from "./review.mjs";
 import { readRuleSources } from "./sources.mjs";
 import { findTask, listTasks, readTask, readTasksOnLine, recordEvents, storeDocument } from "./tasks.mjs";
 import { ensureWorkspace, workspaceOf } from "./workspace.mjs";
-import { PHASES } from "./vocabulary.mjs";
+import { DEFAULT_MODEL, PHASES } from "./vocabulary.mjs";
 
 const SPEC_FILE = "spec.md";
 const EVENTS_FILE = "events.yml";
@@ -61,8 +61,8 @@ export function upcoming(state) {
  * @param {object} state - The task's state.
  * @param {string} id - The task's ID, for the commands it suggests.
  * @returns {{ status: string, waits_for: "nobody" | "person" | "supervisor", action: string, command?: string,
- *   phase?: string, cause?: string, station?: string }} `waits_for` says who moves next; `command` is the tool's
- *   command that moves the task, where there is one.
+ *   phase?: string, cause?: string, station?: string, model?: string }} `waits_for` says who moves next; `command`
+ *   is the tool's command that moves the task, where there is one; `model` is the model the station runs on.
  */
 export function nextStep(line, state, id) {
   const status = statusOf(state);
@@ -87,9 +87,9 @@ export function nextStep(line, state, id) {
   }
   if (state.approvalOpen) return step("person", `a person answers the request about the ${state.approvalOpen}`, { command: `answer ${id} ${state.approvalOpen}` });
   if (!state.chainStarted) {
-    if (!state.declares) return step("supervisor", "the intake station drafts the plan", { station: "intake", command: `declare ${id} <plan file>` });
+    if (!state.declares) return step("supervisor", "the intake station drafts the plan", { ...stationOf(line, "intake"), command: `declare ${id} <plan file>` });
     if (!state.proposal || state.proposalStale) {
-      return step("supervisor", "the intake station proposes a threshold", { station: "intake", command: `propose ${id} <threshold>` });
+      return step("supervisor", "the intake station proposes a threshold", { ...stationOf(line, "intake"), command: `propose ${id} <threshold>` });
     }
     if (state.proposalOpen) return step("person", `a person confirms the threshold ${state.proposal.proposed}`, { command: `confirm ${id}` });
   }
@@ -101,9 +101,12 @@ export function nextStep(line, state, id) {
   return step("supervisor", `start ${next.phase}${held}`, { command: `start ${id} ${next.phase}`, phase: next.phase, cause: next.cause });
 }
 
+// A station, with the model line.md gives it: the supervisor starts its subagent on that model.
+const stationOf = (line, station) => ({ station, model: line.config.models?.[station] ?? DEFAULT_MODEL });
+
 function runningStep(line, state, id, step) {
   const { phase } = state;
-  const rest = { phase, ...(STATION_OF[phase] ? { station: STATION_OF[phase] } : {}) };
+  const rest = { phase, ...(STATION_OF[phase] ? stationOf(line, STATION_OF[phase]) : {}) };
   if (phase === "review") {
     const waiting = stillToAnswer(line, state);
     // The tool answers first: its checks also say which domain reviewers the diff asks for. Where the treatment
@@ -112,7 +115,13 @@ function runningStep(line, state, id, step) {
     const tools = waiting.includes("checks") || (!hasChecks && waiting.includes("domain"));
     const command = tools ? `checks ${id}` : `verdict ${id} <verdict file>`;
     const then = tools && !waiting.includes("checks") ? "; when checks has named the domain reviewers, verdict takes their file" : "";
-    return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}${then}`, { ...rest, reviewers: waiting, command });
+    const later = treatmentOf(line, state).reviewers.includes("area-owner") && !waiting.includes("area-owner") && !state.verdicts.has("area-owner")
+      ? "; the area's owner once they have passed"
+      : "";
+    if (waiting.length === 1 && waiting[0] === "area-owner") {
+      return step("person", "every automatic reviewer passed: the owner of the task's area reviews it", { ...rest, reviewers: waiting, command: `verdict ${id} <verdict file> --role <role>` });
+    }
+    return step("supervisor", `the reviewers still to answer: ${waiting.join(", ")}${later}${then}`, { ...rest, reviewers: waiting, command });
   }
   // The checks a person read run now: the gate runs again, and the station has nothing to do before it.
   if (phase === "implementation" && state.checksToRun) {
