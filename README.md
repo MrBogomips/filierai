@@ -15,7 +15,8 @@ The first release is out. FilierAI installs only in Claude Code, from the mrbogo
 (`/plugin install filierai@mrbogomips`). With its skills it sets up a project, checks its changes and moves tasks
 along the line:
 
-- `setup`: an interview over the suite's taxonomy that records each choice with its author, or the reason it was
+- `setup`: a step-by-step wizard over the suite's taxonomy, one area per step, each with its options, the
+  recommended one and why the others were set aside; it records each choice with its author, or the reason it was
   skipped, and writes the project's `filierai/` folder (decisions, patterns, checks map, role map);
 - `close`: closes a change with the checks the folder's checks map selects and the domain plugins' reviewers, and
   reports every deviation to the person;

@@ -1,6 +1,6 @@
 {
   "name": "filierai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Designs and maintains the engineering harness of a software project, on top of the domain plugins of the suite.",
   "author": {
     "name": "Giovanni Costagliola"
