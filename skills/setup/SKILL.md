@@ -94,22 +94,22 @@ interview never asks a node coverage does not list, a retired one included.
    carries the node's method (the `nodes` of its declaration), follow that skill for the recommendation and record
    it as `method`. When none does, say that the suite has no method for the node yet. Then it says, for each other
    proposal, why it is not the suggested one and when it would be.
-4. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
+3. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
    words, only when none of its nodes applies. When only some nodes do not apply, the proposal says so: those nodes
    get an answer file `outcome: skipped` with its reason, the rest get their answers. A branch that applies needs
    no file of its own.
-5. **Record the step before the next one**, one file per node, with the author. Record only what the person chose
+4. **Record the step before the next one**, one file per node, with the author. Record only what the person chose
    or said: a node the step left without an answer stays unanswered, never filled with a guess. The person may
    delegate a node, leave it open or skip it: each needs its reason. A choice outside the proposals is allowed:
    record it as said.
    The two files use different words. An answer has an `outcome`: `decided`, `delegated`, `open` or `skipped`. A
    decision it produces has a `status`: `confirmed` when the owner of the area decided, `proposed` when someone else
    did, `open` on a conflict. `decided` is never a decision's status.
-6. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
+5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
    keeps the project's decision register, as a step of its own after the area, in the same format, and link the ADR
    from the answer.
    Without it, the answer is the record.
-7. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
+6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
    as `open` on the part they share and name the two owners.
 
 ## Answers on retired nodes
