@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // FilierAI's command-line tool. Claude Code puts this folder on the command path while the plugin is enabled.
 // The first argument names the group: `line` for the line, `project` for the commands that read the filierai/ folder,
-// `doctor` for the check of the installation. `--version` and `--help` answer before any group is loaded, so they
-// work when a dependency is missing.
+// `doctor` for the check of the installation, `version` for the version installed and whether it is the latest.
+// `--version` and `--help` answer before any group is loaded, so they work when a dependency is missing.
 
 import { readFileSync } from "node:fs";
 
@@ -11,14 +11,20 @@ const io = {
   stderr: (text) => process.stderr.write(text),
 };
 
-const GROUPS = { line: "../line/cli.mjs", project: "../project/cli.mjs", doctor: "../project/doctor.mjs" };
+const GROUPS = {
+  line: "../line/cli.mjs",
+  project: "../project/cli.mjs",
+  doctor: "../project/doctor.mjs",
+  version: "../project/version.mjs",
+};
 
 if (process.argv[2] === "--help") {
   io.stdout(
     "usage: filierai <group> <command> [--json] [options]\n\n" +
       "Groups:\n  line     the line: tasks through their phases\n" +
       "  project  the project's filierai/ folder: check, coverage, checks, plugins, frictions\n" +
-      "  doctor   check the installation of FilierAI and what it needs, and propose the fixes\n\n" +
+      "  doctor   check the installation of FilierAI and what it needs, and propose the fixes\n" +
+      "  version  the version installed and whether it is the latest release\n\n" +
       'Run "filierai <group> --help" for the commands of a group.\n' +
       "\nOptions:\n  --version  print the plugin's version\n",
   );

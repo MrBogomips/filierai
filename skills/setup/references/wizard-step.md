@@ -1,21 +1,19 @@
 # A wizard step
 
 One step of the setup, for the `architecture` branch of a small web service whose README describes one deployable
-application and one database. The person sees this message, then the question, and nothing else until they answer.
+application and one database. The person sees this message and nothing else; the turn ends after it, and the next
+step appears only after their answer.
 
 ## The message
 
 ```text
-Step 1 of 11
+# STEP 2 - GLOBAL APPLICATION ARCHITECTURE
 
-# Global application architecture
-## Options
-A) [Recommended] Modular monolith: modules by subdomain, synchronous calls, strong consistency inside a module, one tenant, one unit, one repository
-B) Plain monolith: a single module, synchronous calls, strong consistency everywhere, one tenant, one unit, one repository
-C) Microservices: modules by subdomain, event-driven between them, eventual consistency across, a unit per module
-## Recommendation with reason
-architecture.style (structural): modular-monolith. The README names one application, and its features
-already fall into orders, invoices and customers. Modules give each its own boundary without the cost of
+Goal of the step: settle the shape of the application, the structural nodes of the architecture branch, before
+the layers and the data access build on it.
+
+The README names one application, and its features already fall into orders, invoices and customers.
+architecture.style (structural): modular-monolith. Modules give each area its own boundary without the cost of
 distributed transactions; the cost is a rule that modules talk only through their public interface.
 architecture.boundaries (structural): by-subdomain, the three areas above. ...
 architecture.communication (structural): synchronous, in process. ...
@@ -23,39 +21,61 @@ architecture.consistency (structural): strong-in-module-eventual-across. ...
 architecture.tenancy (structural): single-tenant: the README names one customer. ...
 architecture.deployment-units: single-unit. ...
 architecture.repo-layout: monorepo, the repository as it is. ...
-## Discarded with reason
-B) A single module is cheaper today, but nothing stops orders code from writing invoice tables, and the
-three areas the README already names would have to be separated later, with the data. It is the right choice
-for a service that will stay one feature.
-C) Microservices buy independent deployment and scaling that one team with one customer does not need, at the
-price of a broker, eventual consistency between every pair of modules and contract tests. It is the right
-choice when several teams release on their own calendars.
+B is cheaper today, but nothing stops orders code from writing invoice tables, and the three areas would have to
+be separated later, with the data. C buys independent deployment and scaling that one team with one customer does
+not need, at the price of a broker, eventual consistency between every pair of modules and contract tests.
+
+# QUESTIONS / PROPOSALS
+
+A) [Suggested] Modular monolith: modules by subdomain, synchronous calls, strong consistency inside a module, one tenant, one unit, one repository
+   Fits one application with three business areas
+B) Plain monolith: a single module, synchronous calls, strong consistency everywhere, one tenant, one unit, one repository
+   Right for a service that will stay one feature
+C) Microservices: modules by subdomain, event-driven between them, eventual consistency across, a unit per module
+   Right when several teams release on their own calendars
 ```
 
-The long sections hold one paragraph per node in the real step; the `...` here only shortens the example.
-
-## The question
-
-One question, its header the area (`Architecture`), its text naming the area and asking which option to take. The
-options repeat A, B and C with their short descriptions, A first with `(Recommended)` in its label, and each
-description says in one line why the option is there: `Fits one application with three business areas`.
+The context holds one paragraph per node in the real step; the `...` here only shortens the example.
 
 ## Rules the example follows
 
-- **Every open node of the branch has a value in every option.** An option that leaves a node open, delegated or
+- **The format never changes.** `# STEP <N> - <TITLE>`, `Goal of the step:`, the context, `# QUESTIONS / PROPOSALS`
+  and the lettered proposals, the suggested one first. No other headings, no progress line, no question tool.
+- **Every open node of the branch has a value in every proposal.** A proposal that leaves a node open, delegated or
   skipped says so, with the reason.
-- **Options are real alternatives.** Do not pad to three: two are enough when the third would be a variant nobody
-  would pick. Up to four, counting a skip of the branch when it may not apply.
-- **Only open nodes.** A node already answered by the project's files is in the recommended option as an answer to
+- **Proposals are real alternatives.** Do not pad to three: two are enough when the third would be a variant nobody
+  would pick. Count a skip of the branch when it may not apply.
+- **Only open nodes.** A node already answered by the project's files is in the suggested proposal as an answer to
   confirm; a node already recorded in an earlier session is not in the step.
+- **One area.** The proposals answer this branch only. A skip of some nodes of another branch waits for that
+  branch's own step.
 
-## Free answers
+## A step with no real choice
 
-The question tool always offers a free answer. When the person uses it:
+The same format holds when there is nothing to choose between, for example after the files of a phase are written:
 
-- When it changes some nodes of an option (`A, but event-driven`), record the option with those nodes changed, as
-  said.
-- When it is a question or a doubt, answer it, then show the same step again, with the options changed if the
-  answer changed them.
-- When the person wants to go node by node, run one step per node of the branch, in the same form, the node's
-  guiding question as the title, then go back to the next branch.
+```text
+# STEP 9 - FILES OF THE START PHASE
+
+Goal of the step: check the files written from your answers before the phase is approved.
+
+<the files, each with the decision it realizes>
+
+# QUESTIONS / PROPOSALS
+
+A) [Suggested] Go on to the approval of the phase
+B) Revise the files you name
+C) Stop here and resume later
+```
+
+## Answers in the person's words
+
+The person answers in the chat. When the answer is:
+
+- a letter: record that proposal;
+- a letter with changes (`A, but event-driven`): record the proposal with those nodes changed, as said;
+- a question or a doubt: answer it, then show the same step again, with the same number and the proposals changed
+  if the answer changed them;
+- a wish to go node by node: run one step per node of the branch, in the same format, the node's guiding question
+  as the title, then go on to the next branch;
+- anything else: record it as said, when it answers the step; otherwise show the step again.
