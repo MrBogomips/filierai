@@ -60,8 +60,8 @@ phases:
 ---
 ```
 
-- `languages`: the language the person talks with FilierAI in (`dialogue`) and the language of every document the
-  setup and the line write in the project (`documentation`), as the setup's first step settled them. Both are
+- `languages`: the language the person talks with FilierAI in (`dialogue`) and the language of the documents the
+  setup writes in the project (`documentation`; field names and values stay in English), as the setup's first step settled them. Both are
   required when the field is there; a folder written before the setup asked them has none.
 - `plugins` copies what `filierai project plugins` reported when the folder was last written.
 - `phases`: `start` (the start of the repository) and `backend-reference` (the reference feature of the backend).
@@ -99,7 +99,8 @@ realized_by: [filierai/checks.md]
 - The file name is the `id`, and `structural` is a boolean, never a string.
 - `sources` is required, and lists only interview answers: a decision comes from what the person answered, never
   from a file the setup generated from it. A decision taken in one of the setup's own steps cites that step's
-  answer (see [Interview answers](#interview-answers-interviewsdate-slugnodemd)).
+  answer (see [Interview answers](#interview-answers-interviewsdate-slugnodemd)). Only an `open` candidate, written
+  when a change is closed, cites the changed paths that raised it, until its owner answers.
 - `realized_by` is required once the decision is confirmed, except for a `tool` decision that no file of the
   project applies yet, which has none. It never names `filierai/README.md`: the index lists artifacts and realizes
   nothing.

@@ -130,6 +130,12 @@ describe("decisions", () => {
     assert.match(errors(findingsFor(changes)).join(), /sources: "filierai\/roles.md" is not an interview answer/);
   });
 
+  it("still open, as a candidate of the close of a change, cite the paths that raised it", () => {
+    const changes = replaceIn(path, "sources: [interviews/2026-12-08-start/testing.unit]", "sources: [src/Api/InstrumentsEndpoints.cs]");
+    const open = { [path]: changes[path].replace("status: confirmed", "status: open") };
+    assert.deepEqual(errors(findingsFor(open)), []);
+  });
+
   it("cite an answer to one of the setup's own steps", () => {
     const answer = "---\nnode: setup.roles\noutcome: decided\nanswer: tech-lead owns the backend\nauthor: tech-lead\narea: backend\ndate: 2026-12-08\n---\n";
     const changes = {

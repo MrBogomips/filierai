@@ -21,7 +21,8 @@ check that did not run as passed. You may add checks to the change, never remove
    give it your own judgement of the change. Keep its findings as it reports them.
 5. **Structural changes.** For each structural category the change touches with no decision covering it, write a
    candidate decision in `filierai/decisions/`: `status: open`, `structural: true`, its category, the changed paths
-   in `sources`, and `decided_by` the owner of the area. Tell the person.
+   in `sources`, and `decided_by` the owner of the area. Tell the person. When the owner decides it, its `sources`
+   become the answer they gave, as the setup records it.
 6. **Report.** Fill [the closure report](assets/closure-report.md): every check with its outcome, the reviewers'
    findings, the candidates, what did not run and why. Put it in the pull request's description, or show it to the
    person when there is none. The verdict is `passed` only when every check passed and no finding of severity

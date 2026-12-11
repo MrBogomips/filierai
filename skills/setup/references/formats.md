@@ -44,8 +44,9 @@ phases:
 ---
 ```
 
-`languages`: the language the person talks with FilierAI in (`dialogue`) and the one of every document the setup and
-the line write in the project (`documentation`), as the person named them in the setup's first step. `plugins` copies
+`languages`: the language the person talks with FilierAI in (`dialogue`) and the one of the documents the setup writes
+in the project (`documentation`), as the person named them in the setup's first step. Field names and values stay in
+English. `plugins` copies
 what `filierai project plugins` reported. `phases`: `start` (repository start) and
 `backend-reference` (the reference feature of the backend), each `open`, `in-review` or `approved`; an approval names
 the role and the date. Body: what FilierAI covers and what it does not, then the index of artifacts:
@@ -100,7 +101,8 @@ decision.
 
 - `sources` lists the interview answers the decision comes from, `interviews/<session>/<node>`: never a file the setup
   generated, such as `roles.md`. A decision taken in a step of the setup's own (role, models, line) cites that
-  step's answer.
+  step's answer. Only an `open` candidate that the close of a change wrote cites the changed paths, until its owner
+  answers.
 - `realized_by` lists the files that apply the decision, required once confirmed, and never `filierai/README.md`,
   the index. A `tool` decision that no file of the project applies yet has no `realized_by`.
 - A `minimum-model` decision names, in `model`, the weakest model a station of the line may run on (`haiku`,

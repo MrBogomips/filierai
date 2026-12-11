@@ -47,8 +47,9 @@ C) <a real alternative>
 - **Numbering.** `N` counts the steps of the session from 0, the languages, and goes on across phases. A step shown again, after a
   doubt or a change, keeps its number.
 - **Record, then go on.** Record the answer before you show the next step.
-- **Languages.** From step 1 on, write every step in the dialogue language and every file of the project in the
-  documentation language, both settled in step 0. The headings, `Goal of the step:` and `[Suggested]` stay as they
+- **Languages.** From step 1 on, write every step in the dialogue language and the bodies of the files you write in
+  the documentation language, both settled in step 0. Field names and values stay in English, as the formats give
+  them. The headings, `Goal of the step:` and `[Suggested]` stay as they
   are written above, in every language: they are the form, and the person learns them once.
 
 [wizard-step.md](references/wizard-step.md) shows a whole step, how a proposal covers the nodes of an area, and how
@@ -58,11 +59,12 @@ to handle an answer in the person's own words.
 
 The first message is `STEP 0 - LANGUAGES`, written in the language of the person's request. It settles two
 languages: the dialogue language, the one the person talks with FilierAI in, and the documentation language, the one
-of every document the setup and the line write in the project (the folder's bodies, `AGENTS.md`, ADRs,
-specifications, pull requests). The suggested proposal takes the dialogue language from the person's request and the
+of the documents the setup writes in the project (the bodies of the folder's files, its section of `AGENTS.md`, the
+ADRs it records). The suggested proposal takes the dialogue language from the person's request and the
 documentation language from the documents the project already has, English when it has none; the others swap them or
-set both to one language. Record the answer as `setup.languages` in the interview's session folder, and write both in
-the `languages` field of `README.md` when you write it.
+set both to one language. Nothing is written yet: the branch and the person's role come in step 1. Keep the answer,
+and record it as `setup.languages`, by the role of step 1, together with `setup.roles`; write both languages in the
+`languages` field of `README.md` when you write it.
 
 ## Step 1: role, stack and worktree
 
@@ -124,6 +126,15 @@ interview never asks a node coverage does not list, a retired one included.
    Without it, the answer is the record.
 6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
    as `open` on the part they share and name the two owners.
+
+## Sources that are not answers
+
+A folder written by an earlier version may hold decisions whose `sources` name a file (`roles.md`) and decisions
+realized by `README.md`: `filierai project check` fails them. When the setup runs again, record the step that settled
+each such decision (`setup.roles` for an owner, `setup.models` for a minimum model, `setup.line` for the line's
+conflict strategy), with the person's confirmation as a wizard step, point `sources` at it, and set `realized_by` to
+the file that applies the decision: `line.md` for a minimum model, none for a tool no file applies yet. Tell the
+person what moved, in the same change.
 
 ## Answers on retired nodes
 

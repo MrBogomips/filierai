@@ -141,7 +141,9 @@ function validateDecision(ctx, entry) {
   f.date("date");
   f.structural();
   f.refs("sources", { required: true });
-  answerSources(f, header.sources);
+  // A candidate the close of a change opened is not decided yet: it cites the paths that raised it until its owner
+  // answers.
+  if (header.status !== "open") answerSources(f, header.sources);
   // A tool no file of the project realizes yet has nothing to point at: the index lists it, and does not realize it.
   f.refs("realized_by", { required: header.status === "confirmed" && header.type !== "tool" });
   if (Array.isArray(header.realized_by) && header.realized_by.includes(INDEX_FILE)) {
