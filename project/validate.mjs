@@ -4,6 +4,7 @@
 
 import { basename, dirname } from "node:path";
 import { checkLineConfig } from "../line/config.mjs";
+import { MODELS, STATIONS, atLeast } from "../line/vocabulary.mjs";
 import { readAnswers } from "./taxonomy.mjs";
 import { FOLDER } from "./folder.mjs";
 import {
@@ -13,12 +14,14 @@ import {
   DECISION_TYPES,
   FORMAT_VERSION,
   ID,
+  INDEX_FILE,
   OUTCOMES,
   PATTERN_STATUSES,
   PHASE_STATUSES,
   PATTERNS_FOLDER,
   PHASES,
   REVIEWER_PREFIX,
+  SETUP_NODES,
   STRUCTURAL_CATEGORIES,
 } from "./formats.mjs";
 import { isProjectPath } from "../line/globs.mjs";
@@ -110,7 +113,18 @@ function validateIndex(ctx, entry) {
       }
     }
   }
+  languages(f, header.languages);
   f.budget("index");
+}
+
+// The languages the setup settled first: the one the person talks with FilierAI in, the one of the project's
+// documents. A folder written before the setup asked them has none.
+function languages(f, value) {
+  if (value == null) return;
+  const ok = (field) => typeof value?.[field] === "string" && value[field].trim() !== "";
+  if (typeof value !== "object" || Array.isArray(value) || !ok("dialogue") || !ok("documentation")) {
+    f.error("languages must name the dialogue and the documentation language, such as {dialogue: it, documentation: en}");
+  }
 }
 
 function validateDecision(ctx, entry) {
@@ -127,10 +141,35 @@ function validateDecision(ctx, entry) {
   f.date("date");
   f.structural();
   f.refs("sources", { required: true });
-  f.refs("realized_by", { required: header.status === "confirmed" });
-  if (header.type === "minimum-model") f.string("model");
+  answerSources(f, header.sources);
+  // A tool no file of the project realizes yet has nothing to point at: the index lists it, and does not realize it.
+  f.refs("realized_by", { required: header.status === "confirmed" && header.type !== "tool" });
+  if (Array.isArray(header.realized_by) && header.realized_by.includes(INDEX_FILE)) {
+    f.error(`realized_by names ${INDEX_FILE}, the index: name the file that applies the decision, or leave realized_by out for a tool no file applies yet`);
+  }
+  if (header.type === "minimum-model") minimumModel(f, header);
   f.budget("decision");
 }
+
+// A decision comes from what the person answered: its sources are answers of the interview, never a file the setup
+// generated from them.
+function answerSources(f, sources) {
+  if (!Array.isArray(sources)) return;
+  for (const ref of sources) {
+    if (typeof ref === "string" && !ref.startsWith("interviews/")) {
+      f.error(`sources: "${ref}" is not an interview answer: cite the answer that chose the decision (interviews/<session>/<node>; the setup's own steps are ${SETUP_NODES.join(", ")})`);
+    }
+  }
+}
+
+// The station a minimum model is for, implementation when the decision names none, and the model itself.
+function minimumModel(f, header) {
+  if (!MODELS.includes(header.model)) f.error(`model must be one of: ${MODELS.join(", ")}`);
+  if (header.role != null && !STATIONS.includes(header.role)) f.error(`role must be a station of the line: ${STATIONS.join(", ")}`);
+}
+
+/** The station a `minimum-model` decision is for. */
+const stationOfDecision = (header) => header.role ?? "implementation";
 
 function validatePattern(ctx, entry) {
   const { header } = entry;
@@ -161,7 +200,10 @@ function validateAnswer(ctx, entry) {
   const session = basename(dirname(entry.file));
   if (!ID.session.test(session)) f.error(`the session folder "${session}" must be named <date>-<slug>`);
   const node = ctx.taxonomy.nodes.get(header.node);
-  if (!node) f.error(`node "${header.node}" is not in the taxonomy`);
+  const own = SETUP_NODES.includes(header.node);
+  if (own) {
+    if (header.node !== basename(entry.file, ".md")) f.error(`node "${header.node}" must match the file name`);
+  } else if (!node) f.error(`node "${header.node}" is not in the taxonomy nor one of the setup's steps (${SETUP_NODES.join(", ")})`);
   else if (node.status === "retired") f.signal(retiredMessage(ctx, entry));
   else if (header.node !== basename(entry.file, ".md")) f.error(`node "${header.node}" must match the file name`);
   f.oneOf("outcome", OUTCOMES);
@@ -257,6 +299,15 @@ function validateLineConfig(ctx, entry) {
   }
   const decision = config.conflict_strategy.decision;
   f.ref(decision, "conflict_strategy.decision");
+  // A station never runs below the minimum the project decided for it.
+  for (const { header } of ctx.folder.decisions) {
+    if (header.type !== "minimum-model" || header.status !== "confirmed" || !MODELS.includes(header.model)) continue;
+    const station = stationOfDecision(header);
+    if (!STATIONS.includes(station)) continue;
+    if (!atLeast(config.models[station], header.model)) {
+      f.error(`models.${station} is ${config.models[station]}, below ${header.model}, the minimum ${header.id} decided for it`);
+    }
+  }
 }
 
 // A pattern's reference names the commit it was read at; a later change of the file may have moved the line.

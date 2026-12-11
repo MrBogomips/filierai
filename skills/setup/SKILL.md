@@ -44,16 +44,29 @@ C) <a real alternative>
 - **One step per message, one area per step.** Never show two steps in one message, never list the questions of
   later steps, and never ask anything outside the step on screen. A step never puts together choices of different
   areas: when several branches of the taxonomy each need a choice, each gets its own step, in the branches' order.
-- **Numbering.** `N` counts the steps of the session from 1, and goes on across phases. A step shown again, after a
+- **Numbering.** `N` counts the steps of the session from 0, the languages, and goes on across phases. A step shown again, after a
   doubt or a change, keeps its number.
 - **Record, then go on.** Record the answer before you show the next step.
+- **Languages.** From step 1 on, write every step in the dialogue language and every file of the project in the
+  documentation language, both settled in step 0. The headings, `Goal of the step:` and `[Suggested]` stay as they
+  are written above, in every language: they are the form, and the person learns them once.
 
 [wizard-step.md](references/wizard-step.md) shows a whole step, how a proposal covers the nodes of an area, and how
 to handle an answer in the person's own words.
 
+## Step 0: languages
+
+The first message is `STEP 0 - LANGUAGES`, written in the language of the person's request. It settles two
+languages: the dialogue language, the one the person talks with FilierAI in, and the documentation language, the one
+of every document the setup and the line write in the project (the folder's bodies, `AGENTS.md`, ADRs,
+specifications, pull requests). The suggested proposal takes the dialogue language from the person's request and the
+documentation language from the documents the project already has, English when it has none; the others swap them or
+set both to one language. Record the answer as `setup.languages` in the interview's session folder, and write both in
+the `languages` field of `README.md` when you write it.
+
 ## Step 1: role, stack and worktree
 
-Before the first message, gather what the step shows:
+Before step 1, gather what it shows:
 
 1. Run `filierai version`. Its one line says the version of FilierAI installed and whether it is the latest
    release; offline it says the check could not be made. It goes first in the step's context, as it is.
@@ -74,9 +87,9 @@ Before the first message, gather what the step shows:
 Then show `STEP 1 - ROLE, STACK AND WORKTREE`, in this order: who the person is in the project (their role,
 lowercase with dashes, the areas they own and their handle), the stack as the files show it, and where the setup
 works: a branch of the project, never its integration branch, in a worktree or in the checkout. The suggested
-proposal fills all three from what you read; the others change one of them. From the answer write
-`filierai/roles.md`, with the handle the person confirmed or gave. An answer from someone who does not own an area
-becomes a `proposed` decision.
+proposal fills all three from what you read; the others change one of them. Record the answer as `setup.roles`, then
+write `filierai/roles.md` from it, with the handle the person confirmed or gave. An answer from someone who does not
+own an area becomes a `proposed` decision.
 
 ## The interview
 
@@ -128,10 +141,24 @@ Tell the person what moved, in the same change.
 
 ## Phase `start`: repository start
 
+Every decision comes from an answer: its `sources` are interview answers, `interviews/<session>/<node>`, the
+setup's own steps included (`setup.roles` for the owners, `setup.models`, `setup.line`), never a file you wrote from
+them such as `roles.md`. Its `realized_by` names the files that apply it, never `README.md`: a tool that no file of
+the project applies yet, such as a library the reference feature will add, has no `realized_by` until one does.
+
+Before the files, show `STEP <N> - MODELS`: the model each station of the line runs on. Its context gives each
+station one line: `intake` sorts a task, drafting its plan and proposing a threshold that the tool's floor rules hold
+up, so `haiku` may do it; `analysis` and `specification` plan the change and write the criteria the review judges;
+`implementation` writes the product code; `reviewer` judges it, the independent and the domain reviewers alike. Every
+station but `intake` runs on `sonnet` or stronger, and the line's own checks and gates are commands, with no model.
+The suggested proposal is `haiku` for `intake` and `sonnet` for the others; the alternatives raise `implementation`,
+`reviewer` or both to `opus`, or keep `intake` on `sonnet`. Record the answer as `setup.models`.
+
 Write, from the answers:
 
-- `decisions/`: the checks to run, the reviewers to use, the minimum model allowed for implementation
-  (`type: minimum-model`), the third-party tools proposed with their reason, and the owners;
+- `decisions/`: the checks to run, the reviewers to use, the third-party tools proposed with their reason, the
+  owners, and one `minimum-model` decision for each station whose model the person set above the default, with its
+  `role` and `realized_by: [filierai/line.md]`;
 - `checks.md`: the project's own build and test command, and the reviewers of the installed plugins for the paths
   they cover; the paths of each structural category the project has;
 - `README.md`: the plugins as reported, the phases, what FilierAI covers and what it does not, and the index of
@@ -145,8 +172,9 @@ Write, from the answers:
   path is the person's machine's, so the file and the folder stay out of Git: check with `git check-ignore`, and add
   what is not ignored to `.git/info/exclude`. Keep the other keys of the file. The variable reaches the sessions
   started after it is set.
-- `line.md`: the line's configuration, as one wizard step, `STEP <N> - LINE`. Its suggested proposal is the defaults
-  of its form, with the project's integration branch; `max_parallel`, the conflict strategy and the treatments are the
+- `line.md`: the line's configuration, as one wizard step, `STEP <N> - LINE`, recorded as `setup.line`, with the
+  `models` of the models step. Its suggested proposal is the defaults of its form, with the project's integration
+  branch; `max_parallel`, the conflict strategy and the treatments are the
   person's, and the conflict strategy is a decision that `line.md` realizes. `fr-migration` lists the paths of the
   project's data migrations, from the `data-schema` paths of `checks.md`: the migrations folder, not the model's
   configuration. `fr-dependencies` lists the dependency manifests and lock files of the decided build, as the checks

@@ -211,6 +211,36 @@ describe("a reviewer's verdict", () => {
   });
 });
 
+describe("the order of the reviewers", () => {
+  it("ends the review at the first automatic reviewer that fails, without waiting for the others", (t) => {
+    const { line, id } = reviewing(t);
+    const result = checks(line, id, { run: () => ({ problems: ["c-build-test failed: ./check.sh"], reviewers: [] }) });
+    assert.deepEqual(types(result), ["review-verdict", "phase-ended"]);
+    assert.deepEqual([result.events[1].outcome, result.events[1].reason], ["failed", "failed for: checks"]);
+    assert.deepEqual([next(line, id).command, next(line, id).cause], [`start ${id} implementation`, "rework"]);
+  });
+
+  it("asks the area's owner only once every automatic reviewer has passed", (t) => {
+    const { line, id, dir } = reviewing(t, { files: change(LOW_REVIEWERS, "reviewers: [checks, independent, area-owner]") });
+    assert.deepEqual(next(line, id).reviewers, ["checks", "independent"]);
+    checks(line, id);
+    assert.deepEqual(next(line, id).reviewers, ["independent"]);
+    assert.throws(() => verdict(line, owner, id, other(id, "area-owner"), { dir, ...AS_OWNER }), refuses(/once the automatic reviewers have passed: still to pass, independent/));
+    const passed = verdict(line, owner, id, independent(dir, id), { dir });
+    assert.deepEqual(types(passed), ["review-verdict"]);
+    assert.deepEqual(next(line, id).reviewers, ["area-owner"]);
+    assert.deepEqual(types(verdict(line, owner, id, other(id, "area-owner"), { dir, ...AS_OWNER })), ["review-verdict", "phase-ended"]);
+  });
+
+  it("does not ask the area's owner when an automatic reviewer fails", (t) => {
+    const { line, id, dir } = reviewing(t, { files: change(LOW_REVIEWERS, "reviewers: [checks, independent, area-owner]") });
+    checks(line, id);
+    const failed = verdict(line, owner, id, independent(dir, id, { findings: 1 }), { dir });
+    assert.deepEqual([types(failed), failed.events[1].reason], [["review-verdict", "phase-ended"], "failed for: independent"]);
+    assert.equal(next(line, id).cause, "rework");
+  });
+});
+
 describe("a verdict file", () => {
   it("names every problem of its header", () => {
     const read = (header) => () => parseVerdict(`---\n${header}\n---\n`);

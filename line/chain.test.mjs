@@ -89,6 +89,7 @@ describe("next", () => {
       waits_for: "supervisor",
       action: "the intake station drafts the plan",
       station: "intake",
+      model: "haiku",
       command: "declare t-0001 <plan file>",
     });
     declare(line, id, plan(id));
@@ -116,6 +117,17 @@ describe("next", () => {
     assert.deepEqual([next(line, id).station, next(line, id).command], ["specification", "request t-0001 phase"]);
     request(line, id, "phase");
     assert.deepEqual([next(line, id).status, next(line, id).waits_for, next(line, id).command], ["waiting", "person", "answer t-0001 phase"]);
+  });
+
+  it("gives each station the model line.md names for it", (t) => {
+    const line = lineOf(t, (files) => ({ ...files, "filierai/line.md": files["filierai/line.md"].replace("intake: haiku", "intake: sonnet").replace("analysis: sonnet", "analysis: opus") }));
+    const { id } = enter(line, owner, TASK);
+    assert.deepEqual([next(line, id).station, next(line, id).model], ["intake", "sonnet"]);
+    declare(line, id, plan(id));
+    propose(line, id, "high", { reason: "for the test" });
+    confirm(line, owner, id, AS_OWNER);
+    start(line, id);
+    assert.deepEqual([next(line, id).station, next(line, id).model], ["analysis", "opus"]);
   });
 });
 

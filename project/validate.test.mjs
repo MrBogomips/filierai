@@ -4,6 +4,7 @@ import { readFolder } from "./folder.mjs";
 import { FILES, makeProject } from "./fixture.test-helper.mjs";
 import { readTaxonomy } from "./taxonomy.mjs";
 import { validateFolder } from "./validate.mjs";
+import { docExample } from "../line/testing/doc-examples.mjs";
 
 const taxonomy = readTaxonomy();
 
@@ -29,6 +30,13 @@ describe("a valid folder", () => {
     const findings = findingsFor();
     assert.deepEqual(errors(findings), []);
     assert.deepEqual(signals(findings), []);
+  });
+
+  it("reads the languages of the index, when it names them", () => {
+    const named = replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.6"\nlanguages: {dialogue: it, documentation: en}');
+    assert.deepEqual(errors(findingsFor(named)), []);
+    const half = replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.6"\nlanguages: {dialogue: it}');
+    assert.match(errors(findingsFor(half)).join(), /languages must name the dialogue and the documentation language/);
   });
 
   it("signals an index written on an earlier taxonomy", () => {
@@ -108,11 +116,48 @@ describe("decisions", () => {
     assert.match(errors(findingsFor(replaceIn(path, "[filierai/checks.md]", "[]"))).join(), /realized_by must list/);
   });
 
-  it("name the model of a minimum-model decision", () => {
+  it("name the model of a minimum-model decision, and the station it is for", () => {
     const changes = replaceIn(path, "type: check", "type: minimum-model");
-    assert.match(errors(findingsFor(changes)).join(), /model is required/);
-    const named = replaceIn(path, "type: check", "type: minimum-model\nmodel: sonnet");
+    assert.match(errors(findingsFor(changes)).join(), /model must be one of: haiku, sonnet, opus, fable/);
+    const named = replaceIn(path, "type: check", "type: minimum-model\nmodel: sonnet\nrole: reviewer");
     assert.deepEqual(errors(findingsFor(named)), []);
+    const station = replaceIn(path, "type: check", "type: minimum-model\nmodel: sonnet\nrole: triage");
+    assert.match(errors(findingsFor(station)).join(), /role must be a station of the line/);
+  });
+
+  it("come from answers of the interview, never from a generated file", () => {
+    const changes = replaceIn(path, "sources: [interviews/2026-12-08-start/testing.unit]", "sources: [filierai/roles.md]");
+    assert.match(errors(findingsFor(changes)).join(), /sources: "filierai\/roles.md" is not an interview answer/);
+  });
+
+  it("cite an answer to one of the setup's own steps", () => {
+    const answer = "---\nnode: setup.roles\noutcome: decided\nanswer: tech-lead owns the backend\nauthor: tech-lead\narea: backend\ndate: 2026-12-08\n---\n";
+    const changes = {
+      ...replaceIn(path, "interviews/2026-12-08-start/testing.unit", "interviews/2026-12-08-start/setup.roles"),
+      "filierai/interviews/2026-12-08-start/setup.roles.md": answer,
+    };
+    assert.deepEqual(errors(findingsFor(changes)), []);
+    const unknown = { "filierai/interviews/2026-12-08-start/setup.mood.md": answer.replace("setup.roles", "setup.mood") };
+    assert.match(errors(findingsFor(unknown)).join(), /node "setup.mood" is not in the taxonomy nor one of the setup's steps/);
+  });
+
+  it("are never realized by the index", () => {
+    const changes = replaceIn(path, "[filierai/checks.md]", "[filierai/README.md]");
+    assert.match(errors(findingsFor(changes)).join(), /realized_by names filierai\/README.md, the index/);
+  });
+
+  it("of a tool that no file applies yet have no realized_by", () => {
+    const changes = replaceIn(path, "type: check", "type: tool");
+    const without = { [path]: changes[path].replace("realized_by: [filierai/checks.md]\n", "") };
+    assert.deepEqual(errors(findingsFor(without)), []);
+  });
+
+  it("set the least model of a station of the line", () => {
+    const decision = replaceIn(path, "type: check", "type: minimum-model\nmodel: opus");
+    const line = { "filierai/line.md": docExample("1. Line configuration") };
+    assert.match(errors(findingsFor({ ...decision, ...line })).join(), /models.implementation is sonnet, below opus, the minimum dh-0001 decided for it/);
+    const raised = { "filierai/line.md": line["filierai/line.md"].replace("implementation: sonnet", "implementation: opus") };
+    assert.deepEqual(errors(findingsFor({ ...decision, ...raised })).filter((e) => e.includes("models.")), []);
   });
 
   it("signal a body over the budget", () => {

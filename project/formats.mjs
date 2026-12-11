@@ -19,6 +19,17 @@ export const STRUCTURAL_CATEGORIES = Object.freeze([
 ]);
 
 export const DECISION_TYPES = Object.freeze(["check", "marking", "routing", "owner", "tool", "minimum-model", "other"]);
+/**
+ * The setup's own questions, outside the suite's taxonomy: their answers are recorded like a node's, so that every
+ * decision comes from an answer of the interview. `setup.languages`: the language of the dialogue and the one of the
+ * project's documents. `setup.roles`: the person's role, areas and handle, and where the setup works.
+ * `setup.models`: the model of each station of the line. `setup.line`: the line's configuration.
+ */
+export const SETUP_NODES = Object.freeze(["setup.languages", "setup.roles", "setup.models", "setup.line"]);
+
+/** The index of the folder: it lists what realizes each decision, and never realizes one itself. */
+export const INDEX_FILE = "filierai/README.md";
+
 export const DECISION_STATUSES = Object.freeze(["proposed", "confirmed", "open", "retired"]);
 export const PATTERN_STATUSES = Object.freeze(["proposed", "confirmed", "retired"]);
 export const OUTCOMES = Object.freeze(["decided", "delegated", "open", "skipped"]);

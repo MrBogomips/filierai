@@ -251,3 +251,33 @@ describe("settings this version leaves out", () => {
     ]);
   });
 });
+
+describe("models", () => {
+  it("gives every station the default model when line.md names none", () => {
+    const header = example();
+    delete header.models;
+    const { models } = checkLineConfig(header, "line.md");
+    assert.deepEqual(models, { intake: "sonnet", analysis: "sonnet", specification: "sonnet", implementation: "sonnet", reviewer: "sonnet" });
+  });
+
+  it("reads the model of each station, and fills the ones left out", () => {
+    const header = example();
+    header.models = { intake: "haiku", implementation: "opus" };
+    const { models } = checkLineConfig(header, "line.md");
+    assert.equal(models.intake, "haiku");
+    assert.equal(models.implementation, "opus");
+    assert.equal(models.reviewer, "sonnet");
+  });
+
+  it("refuses a model below the station's floor, an unknown model and an unknown station", () => {
+    const problems = problemsAfter((header) => (header.models = { reviewer: "haiku", implementation: "gpt", triage: "haiku" }));
+    assert.ok(problems.some((p) => p.includes("models.reviewer") && p.includes("sonnet or stronger")), problems.join("\n"));
+    assert.ok(problems.some((p) => p.includes("models.implementation") && p.includes("one of")), problems.join("\n"));
+    assert.ok(problems.some((p) => p.includes("models.triage") && p.includes("is not a station")), problems.join("\n"));
+  });
+
+  it("allows the lightest model for intake only", () => {
+    assert.deepEqual(problemsAfter((header) => (header.models = { intake: "haiku" })), []);
+    assert.equal(problemsAfter((header) => (header.models = { analysis: "haiku" })).length, 1);
+  });
+});

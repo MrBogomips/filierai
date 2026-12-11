@@ -20,7 +20,7 @@ const USAGE = "usage: filierai doctor [--json] [--root <dir>]";
  * @typedef {{ status: number | null, stdout: string, stderr: string, error?: Error }} ExecResult
  * @typedef {{
  *   exec: (command: string, args: string[], options?: { cwd?: string }) => ExecResult,
- *   pluginRoot: string, root: string, home: string, nodeVersion: string,
+ *   pluginRoot: string, root: string, home: string, nodeVersion: string, shell?: string, user?: string,
  * }} Context
  * @typedef {{ id: string, outcome: string, detail: string, remedy?: string }} Finding
  */
@@ -34,7 +34,7 @@ const USAGE = "usage: filierai doctor [--json] [--root <dir>]";
 export function diagnose(ctx) {
   const checks = [checkNode(ctx)];
   const tool = checkTool(ctx);
-  checks.push(tool, ...checkGit(ctx), checkGh(ctx));
+  checks.push(tool, checkPath(ctx), ...checkGit(ctx), checkGh(ctx));
   const plugins = tool.outcome === OUTCOME.ok ? readPlugins(ctx) : null;
   checks.push(...checkPlugins(ctx, plugins, tool), checkHooks(ctx), checkFolder(ctx, tool));
   const summary = Object.fromEntries(Object.values(OUTCOME).map((o) => [o, checks.filter((c) => c.outcome === o).length]));
@@ -61,6 +61,28 @@ function checkTool(ctx) {
   return finding("tool", OUTCOME.error,
     missing ? "filierai does not start: a dependency is not installed" : `filierai does not start: ${firstLine(result)}`,
     `cd "${ctx.pluginRoot}" && npm ci --ignore-scripts`);
+}
+
+// Claude Code puts the plugin's bin/ folder on the command path of its own shell only. The person's shell is started
+// afresh, as a login and interactive shell with a clean environment, so that it reads only the person's own files.
+const SHELL_TIMEOUT_MS = 10_000;
+
+function checkPath(ctx) {
+  if (!ctx.shell) {
+    return finding("path", OUTCOME.warning, "the person's shell is not known (SHELL is not set): whether filierai is on its command path is not checked");
+  }
+  const env = [`HOME=${ctx.home}`, `USER=${ctx.user ?? ""}`, `SHELL=${ctx.shell}`, "TERM=dumb"];
+  const result = ctx.exec("env", ["-i", ...env, ctx.shell, "-ilc", "command -v filierai"], { timeout: SHELL_TIMEOUT_MS });
+  if (result.error) {
+    return finding("path", OUTCOME.warning, `the person's shell, ${ctx.shell}, did not answer: whether filierai is on its command path is not checked`);
+  }
+  // An interactive shell may print its own lines first: the path is the last line, and an absolute one.
+  const found = result.status === 0 ? String(result.stdout).trim().split("\n").at(-1).trim() : "";
+  if (found.startsWith("/")) return finding("path", OUTCOME.ok, `filierai is on the command path of ${ctx.shell}: ${found}`);
+  const bin = join(ctx.pluginRoot, "bin", "filierai");
+  return finding("path", OUTCOME.warning,
+    `filierai is not on the command path of ${ctx.shell}: it runs in Claude Code's shell only, and a command given to the person fails in theirs`,
+    `mkdir -p ~/.local/bin && ln -sf "${bin}" ~/.local/bin/filierai, with ~/.local/bin on the PATH of ${ctx.shell}; the link names this version's folder, so run filierai doctor again after an update of the plugin`);
 }
 
 function checkGit(ctx) {
@@ -376,6 +398,8 @@ export async function run(argv, io, overrides = {}) {
     root: resolve(options.root),
     home: homedir(),
     nodeVersion: process.versions.node,
+    shell: process.env.SHELL,
+    user: process.env.USER,
     ...overrides,
   };
   const result = diagnose(ctx);

@@ -38,17 +38,20 @@ function context(answers = {}, values = {}) {
     "project --help": ok("usage"),
     "project plugins --json": ok(JSON.stringify({ plugins: SUITE, warnings: [], listed: true })),
     "project check --json": ok(JSON.stringify({ passed: true, findings: [] })),
+    "shell command -v filierai": ok("/usr/local/bin/filierai\n"),
     ...answers,
   };
   const exec = (command, args) => {
-    const key = command === process.execPath ? args.slice(1).filter((a) => !a.startsWith("/")).join(" ").replace(" --root", "") : `${command} ${args.join(" ")}`;
+    const key = command === process.execPath
+      ? args.slice(1).filter((a) => !a.startsWith("/")).join(" ").replace(" --root", "")
+      : command === "env" ? `shell ${args.at(-1)}` : `${command} ${args.join(" ")}`;
     const answer = table[key];
     if (!answer) throw new Error(`unexpected command: ${key}`);
     return typeof answer === "function" ? answer() : answer;
   };
   const root = temp();
   mkdirSync(join(root, "filierai"));
-  return { exec, pluginRoot: PLUGIN_ROOT, root, home: temp(), nodeVersion: "24.22.2", ...values };
+  return { exec, pluginRoot: PLUGIN_ROOT, root, home: temp(), nodeVersion: "24.22.2", shell: "/bin/zsh", user: "someone", ...values };
 }
 
 const outcomes = (result) => Object.fromEntries(result.checks.map((check) => [check.id, check.outcome]));
@@ -60,6 +63,31 @@ describe("the doctor", () => {
     assert.equal(result.passed, true);
     assert.deepEqual(Object.values(outcomes(result)).filter((o) => o !== "ok"), []);
     assert.equal(result.checks.every((check) => !check.remedy), true);
+  });
+
+  it("finds filierai on the command path of the person's own shell, started with a clean environment", () => {
+    const calls = [];
+    const ctx = context();
+    const exec = ctx.exec;
+    const result = diagnose({ ...ctx, exec: (command, args, options) => (calls.push([command, args]), exec(command, args, options)) });
+    assert.equal(byId(result, "path").outcome, "ok");
+    const [, args] = calls.find(([command]) => command === "env");
+    assert.deepEqual([args[0], args.at(-3), args.at(-2)], ["-i", "/bin/zsh", "-ilc"]);
+    assert.ok(!args.some((arg) => arg.startsWith("PATH=")), "the shell builds its own PATH");
+  });
+
+  it("proposes how to put filierai on the person's command path when it is missing", () => {
+    const result = diagnose(context({ "shell command -v filierai": ok("Welcome back\n") }));
+    const path = byId(result, "path");
+    assert.equal(path.outcome, "warning");
+    assert.match(path.detail, /not on the command path of \/bin\/zsh/);
+    assert.ok(path.remedy.includes(`ln -sf "${join(PLUGIN_ROOT, "bin", "filierai")}" ~/.local/bin/filierai`));
+    assert.equal(result.passed, true);
+  });
+
+  it("does not check the command path when the person's shell is not known or does not answer", () => {
+    assert.match(byId(diagnose(context({}, { shell: undefined })), "path").detail, /SHELL is not set/);
+    assert.match(byId(diagnose(context({ "shell command -v filierai": missing() })), "path").detail, /did not answer/);
   });
 
   it("refuses a Node older than 24", () => {

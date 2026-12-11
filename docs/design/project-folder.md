@@ -26,7 +26,7 @@ filierai/
   roles.md                             role map (see the line formats)
   decisions/dh-NNNN.md                 FilierAI's decisions: checks, markings, owners, tools, minimum model
   patterns/<pattern>.md                canonical references, one per pattern the project adopted
-  interviews/<date>-<slug>/<node>.md   one answer per taxonomy node
+  interviews/<date>-<slug>/<node>.md   one answer per taxonomy node, and per step of the setup's own
   checks.md                            which checks run when a change touches which paths
 ```
 
@@ -50,6 +50,7 @@ in the folder: they are ADRs, in the project's decision register.
 ---
 format: "0.1"
 taxonomy: "0.6"
+languages: {dialogue: it, documentation: en}
 plugins:
   - {name: eng-skills, version: 0.10.0, contract: "0.4", status: declared}
   - {name: sec-skills, version: null, contract: null, status: not-installed}
@@ -59,11 +60,14 @@ phases:
 ---
 ```
 
+- `languages`: the language the person talks with FilierAI in (`dialogue`) and the language of every document the
+  setup and the line write in the project (`documentation`), as the setup's first step settled them. Both are
+  required when the field is there; a folder written before the setup asked them has none.
 - `plugins` copies what `filierai project plugins` reported when the folder was last written.
 - `phases`: `start` (the start of the repository) and `backend-reference` (the reference feature of the backend).
   Each is `open`, `in-review` or `approved`; an approval names the role and the date.
 - Body: what FilierAI covers in the project and what it does not, then a table of the artifacts it wrote and the
-  decisions or answers each one realizes. Budget: 80 lines.
+  decisions or answers each one realizes. The index realizes no decision itself. Budget: 80 lines.
 
 ## Decisions, `decisions/dh-NNNN.md`
 
@@ -93,8 +97,15 @@ realized_by: [filierai/checks.md]
 - `status`: `proposed` is a choice made by someone who does not own the area, applied but flagged until the owner
   confirms; `open` is a node not reached, or a decision in conflict with another.
 - The file name is the `id`, and `structural` is a boolean, never a string.
-- `sources` is required. `realized_by` is required once the decision is confirmed.
-- A `minimum-model` decision names the model in a `model` field.
+- `sources` is required, and lists only interview answers: a decision comes from what the person answered, never
+  from a file the setup generated from it. A decision taken in one of the setup's own steps cites that step's
+  answer (see [Interview answers](#interview-answers-interviewsdate-slugnodemd)).
+- `realized_by` is required once the decision is confirmed, except for a `tool` decision that no file of the
+  project applies yet, which has none. It never names `filierai/README.md`: the index lists artifacts and realizes
+  nothing.
+- A `minimum-model` decision names, in `model`, the weakest model a station of the line may run on, and in `role`
+  the station (`intake`, `analysis`, `specification`, `implementation`, `reviewer`; `implementation` when absent).
+  The `models` of `line.md` realize it, and the check fails a station's model below it.
 - Body: the decision in two or three sentences, and its reason. Budget: 15 lines.
 
 ## Patterns, `patterns/<pattern>.md`
@@ -153,6 +164,9 @@ date: 2026-12-08
 ---
 ```
 
+- The setup's own steps, outside the taxonomy, are recorded the same way under a `node` of their own:
+  `setup.languages`, `setup.roles` (the person's role, areas and handle, and where the setup works),
+  `setup.models` and `setup.line`. Coverage does not list them.
 - `reason` is required for `skipped` and `open`.
 - A skipped first-level node skips its whole branch, and reads as the answer `none` in the `skip_if` conditions of
   other nodes. A first-level node that applies needs no file of its own.
