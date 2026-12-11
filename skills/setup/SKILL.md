@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Sets up FilierAI on a project - an interview over the suite's taxonomy that records each choice, its author and the branches skipped with their reason, then writes the project's filierai/ folder (decisions, patterns, checks map, roles) and wires it into AGENTS.md, phase by phase with the person's approval. Use when the person asks to set up FilierAI or the engineering harness on a project, to continue or revise its setup, or to answer the interview again. Not for closing a change (close) or recording a friction (friction).
+description: Sets up FilierAI on a project - a step-by-step wizard over the suite's taxonomy, one area per step in a fixed format, that records each choice, its author and the branches skipped with their reason, then writes the project's filierai/ folder (decisions, patterns, checks map, roles, line configuration) and wires it into AGENTS.md, phase by phase with the person's approval. Use when the person asks to set up FilierAI or the engineering harness on a project, to continue or revise its setup, or to answer the interview again. Not for closing a change (close) or recording a friction (friction).
 ---
 
 # Setup
@@ -10,6 +10,34 @@ The person decides; you recommend, record and write. Every file you write follow
 
 Write the files with your file tools, inside the project. The only commands the setup needs are `filierai project`
 and git on the project's branch: no helper scripts, no temporary files, no calls to the hosting platform.
+
+## The wizard
+
+The setup is a wizard: the person sees one step at a time and answers it before the next one appears. Never show
+two steps in one message, never list the questions of later steps, and never ask anything outside the step on
+screen. Each step with a choice has this form, with these headings, and nothing else around it but a one-line
+progress mark (`Step 3 of 11`):
+
+```text
+# <Area title>
+## Options
+A) [Recommended] <short description>
+B) <short description>
+C) <short description>
+## Recommendation with reason
+<long>
+## Discarded with reason
+<long>
+```
+
+Then ask the choice with the question tool: one question, the options with the same letters and short
+descriptions, and the recommended one first and marked. The dialog may hide the text above it, so the question
+names the area and each option's description says in one line why it is there. Up to four options; the tool adds
+the free answer itself. Wait for the answer, record it, and only then show the next step.
+
+[wizard-step.md](references/wizard-step.md) shows a whole step, how an option covers the nodes of an area, and how
+to handle a free answer. Steps with no choice (the plugin table, the files you write) are plain messages, one at a
+time as well.
 
 ## Before the interview
 
@@ -25,32 +53,37 @@ and git on the project's branch: no helper scripts, no temporary files, no calls
    `filierai/roles.md` with the handle on the hosting platform they give you; do not look it up. An answer from someone who does not own the area
    becomes a `proposed` decision.
 4. Read what the project already has (README, instruction files, ADRs, build script, CI) so you do not ask what the
-   files answer. Propose those answers instead, as answers to confirm.
+   files answer. Those answers go into the recommended option of their area, as answers to confirm.
 
 ## The interview
 
-Run `filierai project coverage` to see what is left, at the start and after each round.
+One step per first-level branch of the taxonomy that `filierai project coverage` still lists, in the branches'
+`order`. Run coverage before each step: an answer can retire a branch or some of its nodes (`skip_if`), and the
+interview never asks a node coverage does not list, a retired one included.
 
-1. **Branches first.** For each first-level branch, ask once whether it applies, listing its nodes: a branch can
-   mix nodes of one method with nodes every project has. The interview never asks a retired node: `filierai
-   project coverage` does not list it. When only some nodes do not apply, propose to skip those nodes, each with an answer file
-   `outcome: skipped` and its reason, and keep the rest for the interview. Skip the whole branch, with one answer
-   file on the first-level node and the reason in the person's words, only when none of its nodes applies. A branch
-   that applies needs no file of its own.
-2. **Then the nodes, in order of the cost of a wrong answer**: nodes with a structural category first, then the
-   rest. Up to four questions per round, each with the node's guiding question and options.
-3. **Each question carries a recommendation** with pros, cons and, where it helps, a short snippet. When a skill of
-   an installed plugin carries the node's method (the `nodes` of its declaration), follow that skill for the
+1. **One option, the whole area.** Each option is a coherent set of answers for every open node of the branch: the
+   recommended one fits the project as its files show it, the others are the real alternatives. Name in each option
+   the value it gives the structural nodes. When the branch may not apply to the project, one option skips it.
+2. **Recommendation with reason** goes through the recommended option node by node, structural nodes first, each
+   with its guiding question, the answer, pros and cons and, where it helps, a short snippet. When a skill of an
+   installed plugin carries the node's method (the `nodes` of its declaration), follow that skill for the
    recommendation and record it as `method`. When none does, say that the suite has no method for the node yet.
-4. **Record every answer** as it comes, one file per node, with the author. Record only what the person said or
-   confirmed: a node with no answer stays unanswered, never filled with a guess. The person may delegate a node, leave it
-   open or skip it: each needs its reason. A choice outside the node's options is allowed: record it as said.
+3. **Discarded with reason** says, for each other option, why it is not the recommended one and when it would be.
+4. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
+   words, only when none of its nodes applies. When only some nodes do not apply, the option says so: those nodes
+   get an answer file `outcome: skipped` with its reason, the rest get their answers. A branch that applies needs
+   no file of its own.
+5. **Record the step before the next one**, one file per node, with the author. Record only what the person chose
+   or said: a node the step left without an answer stays unanswered, never filled with a guess. The person may
+   delegate a node, leave it open or skip it: each needs its reason. A choice outside the options is allowed:
+   record it as said.
    The two files use different words. An answer has an `outcome`: `decided`, `delegated`, `open` or `skipped`. A
    decision it produces has a `status`: `confirmed` when the owner of the area decided, `proposed` when someone else
    did, `open` on a conflict. `decided` is never a decision's status.
-5. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
-   keeps the project's decision register, and link the ADR from the answer. Without it, the answer is the record.
-6. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
+6. **Product decisions** (architecture, layering, data access) are ADRs. Offer to record them with the plugin that
+   keeps the project's decision register, as a step of its own after the area, and link the ADR from the answer.
+   Without it, the answer is the record.
+7. **New against old.** Before you record a decision, compare it with the ones recorded. On a conflict, record both
    as `open` on the part they share and name the two owners.
 
 ## Answers on retired nodes
@@ -86,13 +119,13 @@ Write, from the answers:
   path is the person's machine's, so the file and the folder stay out of Git: check with `git check-ignore`, and add
   what is not ignored to `.git/info/exclude`. Keep the other keys of the file. The variable reaches the sessions
   started after it is set.
-- `line.md`: the line's configuration. Propose the defaults of its form, with the project's integration branch;
-  `max_parallel`, the conflict strategy and the treatments are the person's, and the conflict strategy is a decision
-  that `line.md` realizes. `fr-migration` lists the paths of the project's data migrations, from the `data-schema`
-  paths of `checks.md`: the migrations folder, not the model's configuration. `fr-dependencies` lists the
-  dependency manifests and lock files of the decided build, as the checks map names them. A project without data
-  migrations has no `fr-migration`. The line starts once the setup is merged: the person runs `filierai line init
-  <integration branch>`.
+- `line.md`: the line's configuration, as one wizard step titled `Line`. Its recommended option is the defaults of
+  its form, with the project's integration branch; `max_parallel`, the conflict strategy and the treatments are the
+  person's, and the conflict strategy is a decision that `line.md` realizes. `fr-migration` lists the paths of the
+  project's data migrations, from the `data-schema` paths of `checks.md`: the migrations folder, not the model's
+  configuration. `fr-dependencies` lists the dependency manifests and lock files of the decided build, as the
+  checks map names them. A project without data migrations has no `fr-migration`. The line starts once the setup is
+  merged: the person runs `filierai line init <integration branch>`.
 
 Set the `pattern_refs` key, in the front matter of each installed domain plugin's tailoring file, to
 `filierai/patterns`, so that the plugin and FilierAI read the same pattern files. Keep the file's other keys and its
@@ -115,5 +148,6 @@ that is not in the history of HEAD.
 
 1. Run `filierai project check` and fix every error. Report the signals.
 2. Show the person the index: each artifact, the decision it realizes, what is still open and why.
-3. Ask for the approval. Record it in `README.md` with the role and the date, then commit. The person may stop
-   after a phase, or start the next one early.
+3. Ask for the approval as a wizard step titled `Approval of phase <phase>`: approve, revise named artifacts, or
+   stop here. Record an approval in `README.md` with the role and the date, then commit. The person may stop after a
+   phase, or start the next one early.
