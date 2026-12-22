@@ -11,10 +11,10 @@ skip_if: []
 structural_category: null
 structural: false
 plugin: eng-skills
-skill: null
-planned: false
+skill: persistence-design
+planned: true
 rules: []
-last_verified: '2026-12-10'
+last_verified: '2026-12-22'
 order: 72
 ---
 

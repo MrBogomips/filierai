@@ -21,17 +21,18 @@ architecture.consistency (structural): strong-in-module-eventual-across. ...
 architecture.tenancy (structural): single-tenant: the README names one customer. ...
 architecture.deployment-units: single-unit. ...
 architecture.repo-layout: monorepo, the repository as it is. ...
+architecture.evolution: one-step. Every caller is in the same unit, so a change and its callers go out together. ...
 B is cheaper today, but nothing stops orders code from writing invoice tables, and the three areas would have to
 be separated later, with the data. C buys independent deployment and scaling that one team with one customer does
 not need, at the price of a broker, eventual consistency between every pair of modules and contract tests.
 
 # QUESTIONS / PROPOSALS
 
-A) [Suggested] Modular monolith: modules by subdomain, synchronous calls, strong consistency inside a module, one tenant, one unit, one repository
+A) [Suggested] Modular monolith: modules by subdomain, synchronous calls, strong consistency inside a module, one tenant, one unit, one repository, changes in one step
    Fits one application with three business areas
-B) Plain monolith: a single module, synchronous calls, strong consistency everywhere, one tenant, one unit, one repository
+B) Plain monolith: a single module, synchronous calls, strong consistency everywhere, one tenant, one unit, one repository, changes in one step
    Right for a service that will stay one feature
-C) Microservices: modules by subdomain, event-driven between them, eventual consistency across, a unit per module
+C) Microservices: modules by subdomain, event-driven between them, eventual consistency across, one tenant, a unit per module, one repository, changes in phases
    Right when several teams release on their own calendars
 ```
 

@@ -33,16 +33,17 @@ describe("a valid folder", () => {
   });
 
   it("reads the languages of the index, when it names them", () => {
-    const named = replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.6"\nlanguages: {dialogue: it, documentation: en}');
+    const named = replaceIn("filierai/README.md", 'taxonomy: "0.7"', 'taxonomy: "0.7"\nlanguages: {dialogue: it, documentation: en}');
     assert.deepEqual(errors(findingsFor(named)), []);
-    const half = replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.6"\nlanguages: {dialogue: it}');
+    const half = replaceIn("filierai/README.md", 'taxonomy: "0.7"', 'taxonomy: "0.7"\nlanguages: {dialogue: it}');
     assert.match(errors(findingsFor(half)).join(), /languages must name the dialogue and the documentation language/);
   });
 
-  it("signals an index written on an earlier taxonomy", () => {
-    const findings = findingsFor(replaceIn("filierai/README.md", 'taxonomy: "0.6"', 'taxonomy: "0.5"'));
+  it("gives one signal, and no error, on a folder set up on the previous taxonomy", () => {
+    const findings = findingsFor(replaceIn("filierai/README.md", 'taxonomy: "0.7"', 'taxonomy: "0.6"'));
     assert.deepEqual(errors(findings), []);
-    assert.match(signals(findings).join(), /the setup ran on taxonomy 0\.5, FilierAI has 0\.6/);
+    assert.equal(signals(findings).length, 1);
+    assert.match(signals(findings)[0], /the setup ran on taxonomy 0\.6, FilierAI has 0\.7/);
   });
 });
 
@@ -265,6 +266,16 @@ describe("interview answers", () => {
   it("name a node of the taxonomy", () => {
     const changes = { "filierai/interviews/2026-12-08-start/made.up.md": FILES[path].replace("node: tactical", "node: made.up") };
     assert.match(errors(findingsFor(changes)).join(), /"made.up" is not in the taxonomy/);
+  });
+
+  it("accept an answer in the person's words on a node without options", () => {
+    const style = FILES["filierai/interviews/2026-12-08-start/architecture.style.md"];
+    const changes = {
+      "filierai/interviews/2026-12-08-start/security.threat-model.md":
+        style.replace("node: architecture.style", "node: security.threat-model").replace("answer: monolith", "answer: reviewed at every release"),
+    };
+    const findings = findingsFor(changes);
+    assert.deepEqual([errors(findings), signals(findings)], [[], []]);
   });
 
   it("signal an answer outside the node's options", () => {

@@ -13,6 +13,23 @@ describe("the plugin's taxonomy copy", () => {
   });
 });
 
+describe("the nodes taxonomy 0.7 adds", () => {
+  const added = ["architecture.evolution", "security.threat-model", "platform.rollout", "operations.incidents"];
+
+  it("are the only ones left to ask when every earlier node has an answer", () => {
+    const earlier = [...nodes.values()].filter((node) => node.level === 2 && node.status !== "retired" && !added.includes(node.id));
+    const answers = earlier.map((node) => ({ node: node.id, outcome: "open", reason: "later" }));
+    const unanswered = coverage(nodes, answers).filter((row) => row.state === "unanswered").map((row) => row.node);
+    assert.deepEqual(unanswered.sort(), [...added].sort());
+  });
+
+  it("are covered by the earlier skip of their branch", () => {
+    const answers = added.map((id) => ({ node: id.split(".")[0], outcome: "skipped" }));
+    const rows = coverage(nodes, answers);
+    assert.deepEqual(added.map((id) => stateOf(rows, id)?.state), added.map(() => "skipped"));
+  });
+});
+
 describe("skip_if conditions", () => {
   it("parse both operators", () => {
     assert.deepEqual(parseCondition("frontend == none"), { node: "frontend", op: "==", value: "none" });

@@ -66,6 +66,22 @@ describe("reading declarations", () => {
     assert.match(row.warning, /contract 0\.3, earlier than 0\.4/);
   });
 
+  it("reads plugins on contracts 0.4 and 0.5 side by side, neither with a warning", () => {
+    const newer = install("ops-skills-0-5", 'contract: "0.5"\nprinciples: "0.5"\ntaxonomy: "0.7"\nskills:\n  observability:\n    capabilities: [C1]\n    nodes: [operations.logging]\n');
+    const rows = readDeclarations([
+      { id: "eng-skills@m", installPath: engSkills },
+      { id: "ops-skills@m", installPath: newer },
+    ]);
+    assert.deepEqual(["eng-skills", "ops-skills"].map((name) => [byName(rows, name).contract, byName(rows, name).status, byName(rows, name).warning]),
+      [["0.4", "ok", null], ["0.5", "ok", null]]);
+  });
+
+  it("reads the optional capability C10 where a skill declares it", () => {
+    const path = install("eng-skills-c10", 'contract: "0.5"\nskills:\n  domain-kb:\n    capabilities: [C1, C10]\n    nodes: [domain.language]\n');
+    const row = byName(readDeclarations([{ id: "eng-skills@m", installPath: path }]), "eng-skills");
+    assert.deepEqual([row.status, row.warning, row.skills["domain-kb"].capabilities], ["ok", null, ["C1", "C10"]]);
+  });
+
   it("warns on a contract version it does not read", () => {
     const path = install("ops-skills", 'contract: "9.0"\n');
     const row = byName(readDeclarations([{ id: "ops-skills@m", installPath: path }]), "ops-skills");
@@ -99,6 +115,16 @@ describe("method by node", () => {
     const methods = methodByNode(rows, nodes);
     assert.equal(methods.get("persistence.data-access"), "ui-skills:ddd");
     assert.equal(methods.has("tactical.persistence"), false);
+  });
+});
+
+describe("nodes of taxonomy 0.7", () => {
+  it("take their method from a plugin on contract 0.5", () => {
+    const path = install("eng-skills-0-7", 'contract: "0.5"\ntaxonomy: "0.7"\nskills:\n  safe-migration:\n    nodes: [architecture.evolution]\n');
+    const rows = readDeclarations([{ id: "eng-skills@m", installPath: path }]);
+    const { nodes } = readTaxonomy();
+    assert.equal(nodes.has("architecture.evolution"), true);
+    assert.equal(methodByNode(rows, nodes).get("architecture.evolution"), "eng-skills:safe-migration");
   });
 });
 

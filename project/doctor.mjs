@@ -14,6 +14,11 @@ export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2 });
 const MARKETPLACE = "mrbogomips";
 const MIN_NODE = 24;
 const REQUIRED_PLUGIN = "eng-skills";
+/**
+ * The taxonomy versions of the contracts FilierAI follows, oldest first; the last is its own copy's. Each only adds
+ * nodes to the one before: a plugin on an earlier one lacks the new nodes and declares nothing FilierAI misreads.
+ */
+export const COMPATIBLE_TAXONOMIES = Object.freeze(["0.6", "0.7"]);
 const USAGE = "usage: filierai doctor [--json] [--root <dir>]";
 
 /**
@@ -229,7 +234,7 @@ function checkContract(ctx, data) {
   const behind = new Map();
   for (const plugin of data.plugins.filter((p) => p.status === "ok")) {
     const before = problems.length;
-    if (copies.taxonomy && plugin.taxonomy !== copies.taxonomy) problems.push(`${plugin.name} declares taxonomy ${plugin.taxonomy}, FilierAI has ${copies.taxonomy}`);
+    if (copies.taxonomy && !readsTaxonomy(copies.taxonomy, plugin.taxonomy)) problems.push(`${plugin.name} declares taxonomy ${plugin.taxonomy}, FilierAI has ${copies.taxonomy}`);
     if (copies.principles && plugin.principles !== copies.principles) problems.push(`${plugin.name} declares principles ${plugin.principles}, FilierAI has ${copies.principles}`);
     if (problems.length > before) behind.set(plugin.name, updateCommand(plugin));
   }
@@ -248,6 +253,10 @@ function checkContract(ctx, data) {
   }
   const updates = [...behind.values(), `claude plugin update filierai@${MARKETPLACE}`].join(" && ");
   return finding("contract", OUTCOME.warning, problems.join("; "), updates);
+}
+
+function readsTaxonomy(own, declared) {
+  return declared === own || (COMPATIBLE_TAXONOMIES.includes(own) && COMPATIBLE_TAXONOMIES.includes(declared));
 }
 
 function readCopies(pluginRoot) {
