@@ -44,14 +44,14 @@ jobs:
       # The hub release pinned here is the source of both copies: regenerate them at the same release when this pin
       # changes, and keep HUB_REF below on the same commit.
       - name: Taxonomy copy matches its hub release
-        uses: MrBogomips/filierai-hub@be6c08a50c93c91f446d491203cdae710f46906a # v0.3.0
+        uses: MrBogomips/filierai-hub@52a6eaf9f466be6ad86df6835750ba8fb8c708e8 # v0.4.0
         with:
           mode: taxonomy-copy
           taxonomy-path: taxonomy
 
       - name: Principles copy matches its hub release
         env:
-          HUB_REF: be6c08a50c93c91f446d491203cdae710f46906a # v0.3.0
+          HUB_REF: 52a6eaf9f466be6ad86df6835750ba8fb8c708e8 # v0.4.0
         run: |
           pipx run --spec "git+https://github.com/MrBogomips/filierai-hub@${HUB_REF}" \
             filierai-hub generate principles --out "$RUNNER_TEMP/PRINCIPLES.md"

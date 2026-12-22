@@ -11,10 +11,10 @@ skip_if: []
 structural_category: null
 structural: false
 plugin: eng-skills
-skill: null
-planned: false
+skill: domain-kb-write
+planned: true
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-22'
 order: 11
 ---
 

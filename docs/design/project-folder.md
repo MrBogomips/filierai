@@ -49,7 +49,7 @@ in the folder: they are ADRs, in the project's decision register.
 ```yaml
 ---
 format: "0.1"
-taxonomy: "0.6"
+taxonomy: "0.7"
 languages: {dialogue: it, documentation: en}
 plugins:
   - {name: eng-skills, version: 0.10.0, contract: "0.4", status: declared}

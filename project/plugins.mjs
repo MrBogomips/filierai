@@ -8,10 +8,13 @@ import { isAbsolute, join, resolve } from "node:path";
 import { parse } from "yaml";
 
 /** Contract versions whose declaration FilierAI reads. */
-export const READABLE_CONTRACTS = Object.freeze(["0.2", "0.3", "0.4"]);
+export const READABLE_CONTRACTS = Object.freeze(["0.2", "0.3", "0.4", "0.5"]);
 
-/** The contract this FilierAI follows. A plugin on an earlier readable one is read, with a warning. */
-export const CURRENT_CONTRACT = "0.4";
+/**
+ * The contracts this FilierAI follows, oldest first. 0.5 only adds an optional capability to 0.4, so a plugin on
+ * either is current. A plugin on an earlier readable one is read, with a warning.
+ */
+export const CURRENT_CONTRACTS = Object.freeze(["0.4", "0.5"]);
 
 /** The suite's domain plugins. eng-skills is a dependency of FilierAI; the others are used when installed. */
 export const SUITE_PLUGINS = Object.freeze(["eng-skills", "ui-skills", "sec-skills", "ops-skills"]);
@@ -74,8 +77,9 @@ function readOne(name, plugin) {
   const readable = READABLE_CONTRACTS.includes(contract);
   let warning = null;
   if (!readable) warning = `${name} declares contract ${contract}, which this FilierAI does not read (it reads ${READABLE_CONTRACTS.join(", ")})`;
-  else if (contract !== CURRENT_CONTRACT) {
-    warning = `${name} declares contract ${contract}, earlier than ${CURRENT_CONTRACT}: its nodes are read through the taxonomy's replacements, and it writes no traces; update it when a release follows ${CURRENT_CONTRACT}`;
+  else if (!CURRENT_CONTRACTS.includes(contract)) {
+    const oldest = CURRENT_CONTRACTS[0];
+    warning = `${name} declares contract ${contract}, earlier than ${oldest}: its nodes are read through the taxonomy's replacements, and it writes no traces; update it when a release follows ${oldest} or later`;
   }
   return row(name, {
     ...base,

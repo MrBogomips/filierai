@@ -41,6 +41,8 @@ the first reference case.
 - Node.js 24 or later, for the `filierai` command.
 - eng-skills 0.9.0 or a later 0.x release. Claude Code installs it with FilierAI and does not load FilierAI without
   it.
+- Domain plugins that follow contract 0.4 or 0.5 of the suite. A plugin on contract 0.2 or 0.3 is still read, with a
+  warning.
 
 ## Installation
 

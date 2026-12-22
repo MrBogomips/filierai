@@ -33,7 +33,7 @@ Product decisions are not here: they are ADRs, written by the plugin that keeps 
 ```yaml
 ---
 format: "0.1"
-taxonomy: "0.6"
+taxonomy: "0.7"
 languages: {dialogue: it, documentation: en}
 plugins:
   - {name: eng-skills, version: 0.9.0, contract: null, status: no-declaration}

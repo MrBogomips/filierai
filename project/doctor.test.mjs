@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { diagnose, formatReport, satisfies } from "./doctor.mjs";
+import { readTaxonomy } from "./taxonomy.mjs";
+import { COMPATIBLE_TAXONOMIES, diagnose, formatReport, satisfies } from "./doctor.mjs";
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const temps = [];
@@ -23,7 +24,7 @@ const missing = () => ({ status: null, stdout: "", stderr: "", error: new Error(
 
 const declaration = (name, values = {}) => ({
   name, installed: true, version: "0.10.0", status: "ok", warning: null,
-  contract: "0.4", principles: "0.5", taxonomy: "0.6", ...values,
+  contract: "0.5", principles: "0.5", taxonomy: "0.7", ...values,
 });
 const absent = (name) => ({ name, installed: false, version: null, status: "not-installed", contract: null });
 const SUITE = [declaration("eng-skills"), declaration("ui-skills"), declaration("sec-skills"), declaration("ops-skills")];
@@ -246,10 +247,28 @@ describe("the doctor", () => {
     assert.equal(ui.remedy, "claude plugin update ui-skills@ref");
     const contract = byId(result, "contract");
     assert.equal(contract.outcome, "warning");
-    assert.match(contract.detail, /ui-skills declares taxonomy 0\.5, FilierAI has 0\.6/);
+    assert.match(contract.detail, /ui-skills declares taxonomy 0\.5, FilierAI has 0\.7/);
     assert.doesNotMatch(contract.detail, /eng-skills declares/);
     assert.equal(contract.remedy, "claude plugin update ui-skills@ref && claude plugin update filierai@mrbogomips");
     assert.equal(result.passed, true);
+  });
+
+  it("accepts plugins on contracts 0.4 and 0.5 together, with no warning about either", () => {
+    const former = { contract: "0.4", taxonomy: "0.6" };
+    const suites = [
+      [declaration("eng-skills", { version: "0.12.0", ...former }), ...SUITE.slice(1)],
+      [declaration("eng-skills", { version: "0.14.0" }), ...SUITE.slice(1).map((plugin) => ({ ...plugin, ...former }))],
+    ];
+    for (const plugins of suites) {
+      const result = diagnose(context({ "project plugins --json": ok(JSON.stringify({ plugins, listed: true })) }));
+      const ids = [...plugins.map((plugin) => `plugin:${plugin.name}`), "contract"];
+      assert.deepEqual(ids.map((id) => byId(result, id).outcome), ids.map(() => "ok"));
+      assert.equal(result.passed, true);
+    }
+  });
+
+  it("lists its own taxonomy copy as the latest compatible one", () => {
+    assert.equal(COMPATIBLE_TAXONOMIES.at(-1), readTaxonomy().version);
   });
 
   it("warns when a plugin declares another taxonomy, or eng-skills is outside the range", () => {

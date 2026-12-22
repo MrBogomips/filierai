@@ -24,4 +24,5 @@ Which CI/CD stages, which path filters, which blocking checks?
 
 The answer is open: the node has no fixed options.
 
-eng-skills carries the method today; it moves to the planned `delivery` skill of ops-skills.
+The `delivery` skill of ops-skills carries the method too. The node moves to it when `cicd-pipelines` leaves
+eng-skills.

@@ -13,9 +13,9 @@ structural_category: public-contracts
 structural: true
 plugin: eng-skills
 skill: api-design
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-22'
 order: 41
 ---
 

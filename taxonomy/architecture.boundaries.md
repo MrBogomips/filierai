@@ -11,10 +11,10 @@ skip_if: []
 structural_category: transaction-boundaries
 structural: true
 plugin: eng-skills
-skill: null
+skill: ddd-architect
 planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-22'
 order: 2
 ---
 
