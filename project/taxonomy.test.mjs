@@ -19,9 +19,9 @@ describe("the plugin's taxonomy copy", () => {
     for (const node of structural) assert.ok(STRUCTURAL_CATEGORIES.includes(node.structural_category), node.id);
   });
 
-  it("names the plugin and the skill that carry every question's method", () => {
+  it("names a released plugin and skill for every question's method", () => {
     const questions = [...nodes.values()].filter((node) => node.level === 2 && node.status !== "retired");
-    for (const node of questions) assert.ok(node.plugin && node.skill, node.id);
+    for (const node of questions) assert.ok(node.plugin && node.skill && node.planned === false, node.id);
   });
 });
 
