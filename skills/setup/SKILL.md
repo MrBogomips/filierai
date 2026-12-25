@@ -109,7 +109,8 @@ interview never asks a node coverage does not list, a retired one included.
    carries the node's method (the `nodes` of its declaration), follow that skill for the recommendation and record
    it as `method`. When none does, record `method: none` and say which plugin and skill of the suite carry it, from
    the node's `plugin` and `skill` in the taxonomy, with the reason: the warning `filierai project plugins` gives for
-   that plugin, or that its release does not declare the node. Then it says, for each other proposal, why it is not the suggested one and when it would be.
+   that plugin, or that its release does not declare the node. Then it says, for each other proposal, why it is not
+   the suggested one and when it would be.
 3. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
    words, only when none of its nodes applies. When only some nodes do not apply, the proposal says so: those nodes
    get an answer file `outcome: skipped` with its reason, the rest get their answers. A branch that applies needs
