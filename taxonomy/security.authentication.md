@@ -12,9 +12,9 @@ structural_category: security-authorization
 structural: true
 plugin: sec-skills
 skill: access-control
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-25'
 order: 57
 ---
 

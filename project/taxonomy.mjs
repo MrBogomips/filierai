@@ -12,7 +12,8 @@ export const TAXONOMY_DIR = fileURLToPath(new URL("../taxonomy/", import.meta.ur
 /**
  * @typedef {{
  *   id: string, level: number, parent: string | null, question: string | null, options: string[],
- *   skip_if: string[], structural_category: string | null, plugin: string | null, order: number,
+ *   skip_if: string[], structural: boolean, structural_category: string | null, plugin: string | null,
+ *   skill: string | null, order: number,
  *   status?: "retired", replaced_by?: string | null,
  * }} TaxonomyNode
  */

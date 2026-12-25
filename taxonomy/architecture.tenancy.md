@@ -12,9 +12,9 @@ structural_category: security-authorization
 structural: true
 plugin: eng-skills
 skill: persistence-design
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-22'
+last_verified: '2026-12-25'
 order: 5
 ---
 

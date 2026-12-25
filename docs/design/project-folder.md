@@ -52,7 +52,7 @@ format: "0.1"
 taxonomy: "0.7"
 languages: {dialogue: it, documentation: en}
 plugins:
-  - {name: eng-skills, version: 0.10.0, contract: "0.4", status: declared}
+  - {name: eng-skills, version: 0.15.0, contract: "0.5", status: ok}
   - {name: sec-skills, version: null, contract: null, status: not-installed}
 phases:
   - {id: start, status: approved, approved_by: tech-lead, date: 2026-12-08}

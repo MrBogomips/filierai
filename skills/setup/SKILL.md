@@ -107,8 +107,9 @@ interview never asks a node coverage does not list, a retired one included.
 2. **The context** goes through the suggested proposal node by node, structural nodes first, each with its guiding
    question, the answer, pros and cons and, where it helps, a short snippet. When a skill of an installed plugin
    carries the node's method (the `nodes` of its declaration), follow that skill for the recommendation and record
-   it as `method`. When none does, say that the suite has no method for the node yet. Then it says, for each other
-   proposal, why it is not the suggested one and when it would be.
+   it as `method`. When none does, record `method: none` and say which plugin and skill of the suite carry it, from
+   the node's `plugin` and `skill` in the taxonomy: the plugin is not installed, or its release does not declare the
+   node. Then it says, for each other proposal, why it is not the suggested one and when it would be.
 3. **Skips.** Skip the whole branch, with one answer file on the first-level node and the reason in the person's
    words, only when none of its nodes applies. When only some nodes do not apply, the proposal says so: those nodes
    get an answer file `outcome: skipped` with its reason, the rest get their answers. A branch that applies needs

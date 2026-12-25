@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { STRUCTURAL_CATEGORIES } from "./formats.mjs";
 import { coverage, parseCondition, readAnswers, readTaxonomy } from "./taxonomy.mjs";
 
 const { version, nodes } = readTaxonomy();
@@ -10,6 +11,17 @@ describe("the plugin's taxonomy copy", () => {
     assert.match(version, /^\d+\.\d+$/);
     assert.ok(nodes.size > 10);
     assert.equal(nodes.get("architecture.style").parent, "architecture");
+  });
+
+  it("marks structural nodes only with categories the folder's check accepts", () => {
+    const structural = [...nodes.values()].filter((node) => node.structural);
+    assert.ok(structural.some((node) => node.id === "architecture.evolution"));
+    for (const node of structural) assert.ok(STRUCTURAL_CATEGORIES.includes(node.structural_category), node.id);
+  });
+
+  it("names the plugin and the skill that carry every question's method", () => {
+    const questions = [...nodes.values()].filter((node) => node.level === 2 && node.status !== "retired");
+    for (const node of questions) assert.ok(node.plugin && node.skill, node.id);
   });
 });
 

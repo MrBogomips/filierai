@@ -12,9 +12,9 @@ structural_category: null
 structural: false
 plugin: sec-skills
 skill: access-control
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-25'
 order: 62
 ---
 

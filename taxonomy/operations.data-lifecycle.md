@@ -12,9 +12,9 @@ structural_category: data-schema
 structural: true
 plugin: ops-skills
 skill: resilience
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-07'
+last_verified: '2026-12-25'
 order: 67
 ---
 

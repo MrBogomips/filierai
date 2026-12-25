@@ -12,9 +12,9 @@ structural_category: consistency-ordering
 structural: true
 plugin: eng-skills
 skill: integration-design
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-22'
+last_verified: '2026-12-25'
 order: 4
 ---
 

@@ -13,9 +13,9 @@ structural_category: null
 structural: false
 plugin: ui-skills
 skill: ui-setup
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-22'
+last_verified: '2026-12-25'
 order: 42
 ---
 
