@@ -12,9 +12,9 @@ structural_category: null
 structural: false
 plugin: ops-skills
 skill: observability
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-10'
+last_verified: '2026-12-25'
 order: 69
 ---
 

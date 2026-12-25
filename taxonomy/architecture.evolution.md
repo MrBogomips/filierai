@@ -8,13 +8,13 @@ question: 'How is something that others use changed or removed: in one step or i
 options: [one-step, phased, mixed]
 recommended: null
 skip_if: []
-structural_category: null
-structural: false
+structural_category: public-contracts
+structural: true
 plugin: eng-skills
 skill: safe-migration
-planned: true
+planned: false
 rules: []
-last_verified: '2026-12-22'
+last_verified: '2026-12-25'
 order: 77
 ---
 
